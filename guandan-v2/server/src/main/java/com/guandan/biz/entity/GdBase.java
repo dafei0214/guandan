@@ -1,0 +1,41 @@
+package com.guandan.biz.entity;
+
+import com.alibaba.excel.annotation.ExcelIgnoreUnannotated;
+import com.alibaba.excel.annotation.ExcelProperty;
+import com.baomidou.mybatisplus.annotation.*;
+import com.guandan.common.annotation.Dict;
+import com.guandan.common.annotation.QueryType;
+import com.guandan.common.core.BaseEntity;
+import com.guandan.common.excel.DictConverter;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/** 基地 */
+@Data
+@EqualsAndHashCode(callSuper = true)
+@ExcelIgnoreUnannotated
+@TableName("gd_base")
+public class GdBase extends BaseEntity {
+    @ExcelProperty("基地名称") private String name;
+    @QueryType(QueryType.Type.IGNORE) private String cover;
+    @QueryType(QueryType.Type.IGNORE) private String images;
+    @ExcelProperty("所在城市") private String city;
+    @ExcelProperty("详细地址") private String address;
+    @ExcelProperty("经度") private BigDecimal longitude;
+    @ExcelProperty("纬度") private BigDecimal latitude;
+    @ExcelProperty("联系人") private String contact;
+    @ExcelProperty("联系电话") private String phone;
+    @ExcelProperty("营业时间") private String businessHours;
+    @ExcelProperty("牌桌数") private Integer tableCount;
+    @ExcelProperty("基地介绍") private String intro;
+    @ExcelProperty("负责人会员ID") private Long ownerId;
+    @Dict("gd_base_status") @ExcelProperty(value = "营业状态", converter = DictConverter.class) private Integer status;
+    @Dict("sys_yes_no") @ExcelProperty(value = "首页推荐", converter = DictConverter.class) private Integer recommend;
+    @Dict("gd_base_source") @ExcelProperty(value = "来源", converter = DictConverter.class) private Integer source;
+    @ExcelProperty("排序") private Integer sort;
+    @TableField(exist = false) private String ownerName;
+    @TableField(exist = false) private Double distance;
+}

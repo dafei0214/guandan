@@ -1,0 +1,102 @@
+<template>
+  <div class="page">
+    <div class="large-title">
+      <div><div class="caption" style="font-size:13px;font-weight:600">{{ today }}</div>掼蛋</div>
+      <van-icon name="search" size="24" color="var(--ios-red)" @click="$router.push('/bases')" />
+    </div>
+    <van-pull-refresh v-model="refreshing" @refresh="load">
+      <van-swipe class="banner" :autoplay="4000" indicator-color="#fff">
+        <van-swipe-item v-for="b in data.banners" :key="b.id" @click="openBanner(b)">
+          <img :src="b.image" class="banner-img" :alt="b.title" />
+        </van-swipe-item>
+      </van-swipe>
+      <div class="quick">
+        <div v-for="q in quicks" :key="q.t" class="q" @click="go(q.to)">
+          <div class="qi" :style="{ background: q.c }"><van-icon :name="q.i" /></div>
+          <span>{{ q.t }}</span>
+        </div>
+      </div>
+      <div v-if="data.recruiting" class="card card-pad live" @click="$router.push('/match')">
+        <span class="dot" /> <b>{{ data.recruiting }}</b>&nbsp;个约局正在招募搭子 <van-icon name="arrow" class="ml" />
+      </div>
+      <div class="section-title">近期赛事<span class="more" @click="$router.push('/event')">全部</span></div>
+      <div class="hscroll">
+        <div v-for="e in data.events" :key="e.id" class="ev" @click="$router.push('/event/' + e.id)">
+          <img :src="e.cover" /><div class="evb"><div class="ellipsis t">{{ e.name }}</div><div class="footnote">{{ friendlyTime(e.startTime) }} · {{ e.baseName }}</div></div>
+        </div>
+      </div>
+      <div class="section-title">推荐基地<span class="more" @click="$router.push('/bases')">更多</span></div>
+      <div class="card">
+        <div v-for="b in data.bases" :key="b.id" class="base" @click="$router.push('/base/' + b.id)">
+          <img :src="b.cover" class="bimg" />
+          <div class="bmain">
+            <div class="t ellipsis">{{ b.name }}</div>
+            <div class="caption ellipsis">{{ b.address }}</div>
+            <div class="footnote">{{ b.businessHours }} · {{ b.tableCount }}张牌桌<span v-if="b.distance != null"> · {{ b.distance }}km</span></div>
+          </div>
+          <van-icon name="arrow" color="var(--ios-text-3)" />
+        </div>
+      </div>
+      <p class="footnote notice">{{ data.notice }}</p>
+    </van-pull-refresh>
+    <TabBar />
+  </div>
+</template>
+<script setup>
+defineOptions({ name: 'Home' })
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import dayjs from 'dayjs'
+import { get } from '@/api/request'
+import { friendlyTime, getLocation } from '@/utils'
+import { useUserStore } from '@/store/user'
+import TabBar from '@/components/TabBar.vue'
+const router = useRouter()
+const user = useUserStore()
+const data = ref({ banners: [], bases: [], events: [] })
+const refreshing = ref(false)
+const today = computed(() => dayjs().format('M月D日') + ' ' + ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][dayjs().day()])
+const quicks = [
+  { t: '约搭子', i: 'friends', c: 'linear-gradient(135deg,#ff6b5e,#ff3b30)', to: '/match' },
+  { t: '排行榜', i: 'bar-chart-o', c: 'linear-gradient(135deg,#ffd60a,#ff9500)', to: '/ranking' },
+  { t: '会员开通', i: 'vip-card-o', c: 'linear-gradient(135deg,#d4a35a,#a8742f)', to: '/mine/member' },
+  { t: '基地入驻', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mine/apply' }
+]
+const go = to => router.push(to)
+function openBanner(b) {
+  if (b.linkType === 1) router.push('/event/' + b.linkValue)
+  else if (b.linkType === 2) router.push('/course/' + b.linkValue)
+  else if (b.linkType === 3) router.push('/base/' + b.linkValue)
+  else if (b.linkType === 4 && b.linkValue) location.href = b.linkValue
+  else router.push('/mine/invite')
+}
+async function load() {
+  const loc = await getLocation()
+  const r = await get('/app/home', loc || {})
+  data.value = r.data
+  refreshing.value = false
+  user.load()
+}
+onMounted(load)
+</script>
+<style scoped>
+.banner { margin: 4px 16px 0; border-radius: 16px; overflow: hidden; aspect-ratio: 750 / 320; }
+.banner-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); padding: 18px 12px 10px; }
+.q { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
+.qi { width: 52px; height: 52px; border-radius: 14px; color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0,0,0,.12); }
+.live { display: flex; align-items: center; font-size: 14px; margin-top: 6px; }
+.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ios-green); margin-right: 8px; box-shadow: 0 0 0 4px rgba(52,199,89,.2); }
+.live b { color: var(--ios-red); }
+.live .ml { margin-left: auto; color: var(--ios-text-3); }
+.hscroll { display: flex; gap: 12px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none; }
+.hscroll::-webkit-scrollbar { display: none; }
+.ev { flex: 0 0 72%; background: var(--ios-card); border-radius: 14px; overflow: hidden; }
+.ev img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; max-height: 150px; }
+.evb { padding: 10px 12px; } .evb .t { font-weight: 600; margin-bottom: 2px; }
+.base { display: flex; align-items: center; gap: 12px; padding: 12px 16px; position: relative; }
+.base + .base::before { content: ''; position: absolute; top: 0; left: 92px; right: 0; border-top: .5px solid var(--ios-sep); }
+.bimg { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
+.bmain { flex: 1; min-width: 0; } .bmain .t { font-weight: 600; margin-bottom: 2px; }
+.notice { text-align: center; padding: 6px 24px 10px; }
+</style>

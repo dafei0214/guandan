@@ -1,0 +1,4 @@
+# 生产环境覆盖配置（通过环境变量注入数据库、Redis、MinIO 连接信息）
+logging:
+  level:
+    com.guandan: info

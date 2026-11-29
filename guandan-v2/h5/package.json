@@ -1,0 +1,25 @@
+{
+  "name": "guandan-h5",
+  "version": "1.0.0",
+  "private": true,
+  "description": "掼蛋小程序 用户端 H5（移动端）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "1.7.7",
+    "dayjs": "1.11.13",
+    "pinia": "2.2.4",
+    "qrcode": "1.5.4",
+    "vant": "4.9.8",
+    "vue": "3.5.12",
+    "vue-router": "4.4.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "5.1.4",
+    "vite": "5.4.10"
+  }
+}

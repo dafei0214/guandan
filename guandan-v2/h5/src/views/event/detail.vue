@@ -1,0 +1,91 @@
+<template>
+  <div class="page no-tab">
+    <NavBar><template #right><van-icon name="share-o" size="20" @click="share" /></template></NavBar>
+    <template v-if="e">
+      <img :src="e.cover" class="hero" />
+      <div class="head">
+        <div class="chips"><span class="chip" :class="EVENT_STATUS[e.status][1]">{{ EVENT_STATUS[e.status][0] }}</span><span class="chip blue">{{ dictLabel(dict, 'gd_event_type', e.eventType) }}</span></div>
+        <h2>{{ e.name }}</h2>
+      </div>
+      <van-cell-group inset>
+        <van-cell icon="clock-o" title="比赛时间" :value="fmt(e.startTime, 'M月D日 HH:mm') + ' - ' + fmt(e.endTime, 'HH:mm')" />
+        <van-cell icon="underway-o" title="报名截止" :value="friendlyTime(e.signupEndTime)" />
+        <van-cell icon="location-o" title="比赛基地" :value="e.baseName" is-link :to="'/base/' + e.baseId" />
+        <van-cell icon="friends-o" title="报名人数" :value="e.signupCount + ' / ' + e.maxPlayers" />
+        <van-cell icon="medal-o" title="冠军积分" :value="'+' + e.championPoints" />
+      </van-cell-group>
+      <div class="section-title">赛事介绍</div>
+      <div class="card card-pad text">{{ e.intro || '暂无介绍' }}</div>
+      <div class="section-title">赛事规则</div>
+      <div class="card card-pad text">{{ e.rules || '按照中国掼蛋竞赛规则执行。' }}</div>
+      <template v-if="scores.length">
+        <div class="section-title">成绩积分</div>
+        <div class="card">
+          <div v-for="s in scores" :key="s.id" class="srow">
+            <span class="rk" :class="'r' + s.ranking">{{ s.ranking }}</span>
+            <span class="ellipsis nm">{{ s.memberName }}</span>
+            <span class="footnote ellipsis">{{ s.remark }}</span>
+            <b class="pt">+{{ s.points }}</b>
+          </div>
+        </div>
+      </template>
+      <p class="footnote tip">本赛事为纯竞技积分赛，成绩仅用于积分与段位评定。</p>
+      <div class="bottom-bar">
+        <template v-if="e.status === 0">
+          <van-button v-if="e.signed" round block plain @click="cancel">已报名 · 取消报名</van-button>
+          <van-button v-else round block type="primary" :disabled="e.signupCount >= e.maxPlayers" @click="showSign = true">{{ e.signupCount >= e.maxPlayers ? '名额已满' : '立即报名' }}</van-button>
+        </template>
+        <van-button v-else round block disabled>{{ EVENT_STATUS[e.status][0] }}</van-button>
+      </div>
+    </template>
+    <van-action-sheet v-model:show="showSign" title="赛事报名">
+      <van-form @submit="signup">
+        <van-cell-group inset style="margin-top:8px">
+          <van-field v-model="form.phone" label="联系电话" type="tel" maxlength="11" placeholder="默认使用注册手机号" />
+          <van-field v-if="e && e.eventType !== 1" v-model="form.teamName" label="队伍名称" maxlength="20" placeholder="双人/团体赛请填写" />
+        </van-cell-group>
+        <div style="padding:16px"><van-button round block type="primary" native-type="submit">确认报名</van-button></div>
+      </van-form>
+    </van-action-sheet>
+  </div>
+</template>
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
+import { get, post } from '@/api/request'
+import { getToken } from '@/utils/auth'
+import { fmt, friendlyTime, EVENT_STATUS, useDict, dictLabel } from '@/utils'
+import NavBar from '@/components/NavBar.vue'
+const route = useRoute(), router = useRouter()
+const e = ref(null), scores = ref([]), showSign = ref(false)
+const form = reactive({ phone: '', teamName: '' })
+const dict = useDict('gd_event_type')
+async function load() { const r = await get('/app/events/' + route.params.id); e.value = r.data.event; scores.value = r.data.scores }
+function needLogin() { if (!getToken()) { router.push({ path: '/login', query: { redirect: route.fullPath } }); return true } }
+async function signup() {
+  if (needLogin()) return
+  await post(`/app/events/${e.value.id}/signup`, { phone: form.phone || null, teamName: form.teamName || null })
+  showSign.value = false; showSuccessToast('报名成功'); load()
+}
+async function cancel() { await showConfirmDialog({ title: '取消报名', message: '确定取消该赛事报名吗？' }); await post(`/app/events/${e.value.id}/cancel`); showSuccessToast('已取消'); load() }
+async function share() {
+  const url = location.origin + location.pathname + '#/event/' + e.value.id
+  if (navigator.share) { try { await navigator.share({ title: e.value.name, url }) } catch { /* cancel */ } return }
+  try { await navigator.clipboard.writeText(e.value.name + ' ' + url) } catch { /* ignore */ }
+  showToast('链接已复制')
+}
+onMounted(load)
+</script>
+<style scoped>
+.hero { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; display: block; }
+.head { padding: 14px 20px 12px; } .head h2 { margin: 8px 0 0; font-size: 24px; }
+.chips { display: flex; gap: 6px; }
+.text { line-height: 1.65; white-space: pre-wrap; font-size: 15px; }
+.srow { display: flex; align-items: center; gap: 10px; padding: 11px 16px; position: relative; }
+.srow + .srow::before { content: ''; position: absolute; top: 0; left: 50px; right: 0; border-top: .5px solid var(--ios-sep); }
+.rk { width: 24px; height: 24px; border-radius: 50%; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; background: var(--ios-fill); flex-shrink: 0; }
+.rk.r1 { background: #ffd60a; color: #6b4e00; } .rk.r2 { background: #d1d1d6; color: #3a3a3c; } .rk.r3 { background: #d0a067; color: #fff; }
+.nm { font-weight: 500; flex-shrink: 0; max-width: 40%; } .pt { margin-left: auto; color: var(--ios-red); flex-shrink: 0; }
+.tip { margin: 4px 32px 80px; }
+</style>

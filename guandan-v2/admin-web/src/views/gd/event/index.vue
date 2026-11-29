@@ -1,0 +1,36 @@
+<template>
+  <CrudPage ref="crud" :config="config">
+  </CrudPage>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import CrudPage from '@/components/CrudPage.vue'
+
+const crud = ref()
+
+const config = {
+  title: '赛事', api: '/admin/gd/event', perm: 'gd:event', importable: true, nameField: 'name',
+  help: '发布赛程。状态由定时任务自动流转：到开始时间变为“进行中”，到结束时间变为“已结束”。赛后在“成绩积分录入”中录入名次与积分。',
+  search: [
+    { prop: 'name', label: '赛事名称' }, { prop: 'eventType', label: '赛事类型', type: 'dict', dict: 'gd_event_type' }, { prop: 'status', label: '状态', type: 'dict', dict: 'gd_event_status' },
+    { prop: 'baseId', label: '举办基地', type: 'base' }, { prop: 'startTime', label: '开赛日期', type: 'daterange' }
+  ],
+  columns: [
+    { prop: 'id', label: 'ID', link: true, minWidth: 60 }, { prop: 'cover', label: '封面', type: 'image', minWidth: 70 }, { prop: 'name', label: '赛事名称', link: true, minWidth: 200 },
+    { prop: 'eventType', label: '类型', dict: 'gd_event_type', minWidth: 100 }, { prop: 'baseName', label: '举办基地', sortable: false, minWidth: 160 },
+    { prop: 'startTime', label: '开始时间', minWidth: 160 }, { prop: 'signupCount', label: '报名', formatter: r => `${r.signupCount}/${r.maxPlayers}`, minWidth: 80 },
+    { prop: 'championPoints', label: '冠军积分', minWidth: 90 }, { prop: 'status', label: '状态', dict: 'gd_event_status', minWidth: 80 }, { prop: 'createTime', label: '创建时间', minWidth: 160 }
+  ],
+  form: [
+    { prop: 'name', label: '赛事名称', required: true, span: 24 }, { prop: 'eventType', label: '赛事类型', type: 'dict', dict: 'gd_event_type', required: true },
+    { prop: 'baseId', label: '举办基地', type: 'base', required: true }, { prop: 'startTime', label: '开始时间', type: 'datetime', required: true },
+    { prop: 'endTime', label: '结束时间', type: 'datetime', required: true }, { prop: 'signupEndTime', label: '报名截止', type: 'datetime', required: true },
+    { prop: 'maxPlayers', label: '人数上限', type: 'number', min: 2 }, { prop: 'championPoints', label: '冠军积分', type: 'number', help: '仅作为录入成绩时的参考值' },
+    { prop: 'status', label: '状态', type: 'dict', dict: 'gd_event_status' }, { prop: 'cover', label: '封面', type: 'image' },
+    { prop: 'rules', label: '赛事规则', type: 'textarea' }, { prop: 'intro', label: '赛事介绍', type: 'textarea' }
+  ],
+  defaults: { eventType: 1, maxPlayers: 64, championPoints: 100, status: 0 }
+}
+</script>

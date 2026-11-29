@@ -1,0 +1,75 @@
+# 掼蛋小程序 · 竞技约局与会员服务平台
+
+一套完整可运行的掼蛋竞技服务系统：**用户端（移动端 H5，后续可平移为微信小程序）** + **PC 管理后台** + **SpringBoot 后端**。
+平台定位为纯竞技积分段位服务：约搭子、赛事与认证课程、段位积分排行、基地会员卡与核销、邀请裂变。**不涉及任何现金提现与赌博内容。**
+
+| 端 | 技术栈 | 访问地址（默认） |
+|---|---|---|
+| 后端服务 | Java 17 · Spring Boot 3.3 · MyBatis-Plus · MySQL 8 · Redis · MinIO | `http://host:8080/api` |
+| PC 管理后台 | Vue 3 · Vite · Element Plus · Pinia · ECharts | `http://host/admin/` |
+| 移动端 H5 | Vue 3 · Vite · Vant 4（苹果风格） | `http://host/h5/` |
+
+## 目录结构
+
+```
+guandan/
+├── server/        后端（SpringBoot），入口 com.guandan.GuandanApplication
+├── admin-web/     PC 管理后台（Vue3 + Element Plus）
+├── h5/            移动端 H5 用户端（Vue3 + Vant）
+├── sql/           数据库脚本 guandan.sql（建表 + 字典 + 菜单权限 + 演示数据）
+├── deploy/        Docker Compose / Nginx / systemd / 构建脚本
+└── docs/          设计文档（功能清单、架构、数据库、原型、UI 规范、假设说明）与界面截图
+```
+
+## 演示账号
+
+| 端 | 账号 | 密码 | 说明 |
+|---|---|---|---|
+| PC 后台 | admin | admin123 | 超级管理员（全部权限） |
+| PC 后台 | yunying | Gd123456 | 运营人员（业务模块） |
+| PC 后台 | kefu | Gd123456 | 客服审核（入驻审核、核销等） |
+| H5 用户端 | 13800000001 | Gd123456 | 演示会员「掼蛋王老张」，同时是“南京新街口掼蛋竞技馆”负责人（可体验老板核销） |
+| H5 用户端 | 13800000002 ~ 13800000030 | Gd123456 | 其他演示会员 |
+
+登录均需输入 4 位数字图形验证码。
+
+## 快速开始（Docker 一键部署，推荐）
+
+```bash
+cd deploy
+# 1. 构建前端静态资源（需 Node 18+）
+(cd ../admin-web && npm install && npm run build)
+(cd ../h5 && npm install && npm run build)
+# 2. 启动 MySQL / Redis / MinIO / 后端 / Nginx（首次启动自动导入 sql/guandan.sql）
+DB_PASSWORD='请设置强密码' MINIO_SECRET_KEY='请设置强密码' docker compose up -d --build
+```
+
+启动后访问 `http://服务器IP/admin/`（后台）与 `http://服务器IP/h5/`（用户端）。所有容器均配置 `restart: always`，宕机或服务器重启后自动恢复。
+
+## 本地开发
+
+```bash
+# 数据库
+mysql -uroot -p < sql/guandan.sql           # 自动创建 guandan 库、全部表与演示数据
+# 后端（默认连接 127.0.0.1 的 MySQL/Redis/MinIO，可通过环境变量覆盖）
+cd server && mvn spring-boot:run
+#   没有 MinIO 时：STORAGE_TYPE=local mvn spring-boot:run   （文件存到 ./data/upload）
+# PC 后台（http://localhost:5173/admin/）
+cd admin-web && npm install && npm run dev
+# H5 用户端（http://localhost:5174/h5/，建议浏览器切换为手机模式）
+cd h5 && npm install && npm run dev -- --port 5174
+```
+
+后端环境变量：`DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD REDIS_HOST REDIS_PORT REDIS_PASSWORD STORAGE_TYPE MINIO_ENDPOINT MINIO_ACCESS_KEY MINIO_SECRET_KEY MINIO_BUCKET LOG_PATH TEMP_PATH`，示例见 `deploy/guandan.env.example`。
+
+非 Docker 部署可用 `deploy/guandan.service`（systemd，`Restart=always`）守护后端，Nginx 配置参考 `deploy/nginx.conf`（将 `proxy_pass` 改为 `http://127.0.0.1:8080`）。
+
+## 文档索引
+
+- [00 需求理解与假设说明](docs/00-需求理解与假设说明.md)
+- [01 功能清单](docs/01-功能清单.md)
+- [02 架构设计](docs/02-架构设计.md)
+- [03 数据库设计](docs/03-数据库设计.md)
+- [04 原型设计（页面结构与流程）](docs/04-原型设计.md)
+- [05 UI 设计规范与界面截图](docs/05-UI设计规范.md)
+- [06 部署与运维手册](docs/06-部署与运维手册.md)

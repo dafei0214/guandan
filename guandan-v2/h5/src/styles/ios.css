@@ -1,0 +1,75 @@
+/* 苹果风格：系统字体、分组背景、毛玻璃导航与标签栏、圆角卡片 */
+:root {
+  --ios-bg: #f2f2f7;
+  --ios-card: #ffffff;
+  --ios-text: #000000;
+  --ios-text-2: #6e6e73;
+  --ios-text-3: #aeaeb2;
+  --ios-sep: rgba(60, 60, 67, 0.12);
+  --ios-red: #ff3b30;
+  --ios-blue: #007aff;
+  --ios-green: #34c759;
+  --ios-orange: #ff9500;
+  --ios-purple: #af52de;
+  --ios-yellow: #ffcc00;
+  --ios-fill: rgba(118, 118, 128, 0.12);
+  --ios-bar: rgba(249, 249, 249, 0.82);
+  --van-background: #f2f2f7;
+  --van-background-2: #ffffff;
+}
+html.dark {
+  --ios-bg: #000000;
+  --ios-card: #1c1c1e;
+  --ios-text: #ffffff;
+  --ios-text-2: #98989f;
+  --ios-text-3: #636366;
+  --ios-sep: rgba(84, 84, 88, 0.6);
+  --ios-red: #ff453a;
+  --ios-blue: #0a84ff;
+  --ios-green: #30d158;
+  --ios-orange: #ff9f0a;
+  --ios-fill: rgba(118, 118, 128, 0.24);
+  --ios-bar: rgba(22, 22, 24, 0.82);
+}
+html.dark .van-theme-dark, html.dark { --van-background: #000; --van-background-2: #1c1c1e; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--ios-bg); color: var(--ios-text); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
+  font-size: 15px; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none;
+}
+#app { max-width: 600px; margin: 0 auto; min-height: 100vh; background: var(--ios-bg); }
+.page { min-height: 100vh; padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+.page.no-tab { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+/* 大标题 */
+.large-title { padding: 52px 18px 8px; font-size: 32px; font-weight: 700; letter-spacing: .3px; display: flex; align-items: flex-end; justify-content: space-between; }
+.large-title .act { font-size: 15px; font-weight: 500; color: var(--ios-red); }
+/* 毛玻璃导航栏 */
+.van-nav-bar { background: var(--ios-bar) !important; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+.van-nav-bar::after { border-color: var(--ios-sep) !important; }
+.van-nav-bar__title { font-weight: 600; color: var(--ios-text) !important; }
+.van-tabbar { background: var(--ios-bar) !important; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); }
+.van-tabbar-item { background: transparent !important; }
+/* 卡片 */
+.card { background: var(--ios-card); border-radius: 14px; margin: 0 16px 12px; overflow: hidden; }
+.card-pad { padding: 14px 16px; }
+.section-title { padding: 18px 20px 8px; font-size: 20px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.section-title .more { font-size: 14px; font-weight: 400; color: var(--ios-red); }
+.caption { font-size: 13px; color: var(--ios-text-2); }
+.footnote { font-size: 12px; color: var(--ios-text-3); }
+.chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; background: var(--ios-fill); color: var(--ios-text-2); }
+.chip.red { background: rgba(255, 59, 48, .12); color: var(--ios-red); }
+.chip.green { background: rgba(52, 199, 89, .14); color: var(--ios-green); }
+.chip.blue { background: rgba(0, 122, 255, .12); color: var(--ios-blue); }
+.chip.orange { background: rgba(255, 149, 0, .14); color: var(--ios-orange); }
+.chip.gray { background: var(--ios-fill); color: var(--ios-text-2); }
+.van-cell-group--inset { margin: 0 16px; }
+.van-cell-group__title--inset { padding-left: 32px; }
+.van-button--large { height: 50px; font-size: 17px; font-weight: 600; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty-tip { padding: 40px 0; }
+.bottom-bar { position: fixed; left: 0; right: 0; bottom: 0; max-width: 600px; margin: 0 auto; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--ios-bar); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: .5px solid var(--ios-sep); display: flex; gap: 10px; align-items: center; z-index: 10; }
+.segment { display: flex; background: var(--ios-fill); border-radius: 9px; padding: 2px; margin: 0 16px 12px; }
+.segment > div { flex: 1; text-align: center; padding: 6px 0; font-size: 13px; font-weight: 500; border-radius: 7px; color: var(--ios-text); }
+.segment > div.on { background: var(--ios-card); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); }
+.van-pull-refresh { min-height: 60vh; }

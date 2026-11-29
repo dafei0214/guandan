@@ -1,0 +1,125 @@
+package com.guandan.biz.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.guandan.biz.entity.*;
+import com.guandan.biz.mapper.*;
+import com.guandan.common.exception.BizException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+/** 约搭子：发起、报名、退出、取消、满员通知 */
+@Service
+@RequiredArgsConstructor
+public class MatchBizService {
+    public static final int RECRUITING = 0, FULL = 1, ENDED = 2, CANCELED = 3;
+    private static final DateTimeFormatter F = DateTimeFormatter.ofPattern("MM月dd日 HH:mm");
+    private final GdMatchMapper matchMapper;
+    private final GdMatchMemberMapper mmMapper;
+    private final GdBaseMapper baseMapper;
+    private final GdMemberMapper memberMapper;
+    private final ComplianceService complianceService;
+    private final NotifyService notifyService;
+
+    @Transactional(rollbackFor = Exception.class)
+    public GdMatch create(GdMatch m, Long creatorId) {
+        complianceService.check(m.getTitle(), m.getDescription());
+        if (m.getBaseId() == null || baseMapper.selectById(m.getBaseId()) == null) throw new BizException("请选择约局基地");
+        if (m.getStartTime() == null || m.getStartTime().isBefore(LocalDateTime.now())) throw new BizException("开局时间需晚于当前时间");
+        if (m.getMaxPlayers() == null) m.setMaxPlayers(4);
+        if (m.getMaxPlayers() < 2 || m.getMaxPlayers() > 16) throw new BizException("人数需在 2-16 人之间");
+        if (m.getDuration() == null) m.setDuration(3);
+        if (m.getTitle() == null || m.getTitle().isBlank()) m.setTitle("掼蛋约局");
+        m.setId(null);
+        m.setCreatorId(creatorId);
+        m.setJoinedCount(0);
+        m.setStatus(RECRUITING);
+        m.setFullNotified(0);
+        matchMapper.insert(m);
+        if (creatorId != null) join(m.getId(), creatorId);
+        return m;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void join(Long matchId, Long memberId) {
+        GdMatch m = matchMapper.selectById(matchId);
+        if (m == null) throw new BizException("约局不存在");
+        if (m.getStatus() != RECRUITING) throw new BizException("该约局已停止报名");
+        if (m.getStartTime().isBefore(LocalDateTime.now())) throw new BizException("约局已开始，无法报名");
+        GdMember mem = memberMapper.selectById(memberId);
+        if (m.getLevelLimit() != null && mem.getRankLevel() != null && mem.getRankLevel() < m.getLevelLimit())
+            throw new BizException("您的段位未达到该约局要求");
+        GdMatchMember exist = mmMapper.selectOne(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, matchId)
+                .eq(GdMatchMember::getMemberId, memberId).last("limit 1"));
+        if (exist != null && exist.getStatus() == 0) throw new BizException("您已报名该约局");
+        int n = matchMapper.update(null, new LambdaUpdateWrapper<GdMatch>().eq(GdMatch::getId, matchId).eq(GdMatch::getStatus, RECRUITING)
+                .apply("joined_count < max_players").setSql("joined_count = joined_count + 1"));
+        if (n == 0) throw new BizException("手慢了，约局已满员");
+        if (exist != null) {
+            exist.setStatus(0);
+            mmMapper.updateById(exist);
+        } else {
+            GdMatchMember mm = new GdMatchMember();
+            mm.setMatchId(matchId);
+            mm.setMemberId(memberId);
+            mm.setStatus(0);
+            mmMapper.insert(mm);
+        }
+        GdMatch after = matchMapper.selectById(matchId);
+        if (after.getJoinedCount() >= after.getMaxPlayers()) {
+            GdMatch u = new GdMatch();
+            u.setId(matchId);
+            u.setStatus(FULL);
+            u.setFullNotified(1);
+            matchMapper.updateById(u);
+            notifyFull(after);
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void quit(Long matchId, Long memberId) {
+        GdMatch m = matchMapper.selectById(matchId);
+        if (m == null) throw new BizException("约局不存在");
+        if (m.getStatus() == ENDED || m.getStatus() == CANCELED) throw new BizException("约局已结束");
+        if (memberId.equals(m.getCreatorId())) throw new BizException("发起人不能退出，可选择取消约局");
+        int n = mmMapper.update(null, new LambdaUpdateWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, matchId)
+                .eq(GdMatchMember::getMemberId, memberId).eq(GdMatchMember::getStatus, 0).set(GdMatchMember::getStatus, 1));
+        if (n == 0) throw new BizException("您未报名该约局");
+        matchMapper.update(null, new LambdaUpdateWrapper<GdMatch>().eq(GdMatch::getId, matchId)
+                .setSql("joined_count = GREATEST(joined_count - 1, 0)").set(GdMatch::getStatus, RECRUITING));
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void cancel(Long matchId, Long operatorMemberId, String reason) {
+        GdMatch m = matchMapper.selectById(matchId);
+        if (m == null) throw new BizException("约局不存在");
+        if (operatorMemberId != null && !operatorMemberId.equals(m.getCreatorId())) throw new BizException("只有发起人可以取消约局");
+        if (m.getStatus() == ENDED || m.getStatus() == CANCELED) throw new BizException("约局已结束");
+        GdMatch u = new GdMatch();
+        u.setId(matchId);
+        u.setStatus(CANCELED);
+        matchMapper.updateById(u);
+        for (Long mid : players(matchId)) {
+            if (mid.equals(operatorMemberId)) continue;
+            notifyService.send(mid, NotifyService.TYPE_MATCH_FULL, "约局已取消",
+                    "您报名的【" + m.getTitle() + "】（" + m.getStartTime().format(F) + "）已取消" + (reason == null ? "" : "：" + reason), matchId, true);
+        }
+    }
+
+    public List<Long> players(Long matchId) {
+        return mmMapper.selectList(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, matchId).eq(GdMatchMember::getStatus, 0))
+                .stream().map(GdMatchMember::getMemberId).toList();
+    }
+
+    /** 满员通知：微信订阅消息 + 站内消息，通知发起人和全部参与者 */
+    private void notifyFull(GdMatch m) {
+        GdBase b = baseMapper.selectById(m.getBaseId());
+        String content = "【" + m.getTitle() + "】已满员！时间：" + m.getStartTime().format(F) + "，地点：" + (b == null ? "-" : b.getName() + "（" + b.getAddress() + "）") + "，请准时到场。";
+        for (Long mid : players(m.getId())) notifyService.send(mid, NotifyService.TYPE_MATCH_FULL, "约局满员通知", content, m.getId(), true);
+    }
+}

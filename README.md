@@ -1,5 +1,8 @@
 # 智弈掼蛋竞技平台（PC运营管理后台 + Apple风格移动端H5）
 
+> **另附一套完整实现：[`guandan-v2/`](guandan-v2/README.md)**（Spring Boot 3.3 + Vue 3 + Vant 4 + MySQL 8 + Redis + MinIO，含 PC 管理后台、Apple 风格 H5、35 张表脚本、Docker 部署与中文设计文档）。两套代码相互独立，可分别运行对比。
+
+
 > 技术栈：**Java 17 + Spring Boot 3.2.5 + MyBatis-Plus 3.5.7 + Vue 3 + TypeScript + Element Plus + Vant 4 + ECharts + MySQL 8 + Redis 7 + MinIO**
 >
 > 合规承诺：全系统严格遵守微信“棋牌/掼蛋”绿色智力竞技审核要求，内置合规敏感词拦截，**零提现、零筹码、零涉赌字眼**，专注竞技积分、官方段位、线下基地次卡与认证课程运营。
