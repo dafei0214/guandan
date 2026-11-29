@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>智弈掼蛋竞技平台 — 交互式原型预览（PC端 & Apple风格H5端）</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --surface: #ffffff; --surface2: #f8fafc; --border: #e5e8ef;
+    --text: #1d2129; --sub: #4e5969; --muted: #86909c; --primary: #2563eb;
+    --ios-bg: #f2f2f7; --ios-card: #ffffff; --ios-blue: #007aff; --gold: #c99738;
+  }
+  [data-theme="dark"] {
+    --bg: #0f141d; --surface: #171e2b; --surface2: #1e2738; --border: #283347;
+    --text: #f1f5f9; --sub: #94a3b8; --muted: #64748b; --primary: #3b82f6;
+    --ios-bg: #000000; --ios-card: #1c1c1e; --ios-blue: #0a84ff; --gold: #e5b85b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  .topbar { height: 52px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; flex-shrink: 0; }
+  .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(37,99,235,0.12); color: var(--primary); font-weight: 600; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); cursor: pointer; font-size: 13px; transition: all .15s; }
+  .btn.active, .btn:hover { border-color: var(--primary); color: var(--primary); }
+  .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .stage { flex: 1; min-height: 0; padding: 14px 20px; display: flex; gap: 18px; align-items: stretch; justify-content: center; overflow: hidden; }
+  /* PC Mock Frame */
+  .pc-frame { flex: 1; max-width: 1120px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; display: flex; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.06); }
+  .pc-side { width: 200px; border-right: 1px solid var(--border); padding: 12px 10px; background: var(--surface); flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
+  .pc-group { font-size: 12px; color: var(--muted); padding: 7px 10px 4px; font-weight: 600; user-select: none; cursor: pointer; }
+  .pc-item { font-size: 13px; padding: 7px 12px 7px 22px; border-radius: 7px; cursor: pointer; color: var(--sub); }
+  .pc-item.active { background: rgba(37,99,235,0.12); color: var(--primary); font-weight: 600; }
+  .pc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px; gap: 10px; background: var(--bg); }
+  .pc-header { display: flex; justify-content: space-between; align-items: center; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .kpi-lbl { font-size: 12px; color: var(--muted); }
+  .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .table-card { flex: 1; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; padding: 10px 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+  th { color: var(--muted); font-weight: 600; background: var(--surface2); }
+  .link { color: var(--primary); cursor: pointer; text-decoration: underline; }
+  .pager { margin-top: auto; padding-top: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--sub); }
+  .pages { display: flex; gap: 4px; }
+  .pg { width: 24px; height: 24px; border-radius: 5px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 11px; }
+  .pg.cur { background: var(--primary); color: #fff; border-color: var(--primary); }
+  /* iPhone H5 Mock Frame */
+  .phone { width: 340px; flex-shrink: 0; border-radius: 38px; border: 7px solid #1f2430; background: var(--ios-bg); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,0.18); position: relative; }
+  .notch { height: 26px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; background: var(--ios-card); }
+  .pill { width: 84px; height: 16px; background: #111; border-radius: 999px; }
+  .ios-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .ios-body::-webkit-scrollbar { width: 0; }
+  .ios-hero { background: linear-gradient(135deg, #0a2540, #1e4b8f 60%, #c99738); color: #fff; border-radius: 18px; padding: 16px; }
+  .ios-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .ios-icon-btn { background: var(--ios-card); border-radius: 14px; padding: 10px 4px; text-align: center; font-size: 11px; color: var(--text); }
+  .ios-card { background: var(--ios-card); border-radius: 16px; padding: 12px; border: 1px solid var(--border); }
+  .ios-tabbar { height: 56px; background: var(--ios-card); border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; text-align: center; font-size: 11px; }
+  .ios-tab { cursor: pointer; color: var(--muted); padding: 6px 0; }
+  .ios-tab.active { color: var(--ios-blue); font-weight: 600; }
+  .hidden { display: none !important; }
+  .tag { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; background: rgba(16,185,129,0.14); color: #10b981; }
+  .card-985 { background: linear-gradient(135deg, #1b1d24, #332c1d); color: #f6d38b; border-radius: 16px; padding: 14px; border: 1px solid rgba(229,184,91,0.4); }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span>智弈掼蛋竞技平台 · 交互原型预览</span>
+      <span class="badge">纯绿色智力竞技合规</span>
+    </div>
+    <div class="controls">
+      <button class="btn active" id="btnBoth" onclick="setMode('both')">双端对照</button>
+      <button class="btn" id="btnPc" onclick="setMode('pc')">仅看 PC 后台</button>
+      <button class="btn" id="btnH5" onclick="setMode('h5')">仅看 Apple H5</button>
+      <button class="btn primary" onclick="toggleTheme()">切换 浅色/深色</button>
+    </div>
+  </div>
+  <div class="stage">
+    <!-- PC Admin Frame -->
+    <div class="pc-frame" id="pcFrame">
+      <div class="pc-side">
+        <div style="font-weight:700;font-size:14px;padding:6px 10px 10px;border-bottom:1px solid var(--border)">智弈掼蛋 ADMIN</div>
+        <div class="pc-group">▾ 运营总览（一级不可选）</div>
+        <div class="pc-item" onclick="switchPc('dash',this)">数据工作台</div>
+        <div class="pc-group">▾ 基地运营（一级不可选）</div>
+        <div class="pc-item active" onclick="switchPc('base',this)">合作基地管理</div>
+        <div class="pc-item" onclick="switchPc('apply',this)">基地入驻审核</div>
+        <div class="pc-group">▾ 会员与赛事（一级不可选）</div>
+        <div class="pc-item" onclick="switchPc('member',this)">会员与基地次卡</div>
+        <div class="pc-item" onclick="switchPc('rank',this)">积分与段位管理</div>
+        <div class="pc-group">▾ 系统管理（一级不可选）</div>
+        <div class="pc-item" onclick="switchPc('sys',this)">日志与自愈监控</div>
+      </div>
+      <div class="pc-main">
+        <div class="pc-header">
+          <div style="font-size:13px;color:var(--sub)" id="pcBreadcrumb">基地运营 / <b>合作基地管理</b> <span title="单屏无滚动，点击名称/ID看详情，弹窗点遮罩不关闭" style="display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;border:1px solid var(--border);cursor:pointer;margin-left:4px">?</span></div>
+          <div style="font-size:12px;color:var(--sub)">管理员（超级管理员）▾ [修改密码 | 退出登录]</div>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-lbl">合作竞技基地</div><div class="kpi-val">24 家</div></div>
+          <div class="kpi"><div class="kpi-lbl">在籍竞技选手</div><div class="kpi-val">3,842 人</div></div>
+          <div class="kpi"><div class="kpi-lbl">本月约局满员</div><div class="kpi-val">618 场</div></div>
+          <div class="kpi"><div class="kpi-lbl">基地次卡核销</div><div class="kpi-val">1,954 次</div></div>
+        </div>
+        <div class="table-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="font-size:12px;color:var(--sub)" id="pcTableTitle">合作基地列表（默认按提交时间降序 · 每页10条 · 支持导入模板/导出）</div>
+            <div style="display:flex;gap:6px">
+              <button class="btn primary" style="padding:4px 10px;font-size:12px">+ 新增</button>
+              <button class="btn" style="padding:4px 10px;font-size:12px">下载模板</button>
+              <button class="btn" style="padding:4px 10px;font-size:12px">Excel导入</button>
+              <button class="btn" style="padding:4px 10px;font-size:12px">导出</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>ID</th><th>名称(点击看详情)</th><th>地址 / 描述</th><th>核心指标</th><th>状态</th><th>提交时间 ▾</th><th>操作</th></tr></thead>
+            <tbody id="pcTbody"></tbody>
+          </table>
+          <div class="pager">
+            <span>共 120 条 · 每页 10 条</span>
+            <div class="pages">
+              <div class="pg">«</div><div class="pg cur">1</div><div class="pg">2</div><div class="pg">3</div><div class="pg">4</div><div class="pg">5</div><div class="pg">6</div><div class="pg">7</div><div class="pg">8</div><div class="pg">9</div><div class="pg">10</div><div class="pg">»</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Apple Style H5 Phone Frame -->
+    <div class="phone" id="h5Frame">
+      <div class="notch"><div class="pill"></div></div>
+      <div class="ios-body" id="iosBody"></div>
+      <div class="ios-tabbar">
+        <div class="ios-tab active" onclick="switchH5('home',this)">首页</div>
+        <div class="ios-tab" onclick="switchH5('match',this)">约搭子</div>
+        <div class="ios-tab" onclick="switchH5('event',this)">赛事</div>
+        <div class="ios-tab" onclick="switchH5('mine',this)">我的</div>
+      </div>
+    </div>
+  </div>
+<script>
+const pcRows = {
+  base: [
+    ['1001','南京夫子庙智力竞技馆','秦淮区平江府路88号3楼','24桌 · 4.9分','营业中','2026-11-29 12:10'],
+    ['1002','上海静安掼蛋精英俱乐部','静安区南京西路1266号','18桌 · 4.8分','营业中','2026-11-29 11:45'],
+    ['1003','杭州西湖茶弈竞技基地','西湖区曙光路120号','16桌 · 4.9分','营业中','2026-11-29 10:30'],
+    ['1004','重庆渝高智弈竞技中心','渝北区互联网产业园B2','22桌 · 5.0分','营业中','2026-11-29 09:20'],
+    ['1005','苏州金鸡湖掼蛋学院','工业园区月光码头6号','14桌 · 4.8分','营业中','2026-11-28 19:00']
+  ],
+  apply: [
+    ['2011','合肥天鹅湖竞技茶社','政务区潜山路188号','申请人:王建国 · 16桌','待审核','2026-11-29 12:30'],
+    ['2010','成都天府智弈俱乐部','高新区交子大道300号','申请人:李婉清 · 20桌','已通过','2026-11-28 17:15']
+  ],
+  member: [
+    ['M801','林致远 (985畅打年卡)','南京馆剩8次 / 上海馆剩10次','积分 2680 · 竞技七段','生效中','2026-11-29 11:00'],
+    ['M802','苏清荷 (211竞技季卡)','南京馆剩4次 / 杭州馆剩5次','积分 1820 · 竞技五段','生效中','2026-11-28 20:10']
+  ],
+  rank: [
+    ['R01','林致远','春季公开赛积分 +180','总积分 2680 · 竞技七段','已生效','2026-11-29 10:00'],
+    ['R02','周明轩','月度城市赛积分 +150','总积分 2490 · 竞技六段','已生效','2026-11-28 18:30']
+  ],
+  sys: [
+    ['SVC-1','磁盘定时清理任务','每日03:00清理过期导出与临时文件','Cron: 0 0 3 * * ?','运行中','2026-11-29 03:00'],
+    ['SVC-2','MySQL/Redis/MinIO自愈守卫','自动探活与故障自动拉起恢复','自愈成功 3 次','健康','2026-11-29 13:10']
+  ],
+  dash: [
+    ['TOP-1','南京夫子庙智力竞技馆','今日满员约局 18 场','核销 46 次 · 满意度 99%','热门','2026-11-29 13:00'],
+    ['TOP-2','重庆渝高智弈竞技中心','今日满员约局 15 场','核销 38 次 · 满意度 98%','热门','2026-11-29 12:40']
+  ]
+};
+function renderPc(key) {
+  const tb = document.getElementById('pcTbody');
+  tb.innerHTML = (pcRows[key] || pcRows.base).map(r => `<tr>
+    <td><span class="link" onclick="alert('弹出宽幅详情弹窗（点击外部遮罩不关闭）：ID=${r[0]} ${r[1]}')">${r[0]}</span></td>
+    <td><span class="link" onclick="alert('查看详情：${r[1]}')">${r[1]}</span></td>
+    <td title="${r[2]}">${r[2]}</td><td>${r[3]}</td>
+    <td><span class="tag">${r[4]}</span></td><td>${r[5]}</td>
+    <td><span class="link">编辑</span> · <span class="link">删除</span> · <b>...</b></td>
+  </tr>`).join('');
+}
+function switchPc(key, el) {
+  document.querySelectorAll('.pc-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('pcBreadcrumb').innerHTML = `智弈掼蛋 / <b>${el.textContent}</b>`;
+  renderPc(key);
+}
+const h5Views = {
+  home: `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-size:20px;font-weight:700">智弈掼蛋</div>
+      <span class="badge">下拉刷新 · 无限滚动</span>
+    </div>
+    <div class="ios-hero">
+      <div style="font-size:11px;opacity:.85">官方认证赛事</div>
+      <div style="font-size:16px;font-weight:700;margin:4px 0">2026 华东城市掼蛋竞技公开赛</div>
+      <div style="font-size:11px;opacity:.9">纯绿色积分段位赛 · 前32强直通晋段</div>
+    </div>
+    <div class="ios-grid">
+      <div class="ios-icon-btn">🤝<br/>约搭子</div>
+      <div class="ios-icon-btn">🏆<br/>排行榜</div>
+      <div class="ios-icon-btn">💳<br/>会员开通</div>
+      <div class="ios-icon-btn">🏛️<br/>基地入驻</div>
+    </div>
+    <div style="font-size:13px;font-weight:700;margin-top:4px">推荐合作基地</div>
+    <div class="ios-card"><div style="font-weight:600">南京夫子庙智力竞技馆</div><div style="font-size:11px;color:var(--sub);margin:4px 0">秦淮区平江府路88号 · 24桌</div><span class="tag">本基地剩余免费次数: 8次</span></div>
+    <div class="ios-card"><div style="font-weight:600">重庆渝高智弈竞技中心</div><div style="font-size:11px;color:var(--sub);margin:4px 0">渝北区互联网产业园B2 · 22桌</div><span class="tag">本基地剩余免费次数: 10次</span></div>
+  `,
+  match: `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-size:18px;font-weight:700">约搭子大厅</div>
+      <button class="btn primary" style="padding:4px 10px;border-radius:999px;font-size:11px">+ 发起约局</button>
+    </div>
+    <div style="display:flex;gap:6px"><span class="badge">全部时间</span><span class="badge">今天</span><span class="badge">筛选基地 ▾</span></div>
+    <div class="ios-card">
+      <div style="display:flex;justify-content:space-between"><b>今晚19:30 夫子庙馆切磋局</b><span class="tag">3/4 差1人</span></div>
+      <div style="font-size:11px;color:var(--sub);margin:6px 0">地点：南京夫子庙智力竞技馆 · 要求：三段及以上</div>
+      <div style="font-size:11px;color:var(--primary)">🔔 满员自动发送微信订阅消息通知全体牌友</div>
+    </div>
+    <div class="ios-card">
+      <div style="display:flex;justify-content:space-between"><b>周末双桌积分友谊赛</b><span class="tag">8/8 已满员</span></div>
+      <div style="font-size:11px;color:var(--sub);margin:6px 0">地点：重庆渝高智弈竞技中心 · 已发送满员提醒</div>
+    </div>
+  `,
+  event: `
+    <div style="font-size:18px;font-weight:700">赛事 · 课程 · 排行榜</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
+      <div class="ios-card" style="padding:6px;font-size:12px;font-weight:600;color:var(--ios-blue)">官方赛事</div>
+      <div class="ios-card" style="padding:6px;font-size:12px">认证课程</div>
+      <div class="ios-card" style="padding:6px;font-size:12px">段位榜</div>
+    </div>
+    <div class="ios-card"><b>2026 春季积分定级赛</b><div style="font-size:11px;color:var(--sub);margin-top:4px">报名 96/128 · 冠军奖励 300 竞技积分</div></div>
+    <div class="ios-card"><b>官方认证：掼蛋算牌与配合进阶课</b><div style="font-size:11px;color:var(--sub);margin-top:4px">特级讲师周明轩 · 12课时 · 结业颁发证书</div></div>
+  `,
+  mine: `
+    <div class="card-985">
+      <div style="font-size:11px;opacity:.85">985 竞技畅打年卡会员</div>
+      <div style="font-size:18px;font-weight:700;margin:4px 0">林致远 · 竞技七段</div>
+      <div style="font-size:11px">累计积分 2,680 · 有效至 2027-11-29</div>
+    </div>
+    <div class="ios-card">
+      <div style="font-size:12px;font-weight:700;margin-bottom:6px">按基地剩余免费次数</div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)"><span>南京夫子庙馆</span><b>剩余 8 次</b></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)"><span>上海静安俱乐部</span><b>剩余 10 次</b></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0"><span>重庆渝高竞技中心</span><b>剩余 10 次</b></div>
+    </div>
+    <div class="ios-card" style="font-size:12px;display:flex;flex-direction:column;gap:8px">
+      <div>🎟️ 我的优惠券（3张可用免费体验券）</div>
+      <div>🎁 邀请好友裂变（双方各得免费券）</div>
+      <div>🏛️ 合作基地入驻申请</div>
+      <div>🌗 深色 / 浅色 / 跟随系统</div>
+    </div>
+  `
+};
+function switchH5(key, el) {
+  document.querySelectorAll('.ios-tab').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('iosBody').innerHTML = h5Views[key];
+}
+function toggleTheme() {
+  document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+}
+function setMode(m) {
+  document.getElementById('pcFrame').classList.toggle('hidden', m === 'h5');
+  document.getElementById('h5Frame').classList.toggle('hidden', m === 'pc');
+  ['btnBoth','btnPc','btnH5'].forEach(id => document.getElementById(id).classList.remove('active'));
+  document.getElementById(m === 'both' ? 'btnBoth' : m === 'pc' ? 'btnPc' : 'btnH5').classList.add('active');
+}
+renderPc('base');
+document.getElementById('iosBody').innerHTML = h5Views.home;
+</script>
+</body>
+</html>

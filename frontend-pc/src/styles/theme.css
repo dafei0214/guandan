@@ -1,0 +1,192 @@
+@import 'element-plus/dist/index.css';
+@import 'element-plus/theme-chalk/dark/css-vars.css';
+
+:root {
+  --bg-canvas: #f3f6fb;
+  --bg-surface: #ffffff;
+  --bg-sidebar: #ffffff;
+  --bg-elevated: #f8fafc;
+  --text-primary: #1d2129;
+  --text-secondary: #4e5969;
+  --text-muted: #86909c;
+  --border-color: #e5e8ef;
+  --brand-primary: #2563eb;
+  --brand-soft: rgba(37, 99, 235, 0.1);
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+html.dark {
+  --bg-canvas: #0d121b;
+  --bg-surface: #151c29;
+  --bg-sidebar: #111722;
+  --bg-elevated: #1c2536;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --border-color: #263145;
+  --brand-primary: #3b82f6;
+  --brand-soft: rgba(59, 130, 246, 0.16);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.32);
+  --el-bg-color: #151c29;
+  --el-bg-color-overlay: #1a2333;
+  --el-fill-color-blank: #151c29;
+  --el-border-color-light: #263145;
+  --el-border-color-lighter: #222c3f;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #app {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden !important;
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 单屏列表页统一容器：严格杜绝页面横向/竖向滚动条 */
+.single-screen-page {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.filter-bar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-card);
+}
+
+.filter-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.filter-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.table-panel {
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 10px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.table-holder {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.clickable-link {
+  color: var(--brand-primary);
+  cursor: pointer;
+  font-weight: 500;
+  transition: opacity 0.15s;
+}
+.clickable-link:hover {
+  text-decoration: underline;
+  opacity: 0.85;
+}
+
+/* 压缩表格行高以完美实现10行单屏全展示无滚动条 */
+.el-table {
+  --el-table-header-bg-color: var(--bg-elevated);
+  --el-table-row-hover-bg-color: var(--brand-soft);
+  font-size: 12.5px;
+}
+.el-table .el-table__cell {
+  padding: 6px 0 !important;
+}
+.el-table .cell {
+  padding: 0 8px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 弹窗加宽并优化多列紧凑布局 */
+.wide-dialog .el-dialog__body {
+  padding: 14px 22px 6px !important;
+  max-height: 74vh;
+  overflow-y: auto;
+}
+.wide-dialog .el-dialog__header {
+  border-bottom: 1px solid var(--border-color);
+  padding: 14px 22px 12px !important;
+  margin-right: 0;
+}
+.wide-dialog .el-dialog__footer {
+  border-top: 1px solid var(--border-color);
+  padding: 10px 22px 12px !important;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 18px;
+}
+.detail-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+}
+.detail-item.full {
+  grid-column: span 2;
+}
+.detail-label {
+  width: 96px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.detail-val {
+  flex: 1;
+  color: var(--text-primary);
+  word-break: break-all;
+  font-size: 13px;
+}
+
+.action-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tabular-num {
+  font-variant-numeric: tabular-nums;
+}

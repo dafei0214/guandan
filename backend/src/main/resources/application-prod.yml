@@ -1,0 +1,26 @@
+# 生产标准架构模式：MySQL 8 + Redis 7 + MinIO
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:guandan_platform}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:Guandan@2026}
+  sql:
+    init:
+      mode: never
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:GuandanRedis@2026}
+      timeout: 3000ms
+
+app:
+  redis:
+    enabled: true
+  minio:
+    enabled: true
+    endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+    access-key: ${MINIO_ACCESS_KEY:guandanadmin}
+    secret-key: ${MINIO_SECRET_KEY:GuandanMinio@2026}
+    bucket: ${MINIO_BUCKET:guandan-assets}

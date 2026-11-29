@@ -1,0 +1,42 @@
+package com.zhiyi.guandan.common;
+
+import lombok.Data;
+
+@Data
+public class R<T> {
+    private int code;
+    private String message;
+    private T data;
+    private long timestamp;
+
+    public static <T> R<T> ok(T data) {
+        R<T> r = new R<>();
+        r.setCode(200);
+        r.setMessage("操作成功");
+        r.setData(data);
+        r.setTimestamp(System.currentTimeMillis());
+        return r;
+    }
+
+    public static <T> R<T> ok() {
+        return ok(null);
+    }
+
+    public static <T> R<T> ok(String message, T data) {
+        R<T> r = ok(data);
+        r.setMessage(message);
+        return r;
+    }
+
+    public static <T> R<T> fail(int code, String message) {
+        R<T> r = new R<>();
+        r.setCode(code);
+        r.setMessage(message);
+        r.setTimestamp(System.currentTimeMillis());
+        return r;
+    }
+
+    public static <T> R<T> fail(String message) {
+        return fail(400, message);
+    }
+}
