@@ -51,8 +51,18 @@
         </div>
       </div>
       <div class="gd-card panel">
-        <div class="ph">会员卡销售构成</div>
-        <div ref="cardRef" class="chart" />
+        <div class="ph">服务守护与定时任务<el-link type="primary" :underline="false" @click="$router.push('/monitor/server')">监控详情</el-link></div>
+        <div class="svc">
+          <div v-for="s in data.services" :key="s.name" class="svc-item" :title="s.detail">
+            <span class="dot" :class="s.status" /><span class="nm">{{ s.name }}</span>
+            <span class="v">{{ SVC[s.status] || s.status }}<template v-if="s.recoverCount"> · 恢复 {{ s.recoverCount }}</template></span>
+          </div>
+          <div class="jobs">
+            <div><b>{{ data.jobs?.running ?? 0 }}/{{ data.jobs?.total ?? 0 }}</b><span>调度中任务</span></div>
+            <div><b>{{ data.jobs?.runToday ?? 0 }}</b><span>今日执行</span></div>
+            <div><b :class="{ err: data.jobs?.failToday }">{{ data.jobs?.failToday ?? 0 }}</b><span>今日失败</span></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -68,7 +78,8 @@ import HelpTip from '@/components/HelpTip.vue'
 
 const app = useAppStore()
 const data = ref({ cards: {}, trend: {}, rankDist: [], cardDist: [] })
-const trendRef = ref(), rankRef = ref(), cardRef = ref()
+const trendRef = ref(), rankRef = ref()
+const SVC = { UP: '正常', DEGRADED: '降级', DOWN: '异常' }
 let charts = []
 const cardList = computed(() => {
   const c = data.value.cards || {}
@@ -113,7 +124,7 @@ function render() {
     })
     return c
   }
-  charts.push(c1, pie(rankRef.value, data.value.rankDist), pie(cardRef.value, data.value.cardDist))
+  charts.push(c1, pie(rankRef.value, data.value.rankDist))
 }
 const onResize = () => charts.forEach(c => c.resize())
 onMounted(async () => {
@@ -152,4 +163,12 @@ onBeforeUnmount(() => { window.removeEventListener('resize', onResize); charts.f
 .todo-item { padding: 8px 10px; border-radius: 8px; background: var(--el-fill-color-light); margin-bottom: 8px; cursor: pointer; }
 .todo-item .t { font-weight: 600; }
 .todo-item .s { font-size: 12px; color: var(--gd-text-2); margin-top: 2px; }
+.svc { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.svc-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--gd-border); font-size: 13px; }
+.svc-item .dot { width: 8px; height: 8px; border-radius: 50%; background: #8e8e93; }
+.svc-item .dot.UP { background: #34c759; } .svc-item .dot.DEGRADED { background: #ff9500; } .svc-item .dot.DOWN { background: #ff3b30; }
+.svc-item .nm { flex: 1; } .svc-item .v { color: var(--gd-text-2); font-size: 12px; }
+.jobs { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 8px; text-align: center; }
+.jobs div { background: var(--el-fill-color-light); border-radius: 8px; padding: 6px 0; display: flex; flex-direction: column; }
+.jobs b { font-size: 16px; } .jobs b.err { color: #ff3b30; } .jobs span { font-size: 11px; color: var(--gd-text-2); }
 </style>

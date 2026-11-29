@@ -12,6 +12,7 @@ public class R<T> {
     public static <T> R<T> ok() { return ok(null); }
     public static <T> R<T> ok(T data) { R<T> r = new R<>(); r.code = 200; r.msg = "操作成功"; r.data = data; return r; }
     public static <T> R<T> okMsg(String msg) { R<T> r = new R<>(); r.code = 200; r.msg = msg; return r; }
+    public static <T> R<T> ok(String msg, T data) { R<T> r = ok(data); r.msg = msg; return r; }
     public static <T> R<T> fail(String msg) { return fail(500, msg); }
     public static <T> R<T> fail(int code, String msg) { R<T> r = new R<>(); r.code = code; r.msg = msg; return r; }
 }

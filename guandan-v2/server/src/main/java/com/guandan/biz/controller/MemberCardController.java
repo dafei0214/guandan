@@ -32,6 +32,11 @@ public class MemberCardController extends BaseCrudController<GdMemberCardService
     @Data
     public static class VerifyBody { private Long memberCardId; private Integer times; private String remark; }
 
+    @Override protected String scopeColumn() { return "base_id"; }
+
+    @Data
+    public static class AdjustBody { private Long memberCardId; private Integer delta; private String reason; }
+
     @Override
     protected void fill(List<GdMemberCard> list) {
         nameHelper.members(list, GdMemberCard::getMemberId, GdMemberCard::setMemberName);
@@ -49,8 +54,19 @@ public class MemberCardController extends BaseCrudController<GdMemberCardService
     @Perm("@:verify")
     @Log(title = "后台扣次", type = Log.BizType.UPDATE)
     public R<Void> verify(@RequestBody VerifyBody b) {
-        cardBizService.verifyCard(b.getMemberCardId(), b.getTimes() == null ? 1 : b.getTimes(), CardBizService.WAY_ADMIN, null,
+        checkScope(service.getById(b.getMemberCardId()));
+        cardBizService.verifyCard(b.getMemberCardId(), b.getTimes() == null ? 1 : b.getTimes(), CardBizService.WAY_ADMIN, SecurityUtils.scopeBaseId(),
                 SecurityUtils.get().getNickname(), b.getRemark());
         return R.okMsg("扣次成功");
+    }
+
+    /** 调整剩余次数（补发 / 扣回），会通知会员 */
+    @PostMapping("/adjust")
+    @Perm("@:adjust")
+    @Log(title = "会员卡调整次数", type = Log.BizType.UPDATE)
+    public R<GdMemberCard> adjust(@RequestBody AdjustBody b) {
+        if (b.getDelta() == null) throw new BizException("请输入调整次数");
+        checkScope(service.getById(b.getMemberCardId()));
+        return R.ok("调整成功", cardBizService.adjustTimes(b.getMemberCardId(), b.getDelta(), b.getReason()));
     }
 }

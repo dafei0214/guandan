@@ -12,7 +12,7 @@ const crud = ref()
 
 const config = {
   title: '会员持卡', api: '/admin/gd/memberCard', perm: 'gd:memberCard', noAdd: true, nameField: 'cardNo',
-  help: '会员卡由开卡订单支付后自动生成。剩余次数按基地维度核销；可在此“后台扣次”或冻结。',
+  help: '会员卡由开卡订单支付后自动生成。剩余次数按基地维度核销；可在此“后台扣次”、“调整次数”（补发/扣回，留痕）或冻结；基地馆长仅能看到本基地的持卡。',
   search: [
     { prop: 'cardNo', label: '卡号' }, { prop: 'memberId', label: '会员', type: 'member' }, { prop: 'baseId', label: '适用基地', type: 'base' },
     { prop: 'status', label: '状态', type: 'dict', dict: 'gd_card_status' }, { prop: 'cardName', label: '卡名称' }, { prop: 'expireTime', label: '到期时间', type: 'daterange' }
@@ -31,6 +31,13 @@ const config = {
       const { value } = await ElMessageBox.prompt(`【${r.memberName}】${r.cardName}，剩余 ${r.remainTimes} 次。请输入扣减次数：`, '后台扣次', {
         inputValue: '1', inputPattern: /^[1-9]\d*$/, inputErrorMessage: '请输入正整数', closeOnClickModal: false })
       const res = await c.post('/admin/gd/memberCard/verify', { memberCardId: r.id, times: Number(value), remark: '后台扣次' })
+      ElMessage.success(res.msg); c.load() } },
+    { label: '调整次数', perm: 'gd:memberCard:adjust', click: async (r, c) => {
+      const { value } = await ElMessageBox.prompt(`【${r.memberName}】${r.cardName}，当前剩余 ${r.remainTimes}/${r.totalTimes} 次。请输入调整量（正数补发、负数扣回）：`, '调整次数', {
+        inputValue: '1', inputPattern: /^-?[1-9]\d*$/, inputErrorMessage: '请输入非零整数', closeOnClickModal: false })
+      const { value: reason } = await ElMessageBox.prompt('请输入调整原因（将记入备注并通知会员）：', '调整原因', {
+        inputPattern: /\S+/, inputErrorMessage: '请填写原因', closeOnClickModal: false })
+      const res = await c.post('/admin/gd/memberCard/adjust', { memberCardId: r.id, delta: Number(value), reason })
       ElMessage.success(res.msg); c.load() } }
   ]
 }

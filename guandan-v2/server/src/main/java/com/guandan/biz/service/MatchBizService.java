@@ -41,12 +41,17 @@ public class MatchBizService {
         m.setStatus(RECRUITING);
         m.setFullNotified(0);
         matchMapper.insert(m);
-        if (creatorId != null) join(m.getId(), creatorId);
+        if (creatorId != null) join(m.getId(), creatorId, m.getSubscribe());
         return m;
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void join(Long matchId, Long memberId) {
+    public void join(Long matchId, Long memberId) { join(matchId, memberId, 1); }
+
+    /** @param subscribe 是否授权接收“人满成局”微信订阅消息（小程序端由 wx.requestSubscribeMessage 获得授权） */
+    @Transactional(rollbackFor = Exception.class)
+    public void join(Long matchId, Long memberId, Integer subscribe) {
+        int sub = subscribe == null || subscribe != 0 ? 1 : 0;
         GdMatch m = matchMapper.selectById(matchId);
         if (m == null) throw new BizException("约局不存在");
         if (m.getStatus() != RECRUITING) throw new BizException("该约局已停止报名");
@@ -62,12 +67,14 @@ public class MatchBizService {
         if (n == 0) throw new BizException("手慢了，约局已满员");
         if (exist != null) {
             exist.setStatus(0);
+            exist.setSubscribe(sub);
             mmMapper.updateById(exist);
         } else {
             GdMatchMember mm = new GdMatchMember();
             mm.setMatchId(matchId);
             mm.setMemberId(memberId);
             mm.setStatus(0);
+            mm.setSubscribe(sub);
             mmMapper.insert(mm);
         }
         GdMatch after = matchMapper.selectById(matchId);
@@ -120,6 +127,8 @@ public class MatchBizService {
     private void notifyFull(GdMatch m) {
         GdBase b = baseMapper.selectById(m.getBaseId());
         String content = "【" + m.getTitle() + "】已满员！时间：" + m.getStartTime().format(F) + "，地点：" + (b == null ? "-" : b.getName() + "（" + b.getAddress() + "）") + "，请准时到场。";
-        for (Long mid : players(m.getId())) notifyService.send(mid, NotifyService.TYPE_MATCH_FULL, "约局满员通知", content, m.getId(), true);
+        // 站内消息通知全部参与者；微信订阅消息仅推送给已授权订阅的成员
+        for (GdMatchMember mm : mmMapper.selectList(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, m.getId()).eq(GdMatchMember::getStatus, 0)))
+            notifyService.send(mm.getMemberId(), NotifyService.TYPE_MATCH_FULL, "约局满员通知", content, m.getId(), !Integer.valueOf(0).equals(mm.getSubscribe()));
     }
 }

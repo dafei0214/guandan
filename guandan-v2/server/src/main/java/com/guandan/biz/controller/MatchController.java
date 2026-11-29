@@ -25,18 +25,48 @@ import java.util.*;
 @RequiredArgsConstructor
 public class MatchController extends BaseCrudController<GdMatchService, GdMatch> {
     @Override public String permPrefix() { return "gd:match"; }
+    @Override protected String scopeColumn() { return "base_id"; }
     @Override public String moduleName() { return "约局管理"; }
     private final NameHelper nameHelper;
     private final MatchBizService matchBizService;
     private final GdMemberService memberService;
+    private final GdMatchMemberService matchMemberService;
+    private final GdMessageService messageService;
 
     @Override
     protected void fill(List<GdMatch> list) {
         nameHelper.bases(list, GdMatch::getBaseId, GdMatch::setBaseName);
         nameHelper.members(list, GdMatch::getCreatorId, (m, n) -> m.setCreatorName(n == null ? "平台发起" : n));
         if (list.size() == 1) {
-            List<Long> ids = matchBizService.players(list.get(0).getId());
-            list.get(0).setPlayers(ids.isEmpty() ? new ArrayList<>() : memberService.listByIds(ids));
+            GdMatch m = list.get(0);
+            List<GdMatchMember> mms = matchMemberService.list(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, m.getId())
+                    .eq(GdMatchMember::getStatus, 0).orderByAsc(GdMatchMember::getId));
+            List<Long> ids = mms.stream().map(GdMatchMember::getMemberId).toList();
+            List<GdMember> members = ids.isEmpty() ? new ArrayList<>() : memberService.listByIds(ids);
+            m.setPlayers(members);
+            Map<Long, GdMember> mm = new HashMap<>();
+            members.forEach(x -> mm.put(x.getId(), x));
+            Map<Long, GdMessage> notice = new HashMap<>();
+            if (!ids.isEmpty()) messageService.list(new LambdaQueryWrapper<GdMessage>().eq(GdMessage::getBizId, m.getId())
+                    .eq(GdMessage::getMsgType, NotifyService.TYPE_MATCH_FULL).eq(GdMessage::getTitle, "约局满员通知").in(GdMessage::getMemberId, ids))
+                    .forEach(x -> notice.put(x.getMemberId(), x));
+            List<Map<String, Object>> details = new ArrayList<>();
+            for (GdMatchMember x : mms) {
+                GdMember mem = mm.get(x.getMemberId());
+                GdMessage n = notice.get(x.getMemberId());
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("memberId", x.getMemberId());
+                d.put("nickname", mem == null ? "-" : mem.getNickname());
+                d.put("phone", mem == null ? "" : mem.getPhone());
+                d.put("rankLevel", mem == null ? null : mem.getRankLevel());
+                d.put("isCreator", x.getMemberId().equals(m.getCreatorId()));
+                d.put("joinTime", x.getCreateTime());
+                d.put("subscribe", x.getSubscribe() == null ? 1 : x.getSubscribe());
+                d.put("noticeTime", n == null ? null : n.getCreateTime());
+                d.put("wxStatus", n == null ? null : n.getWxStatus());
+                details.add(d);
+            }
+            m.setPlayerDetails(details);
         }
     }
 

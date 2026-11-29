@@ -28,7 +28,9 @@ public class SysUser extends BaseEntity {
     @Dict("sys_normal_disable") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
     @ExcelProperty("最后登录IP") private String loginIp;
     @ExcelProperty("最后登录时间") private LocalDateTime loginTime;
+    @ExcelProperty("所属基地ID") private Long baseId;
     @ExcelProperty("备注") private String remark;
+    @TableField(exist = false) private String baseName;
     @TableField(exist = false) private List<Long> roleIds;
     @TableField(exist = false) private String roleNames;
 }

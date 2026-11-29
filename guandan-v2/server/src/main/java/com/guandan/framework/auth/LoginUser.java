@@ -16,6 +16,8 @@ public class LoginUser {
     private Long userId;
     private String username;
     private String nickname;
+    /** 基地馆长账号所属基地（数据范围），为空表示不限 */
+    private Long baseId;
     private Set<String> roles = new HashSet<>();
     private Set<String> perms = new HashSet<>();
     private long loginTime;

@@ -33,5 +33,9 @@ public class GdMatch extends BaseEntity {
     @TableField(exist = false) @ExcelProperty("基地名称") private String baseName;
     @TableField(exist = false) @ExcelProperty("发起人") private String creatorName;
     @TableField(exist = false) private Boolean joined;
+    /** 发起/报名时是否授权满员订阅消息（仅入参） */
+    @TableField(exist = false) private Integer subscribe;
+    /** 后台详情：报名成员与订阅、推送状态 */
+    @TableField(exist = false) private java.util.List<java.util.Map<String, Object>> playerDetails;
     @TableField(exist = false) private java.util.List<GdMember> players;
 }

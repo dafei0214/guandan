@@ -3,7 +3,8 @@ package com.guandan.job.task;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.guandan.common.utils.RedisCache;
 import com.guandan.framework.storage.StorageService;
-import com.guandan.job.HealthMonitor;
+import com.guandan.job.ServiceGuard;
+import org.springframework.beans.factory.ObjectProvider;
 import com.guandan.job.JobManager;
 import com.guandan.system.entity.*;
 import com.guandan.system.mapper.*;
@@ -33,7 +34,7 @@ public class SysTask {
     private final JdbcTemplate jdbcTemplate;
     private final RedisCache redisCache;
     private final StorageService storageService;
-    private final HealthMonitor healthMonitor;
+    private final ObjectProvider<ServiceGuard> serviceGuard;
     private final JobManager jobManager;
     @Value("${guandan.temp-path:./data/temp}") private String tempPath;
     @Value("${guandan.log-path:./logs}") private String logPath;
@@ -61,33 +62,8 @@ public class SysTask {
         return String.format("清理 %d 天前日志：登录 %d 条，操作 %d 条，任务 %d 条，已处理异常 %d 条", days, n1, n2, n3, n4);
     }
 
-    /** 服务运行监控：检查数据库/Redis/文件存储/调度器，异常时自动恢复 */
-    public String healthCheck() {
-        StringBuilder sb = new StringBuilder();
-        try { jdbcTemplate.queryForObject("select 1", Integer.class); healthMonitor.report("MySQL 数据库", true, "连接正常"); sb.append("MySQL正常；"); }
-        catch (Exception e) { healthMonitor.report("MySQL 数据库", false, e.getMessage()); sb.append("MySQL异常；"); }
-        boolean redisUp = redisCache.ping();
-        healthMonitor.report("Redis 缓存", redisUp, redisUp ? "连接正常" : "无法连接，连接池将自动重连");
-        sb.append(redisUp ? "Redis正常；" : "Redis异常；");
-        String stName = "文件存储(" + storageService.type() + ")";
-        boolean st = storageService.healthy();
-        if (!st) {
-            try { storageService.ensureBucket(); st = storageService.healthy(); if (st) healthMonitor.recovered(stName); }
-            catch (Exception ignored) { }
-        }
-        healthMonitor.report(stName, st, st ? "读写正常" : "不可用，已尝试自动恢复");
-        sb.append(st ? "存储正常；" : "存储异常；");
-        int recovered = jobManager.recover();
-        healthMonitor.report("定时调度器", true, recovered > 0 ? "自动恢复 " + recovered + " 个任务" : "运行中任务 " + jobManager.scheduledCount() + " 个");
-        if (recovered > 0) healthMonitor.recovered("定时调度器");
-        sb.append("调度器正常").append(recovered > 0 ? "，恢复任务" + recovered + "个" : "");
-        Runtime rt = Runtime.getRuntime();
-        double used = (rt.totalMemory() - rt.freeMemory()) * 100.0 / rt.maxMemory();
-        boolean memOk = used < 90;
-        if (!memOk) System.gc();
-        healthMonitor.report("JVM 内存", memOk, String.format("使用率 %.1f%%", used));
-        return sb.toString();
-    }
+    /** 服务运行监控：逐项探活数据库/Redis/文件存储/调度器/磁盘/JVM，异常时按策略自动启动恢复 */
+    public String healthCheck() { return serviceGuard.getObject().checkAll(); }
 
     private long[] clean(Path dir, long days, String suffix) {
         long[] r = {0, 0};

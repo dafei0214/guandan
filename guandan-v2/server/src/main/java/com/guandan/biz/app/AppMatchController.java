@@ -66,7 +66,10 @@ public class AppMatchController {
     public R<GdMatch> create(@RequestBody GdMatch m) { return R.ok(matchBizService.create(m, SecurityUtils.userId())); }
 
     @PostMapping("/{id}/join")
-    public R<Void> join(@PathVariable Long id) { matchBizService.join(id, SecurityUtils.userId()); return R.okMsg("报名成功，满员后将通过订阅消息通知您"); }
+    public R<Void> join(@PathVariable Long id, @RequestParam(defaultValue = "1") Integer subscribe) {
+        matchBizService.join(id, SecurityUtils.userId(), subscribe);
+        return R.okMsg(subscribe != 0 ? "报名成功，满员后将通过订阅消息通知您" : "报名成功，满员后可在“消息”中查看通知");
+    }
 
     @PostMapping("/{id}/quit")
     public R<Void> quit(@PathVariable Long id) { matchBizService.quit(id, SecurityUtils.userId()); return R.okMsg("已退出约局"); }

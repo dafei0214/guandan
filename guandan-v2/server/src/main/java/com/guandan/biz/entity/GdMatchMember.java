@@ -22,6 +22,8 @@ public class GdMatchMember extends BaseEntity {
     @ExcelProperty("约局ID") private Long matchId;
     @ExcelProperty("会员ID") private Long memberId;
     @Dict("gd_join_status") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
+    /** 是否授权接收“人满成局”微信订阅消息 */
+    @Dict("sys_yes_no") @ExcelProperty(value = "订阅满员通知", converter = DictConverter.class) private Integer subscribe;
     @TableField(exist = false) @ExcelProperty("约局标题") private String matchTitle;
     @TableField(exist = false) @ExcelProperty("会员昵称") private String memberName;
 }

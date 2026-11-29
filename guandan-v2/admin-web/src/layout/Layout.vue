@@ -29,6 +29,9 @@
           <el-breadcrumb-item>{{ $route.meta.title }}</el-breadcrumb-item>
         </el-breadcrumb>
         <div class="spacer" />
+        <el-tooltip content="打开会员端 H5（新窗口）" placement="bottom">
+          <a class="hbtn h5link" href="/h5/" target="_blank"><el-icon><Iphone /></el-icon><span>移动端H5</span></a>
+        </el-tooltip>
         <el-tooltip content="刷新当前页" placement="bottom">
           <el-icon class="hbtn" @click="reloadView"><Refresh /></el-icon>
         </el-tooltip>
@@ -123,4 +126,5 @@ function onUserCmd(cmd) {
 .uname { font-size: 14px; }
 .content { flex: 1; min-height: 0; padding: 12px; overflow: hidden; }
 :deep(.on) { color: var(--el-color-primary); font-weight: 600; }
+.h5link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: inherit; text-decoration: none; width: auto !important; padding: 0 8px; }
 </style>

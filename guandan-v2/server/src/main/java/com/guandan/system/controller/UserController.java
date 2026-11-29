@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/admin/system/user")
 @RequiredArgsConstructor
 public class UserController extends BaseCrudController<SysUserService, SysUser> {
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleService roleService;
     private final ConfigService configService;
@@ -34,7 +35,12 @@ public class UserController extends BaseCrudController<SysUserService, SysUser> 
         List<SysUserRole> urs = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRole>()
                 .in(SysUserRole::getUserId, list.stream().map(SysUser::getId).toList()));
         Map<Long, String> roleNames = roleService.list().stream().collect(Collectors.toMap(SysRole::getId, SysRole::getRoleName));
+        Set<Long> bids = list.stream().map(SysUser::getBaseId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> baseNames = new HashMap<>();
+        if (!bids.isEmpty()) jdbcTemplate.queryForList("select id, name from gd_base where id in (" + bids.stream().map(String::valueOf).collect(Collectors.joining(",")) + ")")
+                .forEach(m -> baseNames.put(((Number) m.get("id")).longValue(), (String) m.get("name")));
         for (SysUser u : list) {
+            u.setBaseName(u.getBaseId() == null ? null : baseNames.get(u.getBaseId()));
             List<Long> ids = urs.stream().filter(x -> x.getUserId().equals(u.getId())).map(SysUserRole::getRoleId).toList();
             u.setRoleIds(ids);
             u.setRoleNames(ids.stream().map(roleNames::get).filter(Objects::nonNull).collect(Collectors.joining("、")));

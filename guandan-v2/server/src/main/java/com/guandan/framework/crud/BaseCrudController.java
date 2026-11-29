@@ -11,6 +11,7 @@ import com.guandan.common.core.R;
 import com.guandan.common.excel.ExcelUtils;
 import com.guandan.common.exception.BizException;
 import com.guandan.common.utils.QueryUtils;
+import com.guandan.framework.auth.SecurityUtils;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.GenericTypeResolver;
@@ -63,10 +64,27 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     /** 导入时额外排除的模板字段 */
     protected Set<String> templateExclude() { return Collections.emptySet(); }
 
+    /**
+     * 数据范围字段（数据库列名），如 base_id；基地馆长账号只能访问该列等于其所属基地的数据。
+     * 返回 null 表示该模块不做数据范围限制。
+     */
+    protected String scopeColumn() { return null; }
+
     protected QueryWrapper<T> buildQuery(Map<String, String> params) {
         QueryWrapper<T> qw = QueryUtils.build(entityClass, params);
         customQuery(qw, params);
+        Long scope = SecurityUtils.scopeBaseId();
+        if (scope != null && scopeColumn() != null) qw.eq(scopeColumn(), scope);
         return qw;
+    }
+
+    /** 校验单条数据是否在当前账号的数据范围内 */
+    protected void checkScope(T t) {
+        Long scope = SecurityUtils.scopeBaseId();
+        if (scope == null || scopeColumn() == null || t == null) return;
+        String prop = com.baomidou.mybatisplus.core.toolkit.StringUtils.underlineToCamel(scopeColumn());
+        Object v = new org.springframework.beans.BeanWrapperImpl(t).getPropertyValue(prop);
+        if (v == null || !scope.equals(((Number) v).longValue())) throw new BizException(403, "无权访问其他基地的数据");
     }
 
     @GetMapping("/page")
@@ -94,6 +112,7 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     public R<T> get(@PathVariable Long id) {
         T t = service.getById(id);
         if (t == null) throw new BizException("数据不存在或已删除");
+        checkScope(t);
         fill(new ArrayList<>(List.of(t)));
         return R.ok(t);
     }
@@ -116,6 +135,7 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     @Log(type = Log.BizType.UPDATE)
     public R<Void> edit(@RequestBody T entity) {
         if (entity.getId() == null) throw new BizException("缺少主键");
+        checkScope(service.getById(entity.getId()));
         beforeSave(entity, false);
         service.updateById(entity);
         afterSave(entity, false);
@@ -127,6 +147,7 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     @Log(type = Log.BizType.DELETE)
     @Transactional(rollbackFor = Exception.class)
     public R<Void> remove(@PathVariable List<Long> ids) {
+        service.listByIds(ids).forEach(this::checkScope);
         beforeDelete(ids);
         service.removeByIds(ids);
         return R.ok();

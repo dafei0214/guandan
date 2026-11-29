@@ -78,6 +78,7 @@ public class AuthController {
             lu.setUserId(u.getId());
             lu.setUsername(u.getUsername());
             lu.setNickname(u.getNickname());
+            lu.setBaseId(u.getBaseId());
             lu.setRoles(permissionService.roleKeys(u.getId()));
             lu.setPerms(permissionService.perms(u.getId()));
             String token = tokenService.create(lu, body.isRememberMe());

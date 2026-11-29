@@ -4,6 +4,7 @@ WORKDIR /src
 COPY server/pom.xml .
 RUN mvn -q -B dependency:go-offline
 COPY server/src ./src
+COPY sql /sql
 RUN mvn -q -B -DskipTests package
 
 FROM eclipse-temurin:17-jre

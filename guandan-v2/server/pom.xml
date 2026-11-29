@@ -91,6 +91,17 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- 内置建库脚本：首次启动检测到空库时自动执行（SchemaAutoInitializer） -->
+            <resource>
+                <directory>../sql</directory>
+                <targetPath>db</targetPath>
+                <includes><include>guandan.sql</include></includes>
+            </resource>
+        </resources>
         <finalName>guandan-server</finalName>
         <plugins>
             <plugin>

@@ -103,10 +103,62 @@ public class CardBizService {
         r.setTimes(times);
         r.setOperatorName(operator);
         r.setRemark(remark);
+        r.setStatus(0);
         verifyMapper.insert(r);
         notifyService.send(c.getMemberId(), NotifyService.TYPE_VERIFY, "会员卡核销成功",
                 "【" + c.getCardName() + "】本次扣减 " + times + " 次，剩余 " + after.getRemainTimes() + " 次。", r.getId(), false);
         return r;
+    }
+
+    /** 撤销核销：会员卡退回次数 / 免费券恢复为未使用，记录撤销信息并通知会员 */
+    @Transactional(rollbackFor = Exception.class)
+    public void revoke(Long recordId, String reason, String operator) {
+        GdVerifyRecord r = verifyMapper.selectById(recordId);
+        if (r == null) throw new BizException("核销记录不存在");
+        int n = verifyMapper.update(null, new LambdaUpdateWrapper<GdVerifyRecord>().eq(GdVerifyRecord::getId, recordId)
+                .and(w -> w.eq(GdVerifyRecord::getStatus, 0).or().isNull(GdVerifyRecord::getStatus))
+                .set(GdVerifyRecord::getStatus, 1).set(GdVerifyRecord::getRevokeBy, operator)
+                .set(GdVerifyRecord::getRevokeTime, LocalDateTime.now()).set(GdVerifyRecord::getRevokeReason, reason));
+        if (n == 0) throw new BizException("该核销记录已撤销");
+        String item;
+        if (r.getMemberCardId() != null) {
+            GdMemberCard c = memberCardMapper.selectById(r.getMemberCardId());
+            if (c == null) throw new BizException("会员卡不存在，无法退回次数");
+            memberCardMapper.update(null, new LambdaUpdateWrapper<GdMemberCard>().eq(GdMemberCard::getId, c.getId())
+                    .setSql("remain_times = LEAST(remain_times + " + r.getTimes() + ", total_times)"));
+            if (c.getStatus() == 1 && (c.getExpireTime() == null || c.getExpireTime().isAfter(LocalDateTime.now()))) {
+                GdMemberCard u = new GdMemberCard(); u.setId(c.getId()); u.setStatus(0); memberCardMapper.updateById(u);
+            }
+            item = "【" + c.getCardName() + "】已退回 " + r.getTimes() + " 次";
+        } else {
+            GdMemberCoupon c = couponMapper.selectById(r.getCouponId());
+            if (c == null) throw new BizException("优惠券不存在，无法恢复");
+            boolean expired = c.getExpireTime() != null && c.getExpireTime().isBefore(LocalDateTime.now());
+            couponMapper.update(null, new LambdaUpdateWrapper<GdMemberCoupon>().eq(GdMemberCoupon::getId, c.getId())
+                    .set(GdMemberCoupon::getStatus, expired ? 2 : 0).set(GdMemberCoupon::getUseTime, null).set(GdMemberCoupon::getUseBaseId, null));
+            item = "【" + c.getCouponName() + "】已恢复" + (expired ? "（已过期）" : "为未使用");
+        }
+        notifyService.send(r.getMemberId(), NotifyService.TYPE_VERIFY, "核销已撤销", item + "。原因：" + (reason == null ? "-" : reason), r.getId(), false);
+    }
+
+    /** 后台调整会员卡剩余次数（delta 为正增加、为负减少），剩余次数超出总次数时同步提升总次数 */
+    @Transactional(rollbackFor = Exception.class)
+    public GdMemberCard adjustTimes(Long cardId, int delta, String reason) {
+        if (delta == 0) throw new BizException("调整次数不能为 0");
+        GdMemberCard c = memberCardMapper.selectById(cardId);
+        if (c == null) throw new BizException("会员卡不存在");
+        int remain = c.getRemainTimes() + delta;
+        if (remain < 0) throw new BizException("调整后剩余次数不能小于 0");
+        GdMemberCard u = new GdMemberCard();
+        u.setId(cardId);
+        u.setRemainTimes(remain);
+        if (remain > c.getTotalTimes()) u.setTotalTimes(remain);
+        if (remain == 0 && c.getStatus() == 0) u.setStatus(1);
+        if (remain > 0 && c.getStatus() == 1) u.setStatus(0);
+        memberCardMapper.updateById(u);
+        notifyService.send(c.getMemberId(), NotifyService.TYPE_SYSTEM, "会员卡次数调整",
+                "【" + c.getCardName() + "】剩余次数" + (delta > 0 ? "增加 " : "减少 ") + Math.abs(delta) + " 次，当前剩余 " + remain + " 次。" + (reason == null || reason.isBlank() ? "" : "说明：" + reason), cardId, false);
+        return memberCardMapper.selectById(cardId);
     }
 
     /** 免费券核销 */
@@ -129,6 +181,7 @@ public class CardBizService {
         r.setTimes(c.getFreeTimes());
         r.setOperatorName(operator);
         r.setRemark(remark);
+        r.setStatus(0);
         verifyMapper.insert(r);
         notifyService.send(c.getMemberId(), NotifyService.TYPE_VERIFY, "免费券核销成功", "【" + c.getCouponName() + "】已使用。", r.getId(), false);
         return r;

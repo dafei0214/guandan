@@ -1,5 +1,8 @@
 <template>
   <CrudPage ref="crud" :config="config">
+    <template #form-confirmPaid="{ form }">
+      <el-switch v-model="form.confirmPaid" :disabled="!canConfirm" active-text="已线下收款，立即发卡" inactive-text="仅生成待支付订单" style="--el-switch-on-color:#34c759" />
+    </template>
   </CrudPage>
 </template>
 
@@ -7,6 +10,9 @@
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import CrudPage from '@/components/CrudPage.vue'
+import { hasPerm } from '@/utils/perm'
+
+const canConfirm = hasPerm('gd:cardOrder:confirm')
 
 const crud = ref()
 
@@ -26,7 +32,8 @@ const config = {
   ],
   form: [
     { prop: 'memberId', label: '会员', type: 'member', required: true, span: 24 }, { prop: 'cardTypeId', label: '卡类型', type: 'cardType', required: true },
-    { prop: 'baseId', label: '适用基地', type: 'base', required: true }
+    { prop: 'baseId', label: '适用基地', type: 'base', required: true },
+    { prop: 'confirmPaid', label: '确认收款', type: 'custom', addOnly: true, span: 24, help: '开启后订单直接标记为“线下收款”并自动发卡，需具备“确认收款”权限' }
   ],
   detail: [
     { prop: 'orderNo', label: '订单号' }, { prop: 'memberName', label: '会员' }, { prop: 'cardName', label: '卡名称' }, { prop: 'baseName', label: '适用基地' },

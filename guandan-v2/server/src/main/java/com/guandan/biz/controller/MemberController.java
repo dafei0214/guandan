@@ -27,6 +27,7 @@ public class MemberController extends BaseCrudController<GdMemberService, GdMemb
     private final MemberBizService memberBizService;
     private final GdMemberCardMapper cardMapper;
     private final ConfigService configService;
+    private final com.guandan.system.service.DictService dictService;
 
     @Override public String permPrefix() { return "gd:member"; }
     @Override public String moduleName() { return "会员用户"; }
@@ -103,5 +104,51 @@ public class MemberController extends BaseCrudController<GdMemberService, GdMemb
         u.setPassword(AuthController.ENCODER.encode(pwd));
         service.updateById(u);
         return R.okMsg("密码已重置为：" + pwd);
+    }
+
+    /** 排行榜行（导出用） */
+    @Data
+    public static class RankingRow {
+        @com.alibaba.excel.annotation.ExcelProperty("名次") private Integer no;
+        @com.alibaba.excel.annotation.ExcelProperty("会员ID") private Long id;
+        @com.alibaba.excel.annotation.ExcelProperty("昵称") private String nickname;
+        @com.alibaba.excel.annotation.ExcelProperty("手机号") private String phone;
+        @com.alibaba.excel.annotation.ExcelProperty("城市") private String city;
+        @com.alibaba.excel.annotation.ExcelProperty("段位") private String rankName;
+        @com.alibaba.excel.annotation.ExcelProperty("积分") private Integer points;
+        @com.alibaba.excel.annotation.ExcelProperty("参赛次数") private Integer matchCount;
+        @com.alibaba.excel.annotation.ExcelIgnore private Integer rankLevel;
+    }
+
+    private List<RankingRow> ranking(String type, int limit) {
+        LambdaQueryWrapper<GdMember> qw = new LambdaQueryWrapper<GdMember>().eq(GdMember::getStatus, 0);
+        if ("rank".equals(type)) qw.orderByDesc(GdMember::getRankLevel).orderByDesc(GdMember::getPoints);
+        else qw.orderByDesc(GdMember::getPoints).orderByDesc(GdMember::getRankLevel);
+        qw.orderByAsc(GdMember::getId).last("limit " + limit);
+        Map<String, String> ranks = new HashMap<>();
+        dictService.getByType("gd_rank_level").forEach(d -> ranks.put(d.getDictValue(), d.getDictLabel()));
+        List<RankingRow> rows = new ArrayList<>();
+        int i = 0;
+        for (GdMember m : service.list(qw)) {
+            RankingRow r = new RankingRow();
+            r.setNo(++i); r.setId(m.getId()); r.setNickname(m.getNickname()); r.setPhone(m.getPhone()); r.setCity(m.getCity());
+            r.setRankLevel(m.getRankLevel()); r.setRankName(ranks.getOrDefault(String.valueOf(m.getRankLevel()), String.valueOf(m.getRankLevel())));
+            r.setPoints(m.getPoints()); r.setMatchCount(m.getMatchCount());
+            rows.add(r);
+        }
+        return rows;
+    }
+
+    /** 排行榜预览：type=points 积分榜 / rank 段位榜（与 H5 一致，前 100 名） */
+    @GetMapping("/ranking")
+    @Perm("@:list")
+    public R<List<RankingRow>> rankingList(@RequestParam(defaultValue = "points") String type) { return R.ok(ranking(type, 100)); }
+
+    /** 导出排行榜（前 1000 名） */
+    @GetMapping("/ranking/export")
+    @Perm("@:export")
+    @Log(title = "导出排行榜", type = Log.BizType.EXPORT, saveParam = false)
+    public void rankingExport(@RequestParam(defaultValue = "points") String type, jakarta.servlet.http.HttpServletResponse resp) {
+        com.guandan.common.excel.ExcelUtils.export(resp, "rank".equals(type) ? "段位排行榜" : "积分排行榜", RankingRow.class, ranking(type, 1000));
     }
 }

@@ -1,5 +1,22 @@
 <template>
   <CrudPage ref="crud" :config="config">
+    <template #detail="{ row }">
+      <div v-if="row?.playerDetails" class="players">
+        <div class="pt">参与者与订阅消息授权（{{ row.playerDetails.length }}/{{ row.maxPlayers }}）</div>
+        <el-table :data="row.playerDetails" border size="small" max-height="260">
+          <el-table-column type="index" label="#" width="44" align="center" />
+          <el-table-column label="会员" min-width="120"><template #default="{ row: p }">{{ p.nickname }}<el-tag v-if="p.isCreator" size="small" type="danger" style="margin-left:6px">发起人</el-tag></template></el-table-column>
+          <el-table-column prop="phone" label="手机号" min-width="120" />
+          <el-table-column label="段位" min-width="80"><template #default="{ row: p }"><DictTag type="gd_rank_level" :value="p.rankLevel" /></template></el-table-column>
+          <el-table-column prop="joinTime" label="加入时间" min-width="150" />
+          <el-table-column label="订阅授权" min-width="90" align="center"><template #default="{ row: p }"><el-tag size="small" :type="p.subscribe ? 'success' : 'info'">{{ p.subscribe ? '已授权' : '未授权' }}</el-tag></template></el-table-column>
+          <el-table-column label="满员通知" min-width="150"><template #default="{ row: p }">
+            <template v-if="p.noticeTime"><DictTag type="gd_wx_status" :value="p.wxStatus" /> <span class="t2">{{ String(p.noticeTime).slice(5, 16) }}</span></template>
+            <span v-else class="t2">未满员</span>
+          </template></el-table-column>
+        </el-table>
+      </div>
+    </template>
   </CrudPage>
 </template>
 
@@ -7,12 +24,13 @@
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import CrudPage from '@/components/CrudPage.vue'
+import DictTag from '@/components/DictTag.vue'
 
 const crud = ref()
 
 const config = {
   title: '约局', api: '/admin/gd/match', perm: 'gd:match', importable: false, nameField: 'title',
-  help: '用户在H5“约搭子”大厅发起约局。人满后系统自动通过微信订阅消息通知发起人和全部参与者。平台也可在此发布官方约局。',
+  help: '用户在H5“约搭子”大厅发起约局。人满后系统自动发送站内消息，并向已授权订阅消息的参与者推送微信订阅消息（详情可查看每人的授权与推送状态）。平台也可在此发布官方约局。',
   search: [
     { prop: 'title', label: '标题' }, { prop: 'baseId', label: '基地', type: 'base' }, { prop: 'status', label: '状态', type: 'dict', dict: 'gd_match_status' },
     { prop: 'startTime', label: '开局日期', type: 'daterange' }, { prop: 'creatorId', label: '发起人', type: 'member' }, { prop: 'levelLimit', label: '段位要求', type: 'dict', dict: 'gd_rank_level' }
@@ -34,8 +52,7 @@ const config = {
     { prop: 'id', label: 'ID' }, { prop: 'title', label: '标题' }, { prop: 'baseName', label: '基地' }, { prop: 'startTime', label: '开局时间' },
     { prop: 'duration', label: '预计时长(小时)' }, { prop: 'joinedCount', label: '人数', formatter: r => `${r.joinedCount}/${r.maxPlayers}` },
     { prop: 'levelLimit', label: '段位要求', dict: 'gd_rank_level' }, { prop: 'creatorName', label: '发起人' }, { prop: 'status', label: '状态', dict: 'gd_match_status' },
-    { prop: 'fullNotified', label: '已发满员通知', dict: 'sys_yes_no' }, { prop: 'description', label: '说明', long: true },
-    { prop: 'players', label: '参与者', long: true, formatter: r => (r.players || []).map(p => p.nickname).join('、') || '暂无' }
+    { prop: 'fullNotified', label: '已发满员通知', dict: 'sys_yes_no' }, { prop: 'description', label: '说明', long: true }
   ],
   defaults: { maxPlayers: 4, duration: 3 },
   actions: [
@@ -45,3 +62,9 @@ const config = {
   ]
 }
 </script>
+
+<style scoped>
+.players { margin-top: 14px; }
+.pt { font-weight: 600; margin-bottom: 8px; }
+.t2 { color: var(--gd-text-2); font-size: 12px; }
+</style>

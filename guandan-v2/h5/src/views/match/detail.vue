@@ -25,7 +25,13 @@
         </div>
       </div>
       <div v-if="m.description" class="card card-pad"><div class="caption" style="margin-bottom:4px">约局说明</div>{{ m.description }}</div>
-      <p class="footnote" style="margin:0 32px">满员后系统将通过微信订阅消息通知发起人和全部参与者。</p>
+      <div v-if="m.status === 1" class="card card-pad full-tip"><van-icon name="passed" /> 已满员！所有参与者已收到开局通知，请按时到达 {{ m.baseName }}。</div>
+      <div v-if="m.status === 0 && !m.joined && !isCreator" class="card sub-cell">
+        <van-cell center title="满员时微信通知我" label="授权订阅消息，人满后第一时间提醒">
+          <template #right-icon><van-switch v-model="subscribe" :active-value="1" :inactive-value="0" size="22" /></template>
+        </van-cell>
+      </div>
+      <p class="footnote" style="margin:0 32px">满员后系统将发送站内消息，并向已授权订阅消息的参与者推送微信通知。</p>
       <div class="bottom-bar">
         <van-button icon="share-o" round plain type="primary" @click="share">邀请好友</van-button>
         <template v-if="m.status === 0 || m.status === 1">
@@ -48,11 +54,11 @@ import { friendlyTime, MATCH_STATUS, RANKS, RANK_COLORS } from '@/utils'
 import { useUserStore } from '@/store/user'
 import NavBar from '@/components/NavBar.vue'
 const route = useRoute(), user = useUserStore()
-const m = ref(null), showShare = ref(false)
+const m = ref(null), showShare = ref(false), subscribe = ref(1)
 const shareOpts = [{ name: '微信好友', icon: 'wechat' }, { name: '复制链接', icon: 'link' }, { name: '系统分享', icon: 'share' }]
 const isCreator = computed(() => user.member && m.value && user.member.id === m.value.creatorId)
 async function load() { m.value = (await get('/app/match/' + route.params.id)).data; if (!user.member) user.load() }
-async function join() { const r = await post(`/app/match/${m.value.id}/join`); showSuccessToast({ message: r.msg, wordBreak: "break-word" }); load() }
+async function join() { const r = await post(`/app/match/${m.value.id}/join?subscribe=${subscribe.value}`); showSuccessToast({ message: r.msg, wordBreak: "break-word" }); load() }
 async function quit() { await showConfirmDialog({ title: '退出约局', message: '确定退出该约局吗？' }); await post(`/app/match/${m.value.id}/quit`); showSuccessToast('已退出'); load() }
 async function cancel() { await showConfirmDialog({ title: '取消约局', message: '取消后将通知所有已报名的搭子' }); await post(`/app/match/${m.value.id}/cancel`); showSuccessToast('已取消'); load() }
 const link = () => location.origin + location.pathname + '#/match/' + m.value.id
@@ -69,6 +75,8 @@ async function onShare(o) {
 onMounted(load)
 </script>
 <style scoped>
+.full-tip { color: #34c759; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.sub-cell { overflow: hidden; padding: 0; }
 .head { padding: 16px 20px 14px; } .head h2 { margin: 8px 0 4px; font-size: 24px; }
 .seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 6px; }
 .seat { text-align: center; min-width: 0; }

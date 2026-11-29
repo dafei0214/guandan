@@ -11,7 +11,7 @@
       <div class="card stats">
         <div><b>{{ d.count }}</b><span>已邀请好友</span></div>
         <div><b>{{ d.rewardCount }}</b><span>获得免费券</span></div>
-        <div><b class="code">{{ d.inviteCode }}</b><span>我的邀请码</span></div>
+        <div @click="copyCode"><b class="code">{{ d.inviteCode }}</b><span>我的邀请码 <van-icon name="description" /> 复制</span></div>
       </div>
       <div class="section-title">活动规则</div>
       <div class="card card-pad caption rule">{{ d.rule }}</div>
@@ -61,6 +61,9 @@ async function draw() {
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath() }
 const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = src })
 function save() { const a = document.createElement('a'); a.href = poster.value; a.download = '掼蛋邀请海报.png'; a.click(); showToast('已保存，手机上可长按海报保存') }
+async function copyCode() {
+  try { await navigator.clipboard.writeText(d.value.inviteCode); showToast('邀请码已复制，好友注册时填写即可') } catch { showToast({ message: '邀请码：' + d.value.inviteCode, duration: 4000 }) }
+}
 async function copy() {
   const text = `我在玩掼蛋，约搭子打比赛冲段位，注册双方各得免费券：${link()}`
   try { await navigator.clipboard.writeText(text); showToast('邀请链接已复制') } catch { showToast({ message: text, duration: 5000 }) }

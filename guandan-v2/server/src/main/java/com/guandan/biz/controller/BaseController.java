@@ -19,6 +19,7 @@ import java.util.Set;
 public class BaseController extends BaseCrudController<GdBaseService, GdBase> {
     private final NameHelper nameHelper;
     @Override public String permPrefix() { return "gd:base"; }
+    @Override protected String scopeColumn() { return "id"; }
     @Override public String moduleName() { return "基地信息"; }
     @Override protected Set<String> templateExclude() { return Set.of("source"); }
 

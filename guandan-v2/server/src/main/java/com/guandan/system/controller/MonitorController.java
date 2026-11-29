@@ -6,7 +6,8 @@ import com.guandan.common.core.R;
 import com.guandan.common.utils.RedisCache;
 import com.guandan.framework.auth.LoginUser;
 import com.guandan.framework.auth.TokenService;
-import com.guandan.job.HealthMonitor;
+import com.guandan.job.ServiceGuard;
+import com.guandan.system.entity.SysServiceMonitor;
 import com.guandan.job.task.SysTask;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -28,7 +29,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class MonitorController {
     private static final SystemInfo SI = new SystemInfo();
-    private final HealthMonitor healthMonitor;
+    private final ServiceGuard serviceGuard;
     private final SysTask sysTask;
     private final RedisCache redisCache;
     private final TokenService tokenService;
@@ -50,7 +51,7 @@ public class MonitorController {
         var rb = ManagementFactory.getRuntimeMXBean();
         long up = rb.getUptime();
         r.put("jvm", Map.of("version", System.getProperty("java.version"), "total", mb(jt), "max", mb(jm), "used", mb(jt - jf),
-                "usage", round((jt - jf) * 100.0 / jm), "startTime", healthMonitor.getStartTime().toString().replace('T', ' ').substring(0, 19),
+                "usage", round((jt - jf) * 100.0 / jm), "startTime", serviceGuard.getStartTime().toString().replace('T', ' ').substring(0, 19),
                 "runTime", fmt(Duration.ofMillis(up)), "home", System.getProperty("java.home")));
         OperatingSystem os = SI.getOperatingSystem();
         InetAddress ip = InetAddress.getLocalHost();
@@ -69,17 +70,42 @@ public class MonitorController {
         return R.ok(r);
     }
 
+    /** 受监控核心服务列表（健康状态、自动恢复策略、自愈记录） */
     @GetMapping("/health")
     @Perm("monitor:server:list")
-    public R<List<HealthMonitor.Item>> health() {
-        if (healthMonitor.all().isEmpty()) sysTask.healthCheck();
-        return R.ok(healthMonitor.all());
+    public R<List<SysServiceMonitor>> health() {
+        List<SysServiceMonitor> l = serviceGuard.list();
+        if (l.stream().anyMatch(x -> x.getLastCheckTime() == null)) { sysTask.healthCheck(); l = serviceGuard.list(); }
+        return R.ok(l);
     }
 
     @PostMapping("/health/check")
     @Perm("monitor:server:list")
     @Log(title = "服务监控", type = Log.BizType.OTHER, saveParam = false)
-    public R<String> check() { return R.ok(sysTask.healthCheck()); }
+    public R<String> check() { String m = sysTask.healthCheck(); return R.ok(m, m); }
+
+    @PutMapping("/health/{id}/autoRecover/{flag}")
+    @Perm("monitor:server:recover")
+    @Log(title = "服务监控·自动恢复策略", type = Log.BizType.UPDATE)
+    public R<SysServiceMonitor> autoRecover(@PathVariable Long id, @PathVariable Integer flag) {
+        return R.ok(flag == 1 ? "已开启自动启动恢复" : "已关闭自动启动恢复", serviceGuard.toggleAuto(id, flag));
+    }
+
+    @PostMapping("/health/{id}/recover")
+    @Perm("monitor:server:recover")
+    @Log(title = "服务监控·手动恢复", type = Log.BizType.OTHER)
+    public R<SysServiceMonitor> recover(@PathVariable Long id) {
+        SysServiceMonitor s = serviceGuard.manualRecover(id);
+        return R.ok("DOWN".equals(s.getStatus()) ? "恢复失败，请查看详情" : "服务已恢复运行", s);
+    }
+
+    @PostMapping("/health/{id}/drill")
+    @Perm("monitor:server:recover")
+    @Log(title = "服务监控·故障演练", type = Log.BizType.OTHER)
+    public R<SysServiceMonitor> drill(@PathVariable Long id) {
+        SysServiceMonitor s = serviceGuard.drill(id);
+        return R.ok("DOWN".equals(s.getStatus()) ? "已模拟故障，当前未开启自动恢复，请手动恢复" : "故障演练完成：守护进程已检测异常并自动恢复", s);
+    }
 
     @GetMapping("/online")
     @Perm("monitor:online:list")

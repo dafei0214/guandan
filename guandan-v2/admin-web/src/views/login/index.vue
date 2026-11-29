@@ -20,7 +20,18 @@
       </div>
       <div class="form-side">
         <h2>欢迎登录</h2>
-        <div class="sub">请使用管理员账号登录后台</div>
+        <div class="sub">请使用管理员账号登录后台
+          <el-popover placement="bottom-start" :width="360" trigger="hover">
+            <template #reference><el-icon class="help-icon demo-tip"><QuestionFilled /></el-icon></template>
+            <div class="demo">
+              <b>演示账号</b>（密码可在“个人中心”修改）
+              <div v-for="d in demos" :key="d.u" class="demo-row" @click="form.username = d.u; form.password = d.p">
+                <span>{{ d.role }}</span><code>{{ d.u }} / {{ d.p }}</code>
+              </div>
+              <div class="demo-h5">会员端 H5：<a href="/h5/" target="_blank">/h5/</a>（13800000001 / Gd123456）</div>
+            </div>
+          </el-popover>
+        </div>
         <el-form ref="formRef" :model="form" :rules="rules" size="large" @keyup.enter="submit">
           <el-form-item prop="username">
             <el-input v-model="form.username" placeholder="登录账号" :prefix-icon="User" clearable />
@@ -58,6 +69,10 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+const demos = [
+  { role: '超级管理员', u: 'admin', p: 'admin123' },
+  { role: '基地馆长（仅本基地数据）', u: 'baseowner', p: 'Gd123456' }
+]
 import { useRoute, useRouter } from 'vue-router'
 import { User, Lock, Key } from '@element-plus/icons-vue'
 import { get, post } from '@/api/request'
@@ -142,4 +157,10 @@ onMounted(() => {
 .opts .el-checkbox { margin-right: 12px; }
 .btn { width: 100%; height: 44px; font-size: 16px; letter-spacing: 6px; border-radius: 10px; }
 .foot { margin-top: auto; text-align: center; color: var(--gd-text-2); font-size: 12px; }
+.demo-tip { vertical-align: -2px; margin-left: 4px; cursor: help; }
+.demo { font-size: 13px; line-height: 1.6; }
+.demo-row { display: flex; justify-content: space-between; padding: 4px 6px; margin-top: 4px; border-radius: 6px; cursor: pointer; }
+.demo-row:hover { background: var(--el-fill-color-light); }
+.demo-row code { color: var(--el-color-primary); }
+.demo-h5 { margin-top: 6px; color: var(--el-text-color-secondary); font-size: 12px; }
 </style>

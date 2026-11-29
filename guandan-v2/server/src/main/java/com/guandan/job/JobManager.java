@@ -92,6 +92,12 @@ public class JobManager {
         return f != null && !f.isCancelled() && !f.isDone();
     }
 
+    /** 停止全部调度（故障演练用，健康守护会自动恢复） */
+    public synchronized void unscheduleAll() { new ArrayList<>(futures.keySet()).forEach(this::unschedule); }
+
+    /** 状态为“正常”、应处于调度中的任务数 */
+    public int enabledCount() { return Math.toIntExact(jobMapper.selectCount(new LambdaQueryWrapper<SysJob>().eq(SysJob::getStatus, 0))); }
+
     public int scheduledCount() { return (int) futures.values().stream().filter(f -> !f.isCancelled() && !f.isDone()).count(); }
 
     public void runOnce(Long jobId) {

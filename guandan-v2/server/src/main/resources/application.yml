@@ -66,6 +66,9 @@ guandan:
     access-key: ${MINIO_ACCESS_KEY:minioadmin}
     secret-key: ${MINIO_SECRET_KEY:minioadmin}
     bucket: ${MINIO_BUCKET:guandan}
+  # 首次启动检测到空库时自动执行内置建库脚本（db/guandan.sql）
+  db:
+    auto-init: ${DB_AUTO_INIT:true}
   # 临时文件目录（导出、上传缓存），定时清理磁盘任务会清理此目录
   temp-path: ${TEMP_PATH:./data/temp}
   log-path: ${LOG_PATH:./logs}

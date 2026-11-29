@@ -30,6 +30,8 @@ public class GdCardOrder extends BaseEntity {
     @ExcelProperty("支付时间") private LocalDateTime payTime;
     @ExcelProperty("支付流水号") private String transactionNo;
     @ExcelProperty("备注") private String remark;
+    /** 后台开卡时是否同时确认线下收款并立即发卡 */
+    @TableField(exist = false) private Boolean confirmPaid;
     @TableField(exist = false) @ExcelProperty("会员昵称") private String memberName;
     @TableField(exist = false) @ExcelProperty("基地名称") private String baseName;
 }

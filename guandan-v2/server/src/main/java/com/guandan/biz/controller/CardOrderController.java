@@ -26,6 +26,7 @@ import java.util.*;
 public class CardOrderController extends BaseCrudController<GdCardOrderService, GdCardOrder> {
     @Override public String permPrefix() { return "gd:cardOrder"; }
     @Override public String moduleName() { return "开卡订单"; }
+    @Override protected String scopeColumn() { return "base_id"; }
     private final NameHelper nameHelper;
     private final CardBizService cardBizService;
 
@@ -40,7 +41,14 @@ public class CardOrderController extends BaseCrudController<GdCardOrderService, 
     @Perm("@:add")
     @Log(title = "开卡订单", type = Log.BizType.INSERT)
     public R<GdCardOrder> add(@RequestBody GdCardOrder o) {
-        return R.ok(cardBizService.createOrder(o.getMemberId(), o.getCardTypeId(), o.getBaseId()));
+        GdCardOrder created = cardBizService.createOrder(o.getMemberId(), o.getCardTypeId(), o.getBaseId());
+        if (Boolean.TRUE.equals(o.getConfirmPaid())) {
+            var perms = SecurityUtils.get().getPerms();
+            if (!perms.contains("*:*:*") && !perms.contains("gd:cardOrder:confirm")) throw new BizException(403, "没有“确认收款”权限，无法直接发卡");
+            cardBizService.paySuccess(created.getOrderNo(), 3, "OFFLINE-" + System.currentTimeMillis());
+            return R.ok("开卡成功，已确认线下收款并发放会员卡", service.getById(created.getId()));
+        }
+        return R.ok("订单已创建，待确认收款", created);
     }
 
     /** 线下收款确认（后台代开卡） */

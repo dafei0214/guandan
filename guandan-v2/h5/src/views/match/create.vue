@@ -8,14 +8,22 @@
         <van-field :model-value="timeText" is-link readonly label="开局时间" placeholder="选择时间" @click="showTime = true" :rules="[{ required: true, message: '请选择时间' }]" />
       </van-cell-group>
       <van-cell-group inset title="人数与要求">
-        <van-cell title="人数上限" :label="'掼蛋标准 4 人一桌'"><van-stepper v-model="form.maxPlayers" min="2" max="16" step="2" integer /></van-cell>
+        <van-cell title="人数上限" :label="'掼蛋标准 4 人一桌，' + form.maxPlayers / 4 + ' 桌'" />
+        <div class="presets">
+          <span v-for="p in [4, 8, 12]" :key="p" class="preset" :class="{ on: form.maxPlayers === p }" @click="form.maxPlayers = p">{{ p }} 人 · {{ p / 4 }} 桌</span>
+        </div>
         <van-cell title="预计时长（小时）"><van-stepper v-model="form.duration" min="1" max="12" integer /></van-cell>
         <van-field :model-value="form.levelLimit ? RANKS[form.levelLimit] + '及以上' : '不限'" is-link readonly label="段位要求" @click="showRank = true" />
+      </van-cell-group>
+      <van-cell-group inset title="消息通知">
+        <van-cell center title="满员时微信通知我" label="授权订阅消息，人满即推送提醒">
+          <template #right-icon><van-switch v-model="form.subscribe" :active-value="1" :inactive-value="0" size="22" /></template>
+        </van-cell>
       </van-cell-group>
       <van-cell-group inset title="说明">
         <van-field v-model="form.description" type="textarea" rows="3" maxlength="200" show-word-limit placeholder="写点什么，比如水平、风格、注意事项" />
       </van-cell-group>
-      <p class="footnote" style="margin:10px 32px">发布即同意平台规则：仅限竞技娱乐，禁止涉及任何赌博、现金字眼，违规内容将被拦截。人满后将通过订阅消息通知所有参与者。</p>
+      <p class="footnote" style="margin:10px 32px">发布即同意平台规则：仅限竞技娱乐，禁止涉及任何赌博、现金字眼，违规内容将被拦截。人满后将发送站内消息，并向已授权的参与者推送微信订阅消息。</p>
       <div class="bottom-bar"><van-button round block type="primary" size="large" native-type="submit" :loading="loading">发布约局</van-button></div>
     </van-form>
     <van-popup v-model:show="showBase" round position="bottom">
@@ -41,7 +49,7 @@ import { get, post } from '@/api/request'
 import { RANKS } from '@/utils'
 import NavBar from '@/components/NavBar.vue'
 const router = useRouter(), route = useRoute()
-const form = reactive({ title: '', baseId: route.query.baseId ? Number(route.query.baseId) : null, startTime: '', maxPlayers: 4, duration: 3, levelLimit: null, description: '' })
+const form = reactive({ title: '', baseId: route.query.baseId ? Number(route.query.baseId) : null, startTime: '', maxPlayers: 4, duration: 3, levelLimit: null, description: '', subscribe: 1 })
 const bases = ref([]), showBase = ref(false), showTime = ref(false), showRank = ref(false), loading = ref(false)
 const baseName = computed(() => bases.value.find(b => b.value === form.baseId)?.text || '')
 const n = dayjs().add(2, 'hour')
@@ -64,3 +72,8 @@ onMounted(async () => {
   bases.value = r.data.records.map(b => ({ text: b.name, value: b.id }))
 })
 </script>
+<style scoped>
+.presets { display: flex; gap: 8px; padding: 0 16px 12px; background: var(--van-cell-background); }
+.preset { flex: 1; text-align: center; padding: 8px 0; border-radius: 10px; font-size: 13px; background: var(--van-gray-1, #f2f2f7); color: var(--van-text-color-2); }
+.preset.on { background: var(--van-primary-color); color: #fff; font-weight: 600; }
+</style>

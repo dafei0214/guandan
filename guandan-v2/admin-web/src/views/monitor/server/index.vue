@@ -31,20 +31,25 @@
       </div>
     </div>
     <div class="row grow">
-      <div class="gd-card panel">
-        <div class="ph">组件健康状态
+      <div class="gd-card panel" style="flex:2.2">
+        <div class="ph">服务运行监控与自动启动恢复
           <span>
-            <HelpTip :width="360" content="由“服务健康检查”定时任务每分钟检测：MySQL、Redis、文件存储(MinIO)、定时调度器、JVM内存。发现存储桶缺失会自动重建、任务调度中断会自动恢复；进程级的自动重启由部署脚本（systemd Restart=always / Docker restart: always）保障。" />
-            <el-button size="small" type="primary" :loading="checking" @click="check" style="margin-left:8px">立即检查</el-button>
+            <HelpTip :width="400" content="“服务健康检查”定时任务每分钟逐项真实探活 MySQL、Redis、文件存储、定时调度器、磁盘与 JVM；发现异常且该项开启“自动恢复”（参数 sys.monitor.autoRecover 为总开关）时，自动执行恢复动作并复检：重建数据库连接池、重置 Redis 连接（不可达时自动降级为本地缓存）、重建存储桶、重新注册定时任务、清理磁盘、触发 GC。“故障演练”用于验证自愈闭环：调度器为真实演练（停止全部任务后由守护恢复）。进程级自动重启由 Docker restart: always / systemd Restart=always 保障。" />
+            <el-button size="small" type="primary" :loading="checking" @click="check" style="margin-left:8px">立即巡检</el-button>
           </span>
         </div>
         <el-table :data="health" size="small" height="100%">
-          <el-table-column prop="name" label="组件" min-width="140" />
-          <el-table-column label="状态" min-width="80"><template #default="{ row }"><el-tag :type="row.up ? 'success' : 'danger'" size="small" effect="dark">{{ row.up ? '正常' : '异常' }}</el-tag></template></el-table-column>
-          <el-table-column prop="message" label="说明" min-width="200" show-overflow-tooltip />
-          <el-table-column prop="recoverCount" label="自动恢复次数" min-width="100" />
-          <el-table-column prop="failCount" label="异常次数" min-width="80" />
-          <el-table-column prop="lastCheck" label="最近检查" min-width="150" />
+          <el-table-column label="受监控服务" min-width="120"><template #default="{ row }"><el-tooltip :content="row.endpoint" placement="top"><span>{{ row.serviceName }}</span></el-tooltip></template></el-table-column>
+          <el-table-column label="状态" min-width="76"><template #default="{ row }"><el-tag :type="ST[row.status]?.[1]" size="small" effect="dark">{{ ST[row.status]?.[0] || row.status }}</el-tag></template></el-table-column>
+          <el-table-column prop="healthDetail" label="健康详情与自愈记录" min-width="230" show-overflow-tooltip />
+          <el-table-column label="耗时" min-width="56"><template #default="{ row }">{{ row.responseMs }}ms</template></el-table-column>
+          <el-table-column label="自动恢复" min-width="74"><template #default="{ row }"><el-switch v-model="row.autoRecover" :active-value="1" :inactive-value="0" size="small" :disabled="!canRecover" @change="v => toggle(row, v)" /></template></el-table-column>
+          <el-table-column label="异常/恢复" min-width="76"><template #default="{ row }">{{ row.failCount || 0 }} / {{ row.recoverCount || 0 }}</template></el-table-column>
+          <el-table-column label="最近巡检" min-width="132"><template #default="{ row }">{{ row.lastCheckTime }}</template></el-table-column>
+          <el-table-column label="运维操作" min-width="120" fixed="right"><template #default="{ row }">
+            <el-button v-perm="'monitor:server:recover'" link type="warning" @click="drill(row)">故障演练</el-button>
+            <el-button v-perm="'monitor:server:recover'" link type="primary" :disabled="row.status === 'UP'" @click="recover(row)">恢复</el-button>
+          </template></el-table-column>
         </el-table>
       </div>
       <div class="gd-card panel">
@@ -61,8 +66,9 @@
 </template>
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { get, post } from '@/api/request'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { hasPerm } from '@/utils/perm'
+import { get, post, put } from '@/api/request'
 import HelpTip from '@/components/HelpTip.vue'
 const s = ref({}), health = ref([]), loading = ref(false), checking = ref(false)
 const color = [{ color: '#34c759', percentage: 60 }, { color: '#ff9500', percentage: 85 }, { color: '#e8453c', percentage: 100 }]
@@ -73,6 +79,15 @@ async function load() {
     s.value = a.data; health.value = b.data
   } finally { loading.value = false }
 }
+const ST = { UP: ['正常', 'success'], DEGRADED: ['降级运行', 'warning'], DOWN: ['异常', 'danger'] }
+const canRecover = hasPerm('monitor:server:recover')
+const reloadHealth = async () => { health.value = (await get('/admin/monitor/health')).data }
+async function toggle(row, v) { try { const r = await put(`/admin/monitor/health/${row.id}/autoRecover/${v}`); ElMessage.success(r.msg) } catch { row.autoRecover = v ? 0 : 1 } }
+async function drill(row) {
+  await ElMessageBox.confirm(`将对【${row.serviceName}】执行故障演练${row.serviceCode === 'SCHEDULER' ? '（会真实停止全部定时任务调度）' : ''}，${row.autoRecover ? '守护进程将自动恢复' : '当前未开启自动恢复，需手动恢复'}。是否继续？`, '故障演练', { type: 'warning', closeOnClickModal: false })
+  const r = await post(`/admin/monitor/health/${row.id}/drill`); ElMessage({ type: r.data.status === 'DOWN' ? 'warning' : 'success', message: r.msg }); reloadHealth()
+}
+async function recover(row) { const r = await post(`/admin/monitor/health/${row.id}/recover`); ElMessage({ type: r.data.status === 'DOWN' ? 'error' : 'success', message: r.msg }); reloadHealth() }
 async function check() { checking.value = true; try { const r = await post('/admin/monitor/health/check'); ElMessage.success(r.data); health.value = (await get('/admin/monitor/health')).data } finally { checking.value = false } }
 let timer
 onMounted(() => { load(); timer = setInterval(load, 15000) })

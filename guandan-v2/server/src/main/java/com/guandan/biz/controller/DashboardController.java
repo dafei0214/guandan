@@ -3,6 +3,7 @@ package com.guandan.biz.controller;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.guandan.biz.entity.*;
 import com.guandan.biz.service.*;
+import com.guandan.system.entity.SysServiceMonitor;
 import com.guandan.common.annotation.Perm;
 import com.guandan.common.core.R;
 import com.guandan.system.entity.SysErrorLog;
@@ -31,6 +32,7 @@ public class DashboardController {
     private final SysErrorLogService errorLogService;
     private final NameHelper nameHelper;
     private final JdbcTemplate jdbc;
+    private final com.guandan.job.ServiceGuard serviceGuard;
 
     @GetMapping("/dashboard")
     @Perm("gd:dashboard:view")
@@ -45,7 +47,7 @@ public class DashboardController {
         card.put("matchRecruiting", matchService.count(new QueryWrapper<GdMatch>().eq("status", 0)));
         card.put("matchToday", matchService.count(new QueryWrapper<GdMatch>().ge("create_time", today.atStartOfDay())));
         card.put("eventOpen", eventService.count(new QueryWrapper<GdEvent>().in("status", 0, 1)));
-        card.put("verifyToday", verifyService.count(new QueryWrapper<GdVerifyRecord>().ge("create_time", today.atStartOfDay())));
+        card.put("verifyToday", verifyService.count(new QueryWrapper<GdVerifyRecord>().ne("status", 1).ge("create_time", today.atStartOfDay())));
         Map<String, Object> sale = jdbc.queryForMap("select count(*) cnt, ifnull(sum(amount),0) amt from gd_card_order where pay_status=1 and pay_time >= ?",
                 today.withDayOfMonth(1).atStartOfDay());
         card.put("cardMonthCount", sale.get("cnt"));
@@ -60,7 +62,7 @@ public class DashboardController {
             days.add(d.toString().substring(5));
             members.add(memberService.count(new QueryWrapper<GdMember>().ge("create_time", d.atStartOfDay()).lt("create_time", d.plusDays(1).atStartOfDay())));
             matches.add(matchService.count(new QueryWrapper<GdMatch>().ge("create_time", d.atStartOfDay()).lt("create_time", d.plusDays(1).atStartOfDay())));
-            verifies.add(verifyService.count(new QueryWrapper<GdVerifyRecord>().ge("create_time", d.atStartOfDay()).lt("create_time", d.plusDays(1).atStartOfDay())));
+            verifies.add(verifyService.count(new QueryWrapper<GdVerifyRecord>().ne("status", 1).ge("create_time", d.atStartOfDay()).lt("create_time", d.plusDays(1).atStartOfDay())));
         }
         r.put("trend", Map.of("days", days, "members", members, "matches", matches, "verifies", verifies));
         r.put("rankDist", jdbc.queryForList("select ifnull(d.dict_label, m.rank_level) name, count(*) value from gd_member m " +
@@ -74,7 +76,15 @@ public class DashboardController {
         nameHelper.members(latest, GdMatch::getCreatorId, GdMatch::setCreatorName);
         r.put("latestMatches", latest);
         r.put("topBases", jdbc.queryForList("select b.name, count(v.id) value from gd_verify_record v join gd_base b on b.id=v.base_id " +
-                "where v.create_time >= ? group by b.id, b.name order by value desc limit 5", today.minusDays(30).atStartOfDay()));
+                "where v.status = 0 and v.create_time >= ? group by b.id, b.name order by value desc limit 5", today.minusDays(30).atStartOfDay()));
+        // 服务运行与自动恢复守护概览
+        List<SysServiceMonitor> services = serviceGuard.list();
+        r.put("services", services.stream().map(x -> Map.of("name", x.getServiceName(), "status", x.getStatus(),
+                "recoverCount", x.getRecoverCount() == null ? 0 : x.getRecoverCount(), "detail", x.getHealthDetail() == null ? "" : x.getHealthDetail())).toList());
+        Map<String, Object> jobs = jdbc.queryForMap("select count(*) total, ifnull(sum(case when status=0 then 1 else 0 end),0) running from sys_job");
+        jobs.put("failToday", jdbc.queryForObject("select count(*) from sys_job_log where status=1 and create_time >= ?", Long.class, today.atStartOfDay()));
+        jobs.put("runToday", jdbc.queryForObject("select count(*) from sys_job_log where create_time >= ?", Long.class, today.atStartOfDay()));
+        r.put("jobs", jobs);
         return R.ok(r);
     }
 
