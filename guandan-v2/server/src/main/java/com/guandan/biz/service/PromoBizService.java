@@ -51,6 +51,11 @@ public class PromoBizService {
     private final BeanService beanService;
     private final NotifyService notifyService;
     private final ConfigService configService;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private static int nzInt(Integer v) { return v == null ? 0 : Math.max(0, v); }
+    private static BigDecimal nzDec(BigDecimal v) { return v == null || v.signum() < 0 ? BigDecimal.ZERO : v; }
+    private static long toLong(Object v) { return v == null ? 0L : ((Number) v).longValue(); }
 
     private int cfgInt(String k, int def) { return (int) configService.getLong(k, def); }
     private BigDecimal cfgDec(String k, String def) {
@@ -148,20 +153,19 @@ public class PromoBizService {
         riskMapper.insert(rk);
     }
 
-    /** 校验某受益人本月剩余推广掼豆额度 */
+    /** 校验某受益人本月剩余推广掼豆额度（对受益人会员行加 FOR UPDATE 锁消除并发 TOCTOU） */
     private int clampByMonthCap(Long beneficiaryId, int want) {
         if (want <= 0) return 0;
+        memberMapper.selectOne(new LambdaQueryWrapper<GdMember>().select(GdMember::getId)
+                .eq(GdMember::getId, beneficiaryId).last("FOR UPDATE"));
         GdAgent ag = activeAgent(beneficiaryId);
         int cap = ag == null ? cfgInt("gd.promo.member.monthCap", 2000)
                 : (Integer.valueOf(1).equals(ag.getLevel()) ? cfgInt("gd.promo.agent.monthCap.l1", 30000) : cfgInt("gd.promo.agent.monthCap.l2", 10000));
         if (cap <= 0) return want;
         LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
-        int used = rewardMapper.selectList(new LambdaQueryWrapper<GdPromoReward>()
-                        .select(GdPromoReward::getBeans)
-                        .eq(GdPromoReward::getBeneficiaryId, beneficiaryId)
-                        .in(GdPromoReward::getStatus, RW_PENDING, RW_SETTLED)
-                        .ge(GdPromoReward::getCreateTime, monthStart))
-                .stream().mapToInt(r -> r.getBeans() == null ? 0 : r.getBeans()).sum();
+        int used = (int) toLong(jdbc.queryForObject(
+                "SELECT IFNULL(SUM(beans),0) FROM gd_promo_reward WHERE beneficiary_id=? AND status IN (?,?) AND create_time >= ?",
+                Long.class, beneficiaryId, RW_PENDING, RW_SETTLED, monthStart));
         int left = Math.max(0, cap - used);
         if (left == 0) {
             recordRisk(beneficiaryId, "MONTH_CAP", "本月推广掼豆已达上限 " + cap + "，本次欲发 " + want + " 豆已截断", 2);
@@ -336,7 +340,15 @@ public class PromoBizService {
         LocalDateTime now = LocalDateTime.now();
         if (rel.getLockExpire() != null && rel.getLockExpire().isBefore(now)) return;
 
-        boolean first = !Integer.valueOf(1).equals(rel.getFirstOrderDone());
+        // 原子抢占首单标记，杜绝并发两笔支付同时发放 BIZ_FIRST 奖励
+        boolean first = false;
+        if (!Integer.valueOf(1).equals(rel.getFirstOrderDone())) {
+            int claimed = relationMapper.update(null, new LambdaUpdateWrapper<GdPromoRelation>()
+                    .eq(GdPromoRelation::getId, rel.getId())
+                    .and(w -> w.eq(GdPromoRelation::getFirstOrderDone, 0).or().isNull(GdPromoRelation::getFirstOrderDone))
+                    .set(GdPromoRelation::getFirstOrderDone, 1).set(GdPromoRelation::getFirstOrderTime, now));
+            first = claimed > 0;
+        }
         int bizType = first ? BIZ_FIRST : BIZ_ORDER;
         GdPromoRule rule = activeRule();
         int settleDays = rule.getSettleDays() != null ? rule.getSettleDays() : cfgInt("gd.promo.settleDays", 7);
@@ -347,8 +359,8 @@ public class PromoBizService {
         // 第一受益人：直属推广人
         GdAgent pAgent = activeAgent(rel.getPromoterId());
         boolean isAg = pAgent != null;
-        int fixed1 = first ? (isAg ? rule.getAgentFirstBeans() : rule.getMemberFirstBeans()) : 0;
-        BigDecimal rate1 = isAg ? rule.getAgentOrderRate() : rule.getMemberOrderRate();
+        int fixed1 = first ? nzInt(isAg ? rule.getAgentFirstBeans() : rule.getMemberFirstBeans()) : 0;
+        BigDecimal rate1 = nzDec(isAg ? rule.getAgentOrderRate() : rule.getMemberOrderRate());
         int pct1 = amt.multiply(rate1).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).intValue();
         int want1 = fixed1 + pct1;
         if (orderCap > 0) want1 = Math.min(want1, orderCap);
@@ -361,8 +373,8 @@ public class PromoBizService {
         // 第二受益人：链上最近代理（严格最多 2 个受益人）
         Long regionMid = nearestRegionAgent(rel.getPromoterId(), rel.getAgentL2Id(), rel.getAgentL1Id());
         if (regionMid != null) {
-            int fixed2 = first ? rule.getRegionFirstBeans() : 0;
-            BigDecimal rate2 = rule.getRegionOrderRate();
+            int fixed2 = first ? nzInt(rule.getRegionFirstBeans()) : 0;
+            BigDecimal rate2 = nzDec(rule.getRegionOrderRate());
             int pct2 = amt.multiply(rate2).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP).intValue();
             int want2 = fixed2 + pct2;
             if (orderCap > 0) want2 = Math.min(want2, orderCap);
@@ -374,17 +386,12 @@ public class PromoBizService {
         }
 
         if (first) {
-            int u = relationMapper.update(null, new LambdaUpdateWrapper<GdPromoRelation>()
-                    .eq(GdPromoRelation::getId, rel.getId()).eq(GdPromoRelation::getFirstOrderDone, 0)
-                    .set(GdPromoRelation::getFirstOrderDone, 1).set(GdPromoRelation::getFirstOrderTime, now));
-            if (u > 0) {
-                if (!blank(rel.getChannelCode())) {
-                    channelMapper.update(null, new LambdaUpdateWrapper<GdPromoChannel>()
-                            .eq(GdPromoChannel::getCode, rel.getChannelCode()).setSql("order_count = IFNULL(order_count,0) + 1"));
-                }
-                GdMember pm = memberMapper.selectById(rel.getPromoterId());
-                recordVisit(pm == null ? null : pm.getInviteCode(), rel.getChannelCode(), "m-" + e.getMemberId(), "first_order", null, "order", e.getBizId());
+            if (!blank(rel.getChannelCode())) {
+                channelMapper.update(null, new LambdaUpdateWrapper<GdPromoChannel>()
+                        .eq(GdPromoChannel::getCode, rel.getChannelCode()).setSql("order_count = IFNULL(order_count,0) + 1"));
             }
+            GdMember pm = memberMapper.selectById(rel.getPromoterId());
+            recordVisit(pm == null ? null : pm.getInviteCode(), rel.getChannelCode(), "m-" + e.getMemberId(), "first_order", null, "order", e.getBizId());
         }
     }
 
@@ -827,36 +834,66 @@ public class PromoBizService {
         return res;
     }
 
-    /** PC 后台推广报表：漏斗 + 代理排行 + 区域排行 + 渠道排行 + 掼豆发放成本 */
+    /** PC 后台推广报表（SQL GROUP BY 聚合 + 去重渠道打开漏斗，杜绝全表扫描与 O(N²)） */
     public Map<String, Object> report() {
         long totalMembers = memberMapper.selectCount(null);
-        List<GdPromoRelation> allRels = relationMapper.selectList(null);
-        long promoMembers = allRels.size();
-        long firstOrders = allRels.stream().filter(r -> Integer.valueOf(1).equals(r.getFirstOrderDone())).count();
+        Map<String, Object> relTot = jdbc.queryForMap(
+                "SELECT COUNT(*) total, SUM(CASE WHEN first_order_done=1 THEN 1 ELSE 0 END) first_cnt FROM gd_promo_relation");
+        long promoMembers = toLong(relTot.get("total"));
+        long firstOrders = toLong(relTot.get("first_cnt"));
 
-        List<GdPromoChannel> allCh = channelMapper.selectList(new LambdaQueryWrapper<GdPromoChannel>().orderByDesc(GdPromoChannel::getRegCount));
-        long chVisits = allCh.stream().mapToLong(c -> c.getVisitCount() == null ? 0 : c.getVisitCount()).sum();
+        List<GdPromoChannel> topCh = channelMapper.selectList(
+                new LambdaQueryWrapper<GdPromoChannel>().orderByDesc(GdPromoChannel::getRegCount).last("limit 10"));
+        long chVisits = toLong(jdbc.queryForObject("SELECT IFNULL(SUM(visit_count),0) FROM gd_promo_channel", Long.class));
         long logShare = visitMapper.selectCount(new LambdaQueryWrapper<GdPromoVisit>().eq(GdPromoVisit::getEventType, "share"));
-        long logOpen = visitMapper.selectCount(new LambdaQueryWrapper<GdPromoVisit>().eq(GdPromoVisit::getEventType, "open"));
+        // 仅累加无 channel_code 的直接打开日志，避免与 gd_promo_channel.visit_count 重复计算
+        long logDirectOpen = toLong(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM gd_promo_visit WHERE event_type='open' AND (channel_code IS NULL OR channel_code='')", Long.class));
+        long totalOpen = chVisits + logDirectOpen;
 
-        List<GdPromoReward> allRw = rewardMapper.selectList(null);
-        long pendingBeans = allRw.stream().filter(r -> Integer.valueOf(RW_PENDING).equals(r.getStatus())).mapToLong(GdPromoReward::getBeans).sum();
-        long settledBeans = allRw.stream().filter(r -> Integer.valueOf(RW_SETTLED).equals(r.getStatus())).mapToLong(GdPromoReward::getBeans).sum();
-        long reversedBeans = allRw.stream().filter(r -> Integer.valueOf(RW_REVERSED).equals(r.getStatus())).mapToLong(GdPromoReward::getBeans).sum();
+        Map<String, Object> rwTot = jdbc.queryForMap(
+                "SELECT " +
+                "IFNULL(SUM(CASE WHEN status=? THEN beans ELSE 0 END),0) pending_b, " +
+                "IFNULL(SUM(CASE WHEN status=? THEN beans ELSE 0 END),0) settled_b, " +
+                "IFNULL(SUM(CASE WHEN status=? THEN beans ELSE 0 END),0) reversed_b " +
+                "FROM gd_promo_reward", RW_PENDING, RW_SETTLED, RW_REVERSED);
+        long pendingBeans = toLong(rwTot.get("pending_b"));
+        long settledBeans = toLong(rwTot.get("settled_b"));
+        long reversedBeans = toLong(rwTot.get("reversed_b"));
         long riskUnhandled = riskMapper.selectCount(new LambdaQueryWrapper<GdPromoRisk>().eq(GdPromoRisk::getHandled, 0));
+
+        // 批量聚合 L1 / L2 团队与首单数、受益人累计豆数
+        Map<Long, long[]> l1Stats = new HashMap<>();
+        for (Map<String, Object> r : jdbc.queryForList(
+                "SELECT agent_l1_id mid, COUNT(*) cnt, SUM(CASE WHEN first_order_done=1 THEN 1 ELSE 0 END) fd " +
+                "FROM gd_promo_relation WHERE agent_l1_id IS NOT NULL GROUP BY agent_l1_id")) {
+            l1Stats.put(toLong(r.get("mid")), new long[]{toLong(r.get("cnt")), toLong(r.get("fd"))});
+        }
+        Map<Long, long[]> l2Stats = new HashMap<>();
+        for (Map<String, Object> r : jdbc.queryForList(
+                "SELECT agent_l2_id mid, COUNT(*) cnt, SUM(CASE WHEN first_order_done=1 THEN 1 ELSE 0 END) fd " +
+                "FROM gd_promo_relation WHERE agent_l2_id IS NOT NULL GROUP BY agent_l2_id")) {
+            l2Stats.put(toLong(r.get("mid")), new long[]{toLong(r.get("cnt")), toLong(r.get("fd"))});
+        }
+        Map<Long, Long> benBeans = new HashMap<>();
+        for (Map<String, Object> r : jdbc.queryForList(
+                "SELECT beneficiary_id mid, IFNULL(SUM(beans),0) b FROM gd_promo_reward WHERE status <> ? GROUP BY beneficiary_id", RW_REVERSED)) {
+            benBeans.put(toLong(r.get("mid")), toLong(r.get("b")));
+        }
 
         // 代理排行
         List<GdAgent> agents = agentMapper.selectList(new LambdaQueryWrapper<GdAgent>().ne(GdAgent::getStatus, AG_QUIT));
         Map<Long, GdMember> am = agents.isEmpty() ? Map.of() : memberMapper.selectBatchIds(agents.stream().map(GdAgent::getMemberId).toList())
                 .stream().collect(Collectors.toMap(GdMember::getId, x -> x));
         List<Map<String, Object>> agentRank = agents.stream().map(a -> {
-            long team = allRels.stream().filter(r -> a.getLevel() == 1 ? a.getMemberId().equals(r.getAgentL1Id()) : a.getMemberId().equals(r.getAgentL2Id())).count();
-            long fd = allRels.stream().filter(r -> (a.getLevel() == 1 ? a.getMemberId().equals(r.getAgentL1Id()) : a.getMemberId().equals(r.getAgentL2Id())) && Integer.valueOf(1).equals(r.getFirstOrderDone())).count();
-            long beans = allRw.stream().filter(r -> a.getMemberId().equals(r.getBeneficiaryId()) && !Integer.valueOf(RW_REVERSED).equals(r.getStatus())).mapToLong(GdPromoReward::getBeans).sum();
+            long[] st = Integer.valueOf(1).equals(a.getLevel())
+                    ? l1Stats.getOrDefault(a.getMemberId(), new long[2])
+                    : l2Stats.getOrDefault(a.getMemberId(), new long[2]);
+            long beans = benBeans.getOrDefault(a.getMemberId(), 0L);
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("agentId", a.getId()); row.put("nickname", am.containsKey(a.getMemberId()) ? am.get(a.getMemberId()).getNickname() : "-");
             row.put("level", a.getLevel()); row.put("region", a.getCity() + (blank(a.getDistrict()) ? "" : "·" + a.getDistrict()));
-            row.put("teamCount", team); row.put("firstCount", fd); row.put("beans", beans);
+            row.put("teamCount", st[0]); row.put("firstCount", st[1]); row.put("beans", beans);
             return row;
         }).sorted((x, y) -> Long.compare((Long) y.get("beans"), (Long) x.get("beans"))).toList();
 
@@ -865,9 +902,10 @@ public class PromoBizService {
         for (GdAgent a : agents) {
             if (!Integer.valueOf(1).equals(a.getLevel())) continue;
             long[] v = cityAgg.computeIfAbsent(a.getCity(), k -> new long[3]);
-            v[0] += allRels.stream().filter(r -> a.getMemberId().equals(r.getAgentL1Id())).count();
-            v[1] += allRels.stream().filter(r -> a.getMemberId().equals(r.getAgentL1Id()) && Integer.valueOf(1).equals(r.getFirstOrderDone())).count();
-            v[2] += allRw.stream().filter(r -> a.getMemberId().equals(r.getBeneficiaryId()) && !Integer.valueOf(RW_REVERSED).equals(r.getStatus())).mapToLong(GdPromoReward::getBeans).sum();
+            long[] st = l1Stats.getOrDefault(a.getMemberId(), new long[2]);
+            v[0] += st[0];
+            v[1] += st[1];
+            v[2] += benBeans.getOrDefault(a.getMemberId(), 0L);
         }
         List<Map<String, Object>> cityRank = cityAgg.entrySet().stream().map(e -> {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -875,20 +913,21 @@ public class PromoBizService {
             return row;
         }).sorted((x, y) -> Long.compare((Long) y.get("members"), (Long) x.get("members"))).toList();
 
-        // 按月掼豆发放成本
-        DateTimeFormatter ym = DateTimeFormatter.ofPattern("yyyy-MM");
-        Map<String, Long> byMonth = new TreeMap<>();
-        for (GdPromoReward r : allRw) {
-            if (Integer.valueOf(RW_REVERSED).equals(r.getStatus()) || r.getCreateTime() == null) continue;
-            byMonth.merge(r.getCreateTime().format(ym), (long) r.getBeans(), Long::sum);
-        }
+        // 按月掼豆发放成本（SQL 聚合）
+        List<Map<String, Object>> byMonth = jdbc.queryForList(
+                "SELECT DATE_FORMAT(create_time, '%Y-%m') m, IFNULL(SUM(beans),0) b " +
+                "FROM gd_promo_reward WHERE status <> ? AND create_time IS NOT NULL GROUP BY m ORDER BY m", RW_REVERSED)
+                .stream().map(r -> Map.<String, Object>of("month", String.valueOf(r.get("m")), "beans", toLong(r.get("b")))).toList();
 
-        // 角色发放占比
+        // 角色发放占比（SQL 聚合）
+        Map<Integer, Long> roleBeans = new HashMap<>();
+        for (Map<String, Object> r : jdbc.queryForList(
+                "SELECT role_type rt, IFNULL(SUM(beans),0) b FROM gd_promo_reward WHERE status <> ? GROUP BY role_type", RW_REVERSED)) {
+            if (r.get("rt") != null) roleBeans.put(((Number) r.get("rt")).intValue(), toLong(r.get("b")));
+        }
         Map<Integer, String> rn = Map.of(1, "新人本人", 2, "直属会员", 3, "直属代理", 4, "区域代理");
-        List<Map<String, Object>> byRole = rn.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(e -> {
-            long b = allRw.stream().filter(r -> e.getKey().equals(r.getRoleType()) && !Integer.valueOf(RW_REVERSED).equals(r.getStatus())).mapToLong(GdPromoReward::getBeans).sum();
-            return Map.<String, Object>of("role", e.getValue(), "beans", b);
-        }).toList();
+        List<Map<String, Object>> byRole = rn.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .map(e -> Map.<String, Object>of("role", e.getValue(), "beans", roleBeans.getOrDefault(e.getKey(), 0L))).toList();
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("totalMembers", totalMembers);
@@ -900,15 +939,15 @@ public class PromoBizService {
         res.put("reversedBeans", reversedBeans);
         res.put("riskUnhandled", riskUnhandled);
         res.put("funnel", List.of(
-                Map.of("step", "分享/曝光", "count", Math.max(logShare + chVisits, logOpen + chVisits)),
-                Map.of("step", "扫码打开(UV)", "count", chVisits + logOpen),
+                Map.of("step", "分享/曝光", "count", Math.max(logShare + chVisits, totalOpen)),
+                Map.of("step", "扫码打开(UV)", "count", totalOpen),
                 Map.of("step", "推广注册", "count", promoMembers),
                 Map.of("step", "首单转化", "count", firstOrders)
         ));
         res.put("agentRank", agentRank);
         res.put("cityRank", cityRank);
-        res.put("channelRank", allCh.stream().limit(10).toList());
-        res.put("byMonth", byMonth.entrySet().stream().map(e -> Map.of("month", e.getKey(), "beans", e.getValue())).toList());
+        res.put("channelRank", topCh);
+        res.put("byMonth", byMonth);
         res.put("byRole", byRole);
         return res;
     }

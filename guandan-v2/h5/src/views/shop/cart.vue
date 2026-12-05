@@ -91,7 +91,12 @@ async function toggleItem(c, checked) {
 async function toggleAll(checked) {
   const val = checked ? 1 : 0
   const pool = editing.value ? list.value : validItems.value
-  await Promise.all(pool.filter(c => c.checked !== val).map(c => { c.checked = val; return put(`/app/shop/cart/${c.id}`, { checked: val }) }))
+  const targets = pool.filter(c => c.checked !== val)
+  if (!targets.length) return
+  targets.forEach(c => { c.checked = val })
+  try {
+    await put('/app/shop/cart/check-all', { ids: targets.map(c => c.id), checked: val })
+  } catch { load() }
 }
 
 async function changeQty(c, val) {
@@ -111,7 +116,9 @@ async function removeIds(ids) {
 }
 
 async function removeSelected() {
-  await showConfirmDialog({ title: '删除商品', message: `确定从购物车移除选中的 ${selectedAny.value.length} 件商品吗？` })
+  try {
+    await showConfirmDialog({ title: '删除商品', message: `确定从购物车移除选中的 ${selectedAny.value.length} 件商品吗？` })
+  } catch { return }
   await removeIds(selectedAny.value.map(c => c.id))
 }
 
@@ -122,7 +129,7 @@ function checkout() {
 
 onMounted(async () => {
   load()
-  try { freeLine.value = Number((await get('/app/shop/home', null, { silent: true })).data?.freeFreight || 199) } catch { /* ignore */ }
+  try { freeLine.value = Number((await get('/app/shop/config', null, { silent: true })).data?.freeFreight || 199) } catch { /* ignore */ }
 })
 </script>
 <style scoped>

@@ -46,6 +46,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showSuccessToast, showToast } from 'vant'
@@ -68,13 +69,15 @@ async function simulate() {
   try { const r = await post('/app/activity/like/' + t.value.id + '/simulate'); showSuccessToast(r.msg || '已模拟 1 位牌友助力'); load() } finally { simulating.value = false }
 }
 async function copyCode() {
-  try { await navigator.clipboard.writeText(t.value.shareCode) } catch { /* ignore */ }
-  showToast('助力码已复制：' + t.value.shareCode)
+  await copyText(t.value.shareCode, '助力码已复制：' + t.value.shareCode)
 }
 async function share() {
   const url = location.href
   const text = `帮我点个赞！助力码：${t.value.shareCode}`
-  try { if (navigator.share) await navigator.share({ title: d.value.activity?.name, text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); showToast('链接已复制，发给牌友吧') } } catch { showToast('请复制浏览器地址分享') }
+  if (navigator.share) {
+    try { await navigator.share({ title: d.value.activity?.name, text, url }); return } catch { /* fallback */ }
+  }
+  await copyText(text + ' ' + url, '链接已复制，发给牌友吧')
 }
 onMounted(load)
 </script>

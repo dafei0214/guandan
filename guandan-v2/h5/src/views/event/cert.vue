@@ -41,6 +41,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { showImagePreview, showSuccessToast, showToast } from 'vant'
@@ -189,10 +190,7 @@ async function exportPoster(download) {
   } finally { rendering.value = false }
 }
 
-async function copyCertNo() {
-  try { await navigator.clipboard.writeText(a.value.certNo) } catch { /* ignore */ }
-  showToast('证书编号已复制')
-}
+const copyCertNo = () => copyText(a.value.certNo, '证书编号已复制')
 
 onMounted(load)
 </script>

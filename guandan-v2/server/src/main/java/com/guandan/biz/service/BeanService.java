@@ -158,6 +158,9 @@ public class BeanService {
             if (t == null || memberId == null) return 0;
             int beans = taskBeans(code, t[3]);
             if (beans <= 0) return 0;
+            // 对会员行加 FOR UPDATE 锁，消除并发重复领取同一任务或突破每日上限的 TOCTOU 竞态
+            memberMapper.selectOne(new LambdaQueryWrapper<GdMember>().select(GdMember::getId)
+                    .eq(GdMember::getId, memberId).last("FOR UPDATE"));
             if (bizId != null && logMapper.selectCount(new LambdaQueryWrapper<GdBeanLog>().eq(GdBeanLog::getMemberId, memberId)
                     .eq(GdBeanLog::getTaskCode, code).eq(GdBeanLog::getBizId, bizId)) > 0) return 0;
             int limit = taskLimit(code, t[4]);

@@ -82,6 +82,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
@@ -155,11 +156,7 @@ async function submitRefund(action) {
   } catch { return false }
 }
 
-async function copy(text) {
-  if (!text) return
-  try { await navigator.clipboard.writeText(text) } catch { /* ignore */ }
-  showToast('核销码已复制')
-}
+const copy = text => copyText(text, '核销码已复制')
 
 onMounted(load)
 </script>

@@ -71,6 +71,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
@@ -128,10 +129,7 @@ async function doReceive() {
   load()
 }
 
-async function copy(txt, msg) {
-  try { await navigator.clipboard.writeText(txt) } catch { /* ignore */ }
-  showToast(msg)
-}
+const copy = (txt, msg) => copyText(txt, msg)
 
 onMounted(load)
 </script>

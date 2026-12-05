@@ -32,6 +32,7 @@ public class AppHomeController {
     private final ConfigService configService;
     private final NameHelper nameHelper;
     private final RecommendService recommendService;
+    private final PrivacyService privacyService;
 
     @GetMapping("/home")
     public R<Map<String, Object>> home(@RequestParam(required = false) String city,
@@ -100,24 +101,27 @@ public class AppHomeController {
         return R.ok(b);
     }
 
-    /** 排行榜：type=points 积分榜 / rank 段位榜 */
+    /** 排行榜：type=points 积分榜 / rank 段位榜（遵循个人隐私开关） */
     @GetMapping("/ranking")
     public R<Map<String, Object>> ranking(@RequestParam(defaultValue = "points") String type) {
         LambdaQueryWrapper<GdMember> qw = new LambdaQueryWrapper<GdMember>()
-                .select(GdMember::getId, GdMember::getNickname, GdMember::getAvatar, GdMember::getRankLevel, GdMember::getPoints, GdMember::getMatchCount, GdMember::getCity)
+                .select(GdMember::getId, GdMember::getNickname, GdMember::getAvatar, GdMember::getRankLevel,
+                        GdMember::getPoints, GdMember::getMatchCount, GdMember::getCity, GdMember::getPrivacyFlags)
                 .eq(GdMember::getStatus, 0);
         if ("rank".equals(type)) qw.orderByDesc(GdMember::getRankLevel).orderByDesc(GdMember::getPoints);
         else qw.orderByDesc(GdMember::getPoints).orderByDesc(GdMember::getRankLevel);
         qw.orderByAsc(GdMember::getId).last("limit 100");
         List<GdMember> list = memberService.list(qw);
+        LoginUser u = SecurityUtils.get();
+        Long viewerId = (u != null && LoginUser.TYPE_APP.equals(u.getUserType())) ? u.getUserId() : null;
+        list.forEach(m -> { privacyService.mask(m, viewerId); m.setPrivacyFlags(null); });
         Map<String, Object> r = new HashMap<>();
         r.put("list", list);
-        LoginUser u = SecurityUtils.get();
-        if (u != null && LoginUser.TYPE_APP.equals(u.getUserType())) {
+        if (viewerId != null) {
             int idx = -1;
-            for (int i = 0; i < list.size(); i++) if (list.get(i).getId().equals(u.getUserId())) { idx = i; break; }
+            for (int i = 0; i < list.size(); i++) if (list.get(i).getId().equals(viewerId)) { idx = i; break; }
             r.put("myRank", idx + 1);
-            r.put("me", memberService.getById(u.getUserId()));
+            r.put("me", memberService.getById(viewerId));
         }
         return R.ok(r);
     }

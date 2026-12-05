@@ -30,6 +30,7 @@ public class AppMatchController {
     private final CreditService creditService;
     private final SocialService socialService;
     private final RecommendService recommendService;
+    private final PrivacyService privacyService;
 
     @lombok.Data
     public static class ResultsBody { private List<SocialService.ResultItem> results; }
@@ -47,7 +48,9 @@ public class AppMatchController {
                                        @RequestParam(required = false) Integer status, @RequestParam(required = false) String keyword) {
         LambdaQueryWrapper<GdMatch> qw = new LambdaQueryWrapper<>();
         if (date != null && !date.isBlank()) {
-            LocalDate d = LocalDate.parse(date);
+            LocalDate d;
+            try { d = LocalDate.parse(date.trim()); }
+            catch (java.time.format.DateTimeParseException ex) { throw new BizException("日期格式应为 yyyy-MM-dd"); }
             qw.ge(GdMatch::getStartTime, d.atStartOfDay()).lt(GdMatch::getStartTime, d.plusDays(1).atStartOfDay());
         }
         qw.eq(baseId != null, GdMatch::getBaseId, baseId)
@@ -66,18 +69,21 @@ public class AppMatchController {
         if (m == null) throw new BizException("约局不存在");
         fill(new ArrayList<>(List.of(m)));
         List<Long> ids = matchBizService.players(id);
-        List<GdMember> players = ids.isEmpty() ? new ArrayList<>() : memberService.list(new LambdaQueryWrapper<GdMember>()
-                .select(GdMember::getId, GdMember::getNickname, GdMember::getAvatar, GdMember::getRankLevel, GdMember::getPoints, GdMember::getCreditScore).in(GdMember::getId, ids));
-        m.setPlayers(players);
         LoginUser u = SecurityUtils.get();
-        m.setJoined(u != null && LoginUser.TYPE_APP.equals(u.getUserType()) && ids.contains(u.getUserId()));
+        Long viewerId = (u != null && LoginUser.TYPE_APP.equals(u.getUserType())) ? u.getUserId() : null;
+        List<GdMember> players = ids.isEmpty() ? new ArrayList<>() : memberService.list(new LambdaQueryWrapper<GdMember>()
+                .select(GdMember::getId, GdMember::getNickname, GdMember::getAvatar, GdMember::getRankLevel,
+                        GdMember::getPoints, GdMember::getCreditScore, GdMember::getPrivacyFlags).in(GdMember::getId, ids));
+        players.forEach(p -> { privacyService.mask(p, viewerId); p.setPrivacyFlags(null); });
+        m.setPlayers(players);
+        m.setJoined(viewerId != null && ids.contains(viewerId));
         Map<Long, Integer> att = new HashMap<>();
-        mmService.list(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, id).eq(GdMatchMember::getStatus, 0))
-                .forEach(x -> att.put(x.getMemberId(), x.getAttend() == null ? 0 : x.getAttend()));
-        m.setAttendance(att);
         Map<Long, Integer> res = new HashMap<>();
-        mmService.list(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, id).eq(GdMatchMember::getStatus, 0))
-                .forEach(x -> res.put(x.getMemberId(), x.getResult() == null ? 0 : x.getResult()));
+        for (GdMatchMember x : mmService.list(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, id).eq(GdMatchMember::getStatus, 0))) {
+            att.put(x.getMemberId(), x.getAttend() == null ? 0 : x.getAttend());
+            res.put(x.getMemberId(), x.getResult() == null ? 0 : x.getResult());
+        }
+        m.setAttendance(att);
         m.setResults(res);
         if (Boolean.TRUE.equals(m.getJoined())) m.setReviewed(socialService.reviewedTargets(id, u.getUserId()));
         GdTableBooking bk = bookingService.matchBooking(id);

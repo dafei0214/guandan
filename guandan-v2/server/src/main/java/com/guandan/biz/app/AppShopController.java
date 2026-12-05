@@ -29,8 +29,19 @@ public class AppShopController {
     private final PaymentGuard paymentGuard;
     private final GdMemberService memberService;
 
-    @Data public static class CartBody { private Long skuId; private Integer quantity; private Integer checked; }
+    @Data public static class CartBody { private Long skuId; private Integer quantity; private Integer checked; private List<Long> ids; }
     @Data public static class OrderBody { private List<Long> cartIds; private List<ShopService.Line> items; private Long addressId; private String remark; private String reason; }
+
+    /** 轻量运费配置接口，避免购物车等页面拉取整页 /shop/home */
+    @Anonymous
+    @GetMapping("/config")
+    public R<Map<String, Object>> config() {
+        return R.ok(Map.of(
+                "freeFreight", new java.math.BigDecimal(configService.get("gd.shop.freeFreight", "199")),
+                "freight", new java.math.BigDecimal(configService.get("gd.shop.freight", "10")),
+                "payMinutes", configService.getLong("gd.shop.payMinutes", 30L)
+        ));
+    }
 
     @Anonymous
     @GetMapping("/home")
@@ -93,6 +104,12 @@ public class AppShopController {
 
     @PostMapping("/cart")
     public R<Void> addCart(@RequestBody CartBody b) { shopService.addCart(SecurityUtils.userId(), b.getSkuId(), b.getQuantity() == null ? 1 : b.getQuantity()); return R.okMsg("已加入购物车"); }
+
+    @PutMapping("/cart/check-all")
+    public R<Void> checkAllCart(@RequestBody CartBody b) {
+        shopService.checkAllCart(SecurityUtils.userId(), b.getIds(), b.getChecked() == null ? 1 : b.getChecked());
+        return R.ok();
+    }
 
     @PutMapping("/cart/{id}")
     public R<Void> updateCart(@PathVariable Long id, @RequestBody CartBody b) { shopService.updateCart(SecurityUtils.userId(), id, b.getQuantity(), b.getChecked()); return R.ok(); }

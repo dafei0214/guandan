@@ -57,8 +57,20 @@ public class AppCoachController {
             case "priceDesc" -> q.orderByDesc(GdCoach::getLevel);
             default -> q.orderByDesc(GdCoach::getRating).orderByDesc(GdCoach::getOrderCount);
         }
-        Page<GdCoach> p = gdCoachService.page(new Page<>(pageNum, pageSize), q.orderByAsc(GdCoach::getSort).orderByAsc(GdCoach::getId));
+        Page<GdCoach> p = gdCoachService.page(new Page<>(Math.max(1L, pageNum), Math.min(Math.max(1L, pageSize), 50L)), q.orderByAsc(GdCoach::getSort).orderByAsc(GdCoach::getId));
         coachService.fill(p.getRecords());
+        Long me = viewer();
+        if (!p.getRecords().isEmpty()) {
+            Set<Long> mids = p.getRecords().stream().map(GdCoach::getMemberId).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+            Map<Long, Integer> flagMap = mids.isEmpty() ? Map.of() : memberService.listByIds(mids).stream()
+                    .collect(java.util.stream.Collectors.toMap(GdMember::getId, m -> m.getPrivacyFlags() == null ? PrivacyService.DEFAULT_FLAGS : m.getPrivacyFlags(), (a, b) -> a));
+            for (GdCoach c : p.getRecords()) {
+                if (me != null && me.equals(c.getMemberId())) continue;
+                Integer flags = flagMap.get(c.getMemberId());
+                if (PrivacyService.hidden(flags, PrivacyService.PHOTOS)) c.setPhotos(null);
+                if (PrivacyService.hidden(flags, PrivacyService.BASIC)) { c.setGender(null); c.setCity(null); }
+            }
+        }
         return R.ok(PageResult.of(p));
     }
 

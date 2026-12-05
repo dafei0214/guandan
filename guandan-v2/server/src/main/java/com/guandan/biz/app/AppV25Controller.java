@@ -205,7 +205,11 @@ public class AppV25Controller {
             members.forEach(x -> {
                 GdMember gm = mm.get(x.getMemberId());
                 if (gm != null) {
-                    x.setMemberName(gm.getNickname()); x.setRankLevel(gm.getRankLevel()); x.setPoints(gm.getPoints());
+                    boolean self = uid != null && uid.equals(gm.getId());
+                    boolean hideRec = !self && PrivacyService.hidden(gm.getPrivacyFlags(), PrivacyService.RECORDS);
+                    x.setMemberName(gm.getNickname());
+                    x.setRankLevel(hideRec ? null : gm.getRankLevel());
+                    x.setPoints(hideRec ? null : gm.getPoints());
                     int[] a = tri.getOrDefault(gm.getId(), new int[3]);
                     int totalPts = gm.getPoints() == null ? 0 : gm.getPoints();
                     int scorePts = a[0] > 0 ? a[0] : Math.max(0, totalPts / 100);
@@ -215,19 +219,19 @@ public class AppV25Controller {
                     rr.put("memberId", gm.getId());
                     rr.put("nickname", gm.getNickname());
                     rr.put("avatar", gm.getAvatar());
-                    rr.put("rankLevel", gm.getRankLevel() == null ? 1 : gm.getRankLevel());
+                    rr.put("rankLevel", hideRec ? null : (gm.getRankLevel() == null ? 1 : gm.getRankLevel()));
                     rr.put("orgRole", x.getOrgRole() == null ? 3 : x.getOrgRole());
                     rr.put("roleLabel", Integer.valueOf(1).equals(x.getOrgRole()) ? "队长" : Integer.valueOf(2).equals(x.getOrgRole()) ? "领队" : "队员");
-                    rr.put("points", scorePts);
-                    rr.put("totalPoints", totalPts);
-                    rr.put("netDiff", netDiff);
-                    rr.put("upgrades", upgrades);
+                    rr.put("points", hideRec ? null : scorePts);
+                    rr.put("totalPoints", hideRec ? null : totalPts);
+                    rr.put("netDiff", hideRec ? null : netDiff);
+                    rr.put("upgrades", hideRec ? null : upgrades);
                     ranking.add(rr);
                 }
             });
-            ranking.sort(Comparator.<Map<String, Object>>comparingInt(r -> -(int) r.get("points"))
-                    .thenComparingInt(r -> -(int) r.get("netDiff"))
-                    .thenComparingInt(r -> -(int) r.get("upgrades")));
+            ranking.sort(Comparator.<Map<String, Object>>comparingInt(r -> r.get("points") == null ? Integer.MAX_VALUE : -(int) r.get("points"))
+                    .thenComparingInt(r -> r.get("netDiff") == null ? Integer.MAX_VALUE : -(int) r.get("netDiff"))
+                    .thenComparingInt(r -> r.get("upgrades") == null ? Integer.MAX_VALUE : -(int) r.get("upgrades")));
             for (int i = 0; i < ranking.size(); i++) ranking.get(i).put("rank", i + 1);
         }
         // 挂载旗下合作基地关联商家的专属套餐商品（借鉴截图1「套餐商品」）

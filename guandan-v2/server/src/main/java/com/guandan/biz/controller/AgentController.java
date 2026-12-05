@@ -26,19 +26,40 @@ public class AgentController extends BaseCrudController<GdAgentService, GdAgent>
     @Override public String moduleName() { return "代理管理"; }
 
     private final GdMemberMapper memberMapper;
-    private final GdPromoRelationMapper relationMapper;
-    private final GdPromoRewardMapper rewardMapper;
     private final PromoBizService promoBizService;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Override
     protected void fill(List<GdAgent> list) {
         if (list.isEmpty()) return;
-        Set<Long> mids = list.stream().map(GdAgent::getMemberId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> agentMids = list.stream().map(GdAgent::getMemberId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> mids = new HashSet<>(agentMids);
         Set<Long> pids = list.stream().map(GdAgent::getParentAgentId).filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, GdAgent> parents = pids.isEmpty() ? Map.of() : service.listByIds(pids).stream().collect(Collectors.toMap(GdAgent::getId, x -> x));
         parents.values().forEach(p -> mids.add(p.getMemberId()));
         Map<Long, GdMember> mm = mids.isEmpty() ? Map.of() : memberMapper.selectBatchIds(mids).stream().collect(Collectors.toMap(GdMember::getId, x -> x));
         LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
+
+        // 批量聚合替代 3N 次 N+1 查询
+        Map<Long, Long> l1Team = batchCount("SELECT agent_l1_id k, COUNT(*) v FROM gd_promo_relation WHERE agent_l1_id IN (%s) GROUP BY agent_l1_id",
+                list.stream().filter(a -> Integer.valueOf(1).equals(a.getLevel())).map(GdAgent::getMemberId).filter(Objects::nonNull).toList());
+        Map<Long, Long> l2Team = batchCount("SELECT agent_l2_id k, COUNT(*) v FROM gd_promo_relation WHERE agent_l2_id IN (%s) GROUP BY agent_l2_id",
+                list.stream().filter(a -> !Integer.valueOf(1).equals(a.getLevel())).map(GdAgent::getMemberId).filter(Objects::nonNull).toList());
+        Map<Long, Long> l2Subs = batchCount("SELECT parent_agent_id k, COUNT(*) v FROM gd_agent WHERE status = 0 AND parent_agent_id IN (%s) GROUP BY parent_agent_id",
+                list.stream().filter(a -> Integer.valueOf(1).equals(a.getLevel())).map(GdAgent::getId).filter(Objects::nonNull).toList());
+        Map<Long, Long> monthBeansMap = new HashMap<>();
+        if (!agentMids.isEmpty()) {
+            String ph = agentMids.stream().map(x -> "?").collect(Collectors.joining(","));
+            List<Object> args = new ArrayList<>();
+            args.add(PromoBizService.RW_REVERSED);
+            args.add(monthStart);
+            args.addAll(agentMids);
+            for (Map<String, Object> r : jdbc.queryForList(
+                    "SELECT beneficiary_id k, IFNULL(SUM(beans),0) v FROM gd_promo_reward WHERE status <> ? AND create_time >= ? AND beneficiary_id IN (" + ph + ") GROUP BY beneficiary_id",
+                    args.toArray())) {
+                monthBeansMap.put(((Number) r.get("k")).longValue(), ((Number) r.get("v")).longValue());
+            }
+        }
 
         for (GdAgent a : list) {
             GdMember m = mm.get(a.getMemberId());
@@ -52,21 +73,22 @@ public class AgentController extends BaseCrudController<GdAgentService, GdAgent>
                 GdMember pm = p == null ? null : mm.get(p.getMemberId());
                 a.setParentName(pm == null ? ("#" + a.getParentAgentId()) : (pm.getNickname() + "（" + p.getCity() + "）"));
             }
-            long team = Integer.valueOf(1).equals(a.getLevel())
-                    ? relationMapper.selectCount(new LambdaQueryWrapper<GdPromoRelation>().eq(GdPromoRelation::getAgentL1Id, a.getMemberId()))
-                    : relationMapper.selectCount(new LambdaQueryWrapper<GdPromoRelation>().eq(GdPromoRelation::getAgentL2Id, a.getMemberId()));
-            a.setTeamCount(team);
-            long mb = rewardMapper.selectList(new LambdaQueryWrapper<GdPromoReward>()
-                            .select(GdPromoReward::getBeans)
-                            .eq(GdPromoReward::getBeneficiaryId, a.getMemberId())
-                            .ne(GdPromoReward::getStatus, PromoBizService.RW_REVERSED)
-                            .ge(GdPromoReward::getCreateTime, monthStart))
-                    .stream().mapToLong(r -> r.getBeans() == null ? 0 : r.getBeans()).sum();
-            a.setMonthBeans(mb);
-            if (Integer.valueOf(1).equals(a.getLevel())) {
-                a.setL2Count(service.count(new LambdaQueryWrapper<GdAgent>().eq(GdAgent::getParentAgentId, a.getId()).eq(GdAgent::getStatus, 0)));
-            }
+            boolean isL1 = Integer.valueOf(1).equals(a.getLevel());
+            a.setTeamCount(isL1 ? l1Team.getOrDefault(a.getMemberId(), 0L) : l2Team.getOrDefault(a.getMemberId(), 0L));
+            a.setMonthBeans(monthBeansMap.getOrDefault(a.getMemberId(), 0L));
+            if (isL1) a.setL2Count(l2Subs.getOrDefault(a.getId(), 0L));
         }
+    }
+
+    private Map<Long, Long> batchCount(String sqlTpl, List<Long> ids) {
+        Map<Long, Long> out = new HashMap<>();
+        List<Long> uniq = ids.stream().distinct().toList();
+        if (uniq.isEmpty()) return out;
+        String ph = uniq.stream().map(x -> "?").collect(Collectors.joining(","));
+        for (Map<String, Object> r : jdbc.queryForList(String.format(sqlTpl, ph), uniq.toArray())) {
+            out.put(((Number) r.get("k")).longValue(), ((Number) r.get("v")).longValue());
+        }
+        return out;
     }
 
     @Override
@@ -89,10 +111,12 @@ public class AgentController extends BaseCrudController<GdAgentService, GdAgent>
     @Perm("gd:agent:list")
     public R<List<Map<String, Object>>> l1Options() {
         List<GdAgent> list = service.list(new LambdaQueryWrapper<GdAgent>().eq(GdAgent::getLevel, 1).eq(GdAgent::getStatus, 0).orderByAsc(GdAgent::getCity));
-        fill(list);
+        Set<Long> mids = list.stream().map(GdAgent::getMemberId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> names = mids.isEmpty() ? Map.of() : memberMapper.selectBatchIds(mids).stream()
+                .collect(Collectors.toMap(GdMember::getId, GdMember::getNickname, (a, b) -> a));
         return R.ok(list.stream().map(a -> Map.<String, Object>of(
                 "value", a.getId(),
-                "label", a.getCity() + " - " + (a.getMemberName() == null ? ("#" + a.getMemberId()) : a.getMemberName())
+                "label", a.getCity() + " - " + names.getOrDefault(a.getMemberId(), "#" + a.getMemberId())
         )).toList());
     }
 

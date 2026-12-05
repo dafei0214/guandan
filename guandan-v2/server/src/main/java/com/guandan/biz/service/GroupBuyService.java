@@ -114,11 +114,13 @@ public class GroupBuyService {
     public List<GdGroupTeam> openTeams(Long activityId) {
         List<GdGroupTeam> l = teamMapper.selectList(new LambdaQueryWrapper<GdGroupTeam>().eq(GdGroupTeam::getActivityId, activityId).eq(GdGroupTeam::getStatus, G_OPEN)
                 .gt(GdGroupTeam::getJoinedCount, 0).gt(GdGroupTeam::getExpireTime, LocalDateTime.now()).orderByDesc(GdGroupTeam::getJoinedCount).orderByAsc(GdGroupTeam::getExpireTime).last("limit 10"));
-        fillTeams(l);
+        fillTeams(l, true);
         return l;
     }
 
-    public void fillTeams(List<GdGroupTeam> l) {
+    public void fillTeams(List<GdGroupTeam> l) { fillTeams(l, false); }
+
+    public void fillTeams(List<GdGroupTeam> l, boolean publicMask) {
         Set<Long> mids = new HashSet<>();
         Map<Long, List<GdCardOrder>> orders = new HashMap<>();
         for (GdGroupTeam t : l) { List<GdCardOrder> os = paidOrders(t.getId()); orders.put(t.getId(), os); os.forEach(o -> mids.add(o.getMemberId())); mids.add(t.getLeaderId()); }
@@ -132,9 +134,14 @@ public class GroupBuyService {
             List<Map<String, Object>> ms = new ArrayList<>();
             for (GdCardOrder o : orders.get(t.getId())) {
                 GdMember m = mem.get(o.getMemberId());
+                boolean hideRec = publicMask && m != null && PrivacyService.hidden(m.getPrivacyFlags(), PrivacyService.RECORDS);
+                String ono = o.getOrderNo();
+                String maskedNo = (publicMask && ono != null && ono.length() > 4) ? ("****" + ono.substring(ono.length() - 4)) : ono;
                 Map<String, Object> x = new LinkedHashMap<>();
-                x.put("memberId", o.getMemberId()); x.put("nickname", m == null ? "-" : m.getNickname()); x.put("rankLevel", m == null ? null : m.getRankLevel());
-                x.put("leader", o.getMemberId().equals(t.getLeaderId())); x.put("payTime", o.getPayTime()); x.put("orderNo", o.getOrderNo()); x.put("payStatus", o.getPayStatus());
+                x.put("memberId", o.getMemberId()); x.put("nickname", m == null ? "-" : m.getNickname());
+                x.put("rankLevel", (m == null || hideRec) ? null : m.getRankLevel());
+                x.put("leader", o.getMemberId().equals(t.getLeaderId())); x.put("payTime", o.getPayTime());
+                x.put("orderNo", maskedNo); x.put("payStatus", o.getPayStatus());
                 ms.add(x);
             }
             t.setMembers(ms);

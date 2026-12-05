@@ -138,15 +138,20 @@ public class RedisCache {
             return s;
         });
     }
+    private static final org.springframework.data.redis.core.script.DefaultRedisScript<Long> INCR_EXPIRE_LUA =
+            new org.springframework.data.redis.core.script.DefaultRedisScript<>(
+                    "local v = redis.call('INCR', KEYS[1]); redis.call('PEXPIRE', KEYS[1], ARGV[1]); return v;",
+                    Long.class);
+
     public long increment(String key, long timeout, TimeUnit unit) {
+        long ms = Math.max(1L, unit.toMillis(timeout));
         return exec(() -> {
-            Long v = redis.opsForValue().increment(key);
-            redis.expire(key, timeout, unit);
+            Long v = redis.execute(INCR_EXPIRE_LUA, Collections.singletonList(key), String.valueOf(ms));
             return v == null ? 0L : v;
         }, () -> {
             Entry old = localGet(key);
             long n = (old == null ? 0 : Long.parseLong(old.value())) + 1;
-            localPut(key, new Entry(String.valueOf(n), System.currentTimeMillis() + unit.toMillis(timeout)));
+            localPut(key, new Entry(String.valueOf(n), System.currentTimeMillis() + ms));
             return n;
         });
     }

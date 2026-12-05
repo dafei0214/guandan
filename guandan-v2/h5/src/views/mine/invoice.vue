@@ -40,6 +40,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { get, post } from '@/api/request'
+import { copyText } from '@/utils/clipboard'
 import NavBar from '@/components/NavBar.vue'
 
 const form = reactive({ titleType: 2, invoiceTitle: '', taxNo: '', amount: '', email: '', orderNos: '' })
@@ -55,18 +56,7 @@ async function submit() {
     showSuccessToast('开票申请已提交'); form.amount = ''; form.orderNos = ''; load()
   } finally { saving.value = false }
 }
-async function copyNo(txt) {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(txt)
-    } else {
-      const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'
-      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); document.body.removeChild(ta)
-      if (!ok) throw new Error('copy-failed')
-    }
-    showSuccessToast('发票号已复制')
-  } catch { showFailToast('复制失败，请长按手动复制') }
-}
+const copyNo = txt => copyText(txt, '发票号已复制')
 onMounted(load)
 </script>
 <style scoped>

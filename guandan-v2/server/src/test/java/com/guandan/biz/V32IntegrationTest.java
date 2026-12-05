@@ -42,6 +42,15 @@ class V32IntegrationTest {
     @Autowired private GdDailyReconcileService reconcileService;
     @Autowired private com.guandan.framework.storage.StorageService storageService;
     @Autowired private com.guandan.job.task.GdTask gdTask;
+    @Autowired private PromoRuleController promoRuleController;
+    @Autowired private AgentController agentController;
+    @Autowired private PromoBizService promoBizService;
+    @Autowired private com.guandan.biz.app.AppShopController appShop;
+    @Autowired private com.guandan.biz.app.AppHomeController appHome;
+    @Autowired private com.guandan.biz.app.AppMatchController appMatch;
+    @Autowired private com.guandan.biz.app.AppV25Controller appV25;
+    @Autowired private com.guandan.biz.app.AppCoachController appCoach;
+    @Autowired private MerchantService merchantService;
     @Autowired private BeanService beanService;
     @Autowired private PaymentCenterService paymentCenter;
     @Autowired private MatchBizService matchBiz;
@@ -311,5 +320,76 @@ class V32IntegrationTest {
                 .compareTo((BigDecimal) agg.get("netAmount")));
         assertTrue(gdTask.dailyReconcile().contains("对账日期"));
         assertTrue(gdTask.matchLifecycle().contains("自动取消"));
+    }
+
+    @Test
+    void promoRuleValidationReportSqlAndAgentBatchFill() {
+        loginAdmin("admin");
+        GdPromoRule bad = new GdPromoRule();
+        bad.setVersion("V-BAD-1"); bad.setName("非法比例规则");
+        bad.setMemberOrderRate(new BigDecimal("120.00"));
+        assertThrows(BizException.class, () -> promoRuleController.add(bad));
+
+        GdPromoRule neg = new GdPromoRule();
+        neg.setVersion("V-BAD-2"); neg.setName("负数豆规则");
+        neg.setNewUserBeans(-5);
+        assertThrows(BizException.class, () -> promoRuleController.add(neg));
+
+        // 空豆数/费率自动兜底为 0，杜绝支付事件 NPE 回滚
+        GdPromoRule ok = new GdPromoRule();
+        ok.setVersion("V-OK-" + System.nanoTime()); ok.setName("草稿规则");
+        GdPromoRule saved = promoRuleController.add(ok).getData();
+        assertEquals(0, saved.getNewUserBeans());
+        assertEquals(0, BigDecimal.ZERO.compareTo(saved.getMemberOrderRate()));
+        assertEquals(7, saved.getSettleDays());
+
+        // SQL GROUP BY 报表与批量代理填充
+        Map<String, Object> rpt = promoBizService.report();
+        assertNotNull(rpt.get("funnel"));
+        assertNotNull(rpt.get("agentRank"));
+        assertNotNull(rpt.get("byRole"));
+        assertEquals(200, agentController.page(Map.of("pageNum", "1", "pageSize", "10")).getCode());
+        assertEquals(200, agentController.l1Options().getCode());
+    }
+
+    @Test
+    void shopConfigBatchCartMerchantStockAndPrivacyMasking() {
+        // 1. 轻量商城配置接口
+        Map<String, Object> cfg = appShop.config().getData();
+        assertNotNull(cfg.get("freeFreight"));
+        assertNotNull(cfg.get("freight"));
+
+        // 2. 商家禁止负库存商品
+        GdMerchantGoods badG = new GdMerchantGoods();
+        badG.setName("测试负库存"); badG.setPrice(new BigDecimal("19.90")); badG.setStock(-1);
+        assertThrows(BizException.class, () -> merchantService.saveGoods(3L, badG));
+
+        // 3. 排行榜与约局详情严格遵循个人隐私开关（RECORDS + BASIC）
+        GdMember m1 = memberService.getById(1L);
+        m1.setPrivacyFlags(PrivacyService.PHONE | PrivacyService.RECORDS | PrivacyService.BASIC);
+        memberService.updateById(m1);
+
+        // 游客视角看排行榜：member#1 的 rankLevel / points / city 被脱敏为 null
+        SecurityUtils.clear();
+        @SuppressWarnings("unchecked")
+        List<GdMember> rankList = (List<GdMember>) appHome.ranking("points").getData().get("list");
+        rankList.stream().filter(x -> Long.valueOf(1L).equals(x.getId())).findFirst().ifPresent(x -> {
+            assertNull(x.getRankLevel());
+            assertNull(x.getPoints());
+            assertNull(x.getCity());
+        });
+
+        // 俱乐部主页三维榜与陪打列表隐私脱敏不抛 NPE（含 pageSize 上限截断）
+        assertEquals(200, appV25.orgDetail(1L).getCode());
+        assertEquals(200, appCoach.list(null, null, null, "rating", 1, 200).getCode());
+
+        // 约局列表非法日期友好抛 BizException
+        assertThrows(BizException.class, () -> appMatch.list(1, 10, "bad-date", null, null, null));
+
+        // 批量勾选购物车接口（空购物车幂等返回 200）
+        loginApp(25L);
+        com.guandan.biz.app.AppShopController.CartBody cb = new com.guandan.biz.app.AppShopController.CartBody();
+        cb.setChecked(0);
+        assertEquals(200, appShop.checkAllCart(cb).getCode());
     }
 }

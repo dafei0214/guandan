@@ -165,7 +165,9 @@ public class CoachService {
     // ==================== 预约 ====================
     @Transactional(rollbackFor = Exception.class)
     public GdCoachBooking book(Long memberId, Long coachId, LocalDate date, String startTime, Integer hours, String area, String address, String phone, String remark) {
-        GdCoach c = coach(coachId);
+        // 对陪打师行加 FOR UPDATE 锁，串行化同一陪打师的并发时段冲突校验
+        GdCoach c = coachMapper.selectOne(new LambdaQueryWrapper<GdCoach>().eq(GdCoach::getId, coachId).last("FOR UPDATE"));
+        if (c == null) throw new BizException("陪打师不存在");
         if (c.getStatus() != C_ACTIVE || c.getLevel() == null) throw new BizException("该陪打师暂不接单");
         if (memberId.equals(c.getMemberId())) throw new BizException("不能预约自己");
         if (date == null || blank(startTime) || hours == null) throw new BizException("请选择预约日期、开始时间和时长");
@@ -196,7 +198,7 @@ public class CoachService {
         if (blank(phone)) { GdMember m = memberMapper.selectById(memberId); phone = m == null ? null : m.getPhone(); }
         complianceService.check(address, remark);
         GdCoachBooking b = new GdCoachBooking();
-        b.setBookingNo("C" + LocalDateTime.now().format(NO) + String.format("%04d", new Random().nextInt(10000)));
+        b.setBookingNo("C" + LocalDateTime.now().format(NO) + String.format("%04d", java.util.concurrent.ThreadLocalRandom.current().nextInt(10000)));
         b.setMemberId(memberId); b.setCoachId(coachId); b.setLevel(c.getLevel()); b.setUnitPrice(lv.getPriceHour());
         b.setBookDate(date); b.setStartTime(s.toString()); b.setHours(hours); b.setArea(area); b.setAddress(address); b.setContactPhone(phone);
         b.setAmount(lv.getPriceHour().multiply(BigDecimal.valueOf(hours)).setScale(2, RoundingMode.HALF_UP));
@@ -326,12 +328,14 @@ public class CoachService {
         int n = bookingMapper.update(null, new LambdaUpdateWrapper<GdCoachBooking>().eq(GdCoachBooking::getId, id).isNull(GdCoachBooking::getRating)
                 .set(GdCoachBooking::getRating, rating).set(GdCoachBooking::getReview, review).set(GdCoachBooking::getReviewTime, LocalDateTime.now()));
         if (n == 0) throw new BizException("已经评价过了");
-        // 增量更新平均分：新均分 = (旧均分 × 旧评价数 + 本次) / (旧评价数 + 1)
-        GdCoach c = coach(b.getCoachId());
+        // 行锁更新平均分并兼容 ratingCount 为 NULL 的历史记录，杜绝 = NULL 静默丢失更新
+        GdCoach c = coachMapper.selectOne(new LambdaQueryWrapper<GdCoach>().eq(GdCoach::getId, b.getCoachId()).last("FOR UPDATE"));
+        if (c == null) throw new BizException("陪打师不存在");
         int cnt = c.getRatingCount() == null ? 0 : c.getRatingCount();
         BigDecimal old = c.getRating() == null ? BigDecimal.valueOf(5) : c.getRating();
-        BigDecimal avg = old.multiply(BigDecimal.valueOf(cnt)).add(BigDecimal.valueOf(rating)).divide(BigDecimal.valueOf(cnt + 1L), 1, RoundingMode.HALF_UP);
-        coachMapper.update(null, new LambdaUpdateWrapper<GdCoach>().eq(GdCoach::getId, c.getId()).eq(GdCoach::getRatingCount, c.getRatingCount())
+        BigDecimal avg = old.multiply(BigDecimal.valueOf(cnt)).add(BigDecimal.valueOf(rating))
+                .divide(BigDecimal.valueOf(cnt + 1L), 1, RoundingMode.HALF_UP);
+        coachMapper.update(null, new LambdaUpdateWrapper<GdCoach>().eq(GdCoach::getId, c.getId())
                 .set(GdCoach::getRating, avg).set(GdCoach::getRatingCount, cnt + 1));
     }
 

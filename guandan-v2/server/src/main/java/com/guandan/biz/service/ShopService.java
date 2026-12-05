@@ -76,9 +76,14 @@ public class ShopService {
         int i = 0;
         for (GdShopSku s : list) {
             s.setGoodsId(g.getId()); s.setSpecName(s.getSpecName().trim()); s.setSort(++i);
-            if (s.getSoldCount() == null) s.setSoldCount(0);
             GdShopSku exist = s.getId() == null ? null : skuMapper.selectById(s.getId());
-            if (exist != null && exist.getGoodsId().equals(g.getId())) skuMapper.updateById(s); else { s.setId(null); skuMapper.insert(s); }
+            if (exist != null && exist.getGoodsId().equals(g.getId())) {
+                // 保留实时已售数量，避免编辑规格改价时把 soldCount 覆写归零
+                s.setSoldCount(exist.getSoldCount() == null ? 0 : exist.getSoldCount());
+                skuMapper.updateById(s);
+            } else {
+                s.setId(null); s.setSoldCount(0); skuMapper.insert(s);
+            }
         }
         refreshGoods(g.getId());
     }
@@ -99,14 +104,29 @@ public class ShopService {
     // ==================== 购物车 ====================
     public List<GdShopCart> cart(Long memberId) {
         List<GdShopCart> l = cartMapper.selectList(new LambdaQueryWrapper<GdShopCart>().eq(GdShopCart::getMemberId, memberId).orderByDesc(GdShopCart::getId));
+        if (l.isEmpty()) return l;
+        Set<Long> gids = l.stream().map(GdShopCart::getGoodsId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> sids = l.stream().map(GdShopCart::getSkuId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, GdShopGoods> gMap = gids.isEmpty() ? Map.of() : goodsMapper.selectBatchIds(gids).stream().collect(Collectors.toMap(GdShopGoods::getId, x -> x));
+        Map<Long, GdShopSku> sMap = sids.isEmpty() ? Map.of() : skuMapper.selectBatchIds(sids).stream().collect(Collectors.toMap(GdShopSku::getId, x -> x));
         for (GdShopCart c : l) {
-            GdShopGoods g = goodsMapper.selectById(c.getGoodsId());
-            GdShopSku s = skuMapper.selectById(c.getSkuId());
+            GdShopGoods g = gMap.get(c.getGoodsId());
+            GdShopSku s = sMap.get(c.getSkuId());
             c.setGoodsName(g == null ? "商品已删除" : g.getName()); c.setCover(g == null ? null : g.getCover());
             c.setSpecName(s == null ? null : s.getSpecName()); c.setPrice(s == null ? null : s.getPrice()); c.setStock(s == null ? 0 : s.getStock());
             c.setValid(g != null && s != null && g.getStatus() == G_ON && s.getStock() > 0);
         }
         return l;
+    }
+
+    /** 批量勾选/取消勾选购物车条目（单条 SQL 替代前端 N 次并发 PUT） */
+    public void checkAllCart(Long memberId, List<Long> ids, int checked) {
+        int val = checked == 1 ? 1 : 0;
+        LambdaUpdateWrapper<GdShopCart> uw = new LambdaUpdateWrapper<GdShopCart>()
+                .eq(GdShopCart::getMemberId, memberId)
+                .set(GdShopCart::getChecked, val);
+        if (ids != null && !ids.isEmpty()) uw.in(GdShopCart::getId, ids);
+        cartMapper.update(null, uw);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -216,14 +236,22 @@ public class ShopService {
         complianceService.check(remark);
         Map<String, Object> p = preview(memberId, cartIds, lines);
         List<GdShopOrderItem> items = (List<GdShopOrderItem>) p.get("items");
-        for (GdShopOrderItem it : items) {
+        // 按 skuId 升序锁行扣减，避免多 SKU 交叉并发下单触发死锁
+        List<GdShopOrderItem> sorted = new ArrayList<>(items);
+        sorted.sort(Comparator.comparing(GdShopOrderItem::getSkuId));
+        Map<Long, Integer> goodsQty = new TreeMap<>();
+        for (GdShopOrderItem it : sorted) {
             int n = skuMapper.update(null, new LambdaUpdateWrapper<GdShopSku>().eq(GdShopSku::getId, it.getSkuId()).ge(GdShopSku::getStock, it.getQuantity())
                     .setSql("stock = stock - " + it.getQuantity()));
             if (n == 0) throw new BizException("【" + it.getGoodsName() + "】库存不足，请重新下单");
-            goodsMapper.update(null, new LambdaUpdateWrapper<GdShopGoods>().eq(GdShopGoods::getId, it.getGoodsId()).setSql("stock = GREATEST(0, stock - " + it.getQuantity() + ")"));
+            goodsQty.merge(it.getGoodsId(), it.getQuantity(), Integer::sum);
+        }
+        for (Map.Entry<Long, Integer> ge : goodsQty.entrySet()) {
+            goodsMapper.update(null, new LambdaUpdateWrapper<GdShopGoods>().eq(GdShopGoods::getId, ge.getKey())
+                    .setSql("stock = GREATEST(0, stock - " + ge.getValue() + ")"));
         }
         GdShopOrder o = new GdShopOrder();
-        o.setOrderNo("S" + LocalDateTime.now().format(NO) + String.format("%04d", new Random().nextInt(10000)));
+        o.setOrderNo("S" + LocalDateTime.now().format(NO) + String.format("%04d", java.util.concurrent.ThreadLocalRandom.current().nextInt(10000)));
         o.setMemberId(memberId); o.setGoodsAmount((BigDecimal) p.get("goodsAmount")); o.setFreight((BigDecimal) p.get("freight")); o.setPayAmount((BigDecimal) p.get("payAmount"));
         o.setItemCount((Integer) p.get("itemCount"));
         String summary = items.get(0).getGoodsName() + (items.size() > 1 ? " 等 " + items.size() + " 种" : "");

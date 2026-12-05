@@ -96,7 +96,9 @@ public class MerchantService {
         }
         g.setMerchantId(m.getId()); g.setAuditStatus(0); g.setAuditRemark(null); g.setSoldCount(null);
         if (g.getStock() == null) g.setStock(0);
+        if (g.getStock() < 0) throw new BizException("商品库存不能为负数");
         if (g.getValidDays() == null) g.setValidDays(30);
+        if (g.getValidDays() < 1 || g.getValidDays() > 3650) throw new BizException("核销有效天数须在 1 ~ 3650 天之间");
         if (g.getStatus() == null) g.setStatus(0);
         if (g.getId() == null) { g.setSoldCount(0); goodsMapper.insert(g); } else goodsMapper.updateById(g);
         return g;

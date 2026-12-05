@@ -58,11 +58,18 @@ public class EventArrangeService {
         }
     }
 
-    /** 校验桌牌签名（如携带 sig 参数则强制验签防串桌） */
+    /** 校验桌牌签名（开启 gd.table.sigStrict=true 时拒绝空签名；使用常量时间比对防时序侧信道） */
     public void verifyTableSig(GdEventTable t, String sig) {
-        if (sig == null || sig.isBlank()) return;
+        if (sig == null || sig.isBlank()) {
+            if (configService.getBool("gd.table.sigStrict", false)) {
+                throw new BizException(403, "缺少桌牌二维码签名，请扫描本轮桌牌码");
+            }
+            return;
+        }
         String expected = signTable(t.getEventId(), t.getRoundNo(), t.getId());
-        if (!expected.equalsIgnoreCase(sig.trim())) {
+        byte[] a = expected.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+        byte[] b = sig.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+        if (!java.security.MessageDigest.isEqual(a, b)) {
             throw new BizException(403, "桌牌二维码签名无效或已跨轮次，请重新扫描本轮桌牌码");
         }
     }
