@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 public class GdMerchant extends BaseEntity {
     @ExcelProperty("商家名称") private String name;
     @Dict("gd_merchant_category") @ExcelProperty(value = "类目", converter = DictConverter.class) private Integer category;
+    @Dict("gd_merchant_type") @ExcelProperty(value = "商家类型", converter = DictConverter.class) private Integer merchantType;
     @QueryType(QueryType.Type.IGNORE) private String logo;
     @ExcelProperty("联系人") private String contact;
     @ExcelProperty("联系电话") private String phone;

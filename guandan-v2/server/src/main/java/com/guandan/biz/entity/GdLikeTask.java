@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 public class GdLikeTask extends BaseEntity {
     @ExcelProperty("活动ID") private Long activityId;
     @ExcelProperty("发起会员ID") private Long memberId;
+    @QueryType(QueryType.Type.EQ) @ExcelProperty("助力码") private String shareCode;
     @ExcelProperty("目标赞数") private Integer target;
     @ExcelProperty("已获赞") private Integer likedCount;
     @Dict("gd_like_status") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;

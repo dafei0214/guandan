@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 public class GdMerchantGoods extends BaseEntity {
     @ExcelProperty("商家ID") private Long merchantId;
     @ExcelProperty("商品名称") private String name;
+    @Dict("gd_item_category") @ExcelProperty(value = "商品分类", converter = DictConverter.class) private Integer category;
     @QueryType(QueryType.Type.IGNORE) private String cover;
     @ExcelProperty("售价") private BigDecimal price;
     @ExcelProperty("原价") private BigDecimal originPrice;

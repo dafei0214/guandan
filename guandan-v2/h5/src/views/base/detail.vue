@@ -13,20 +13,20 @@
         <van-cell v-if="b.orgId" icon="cluster-o" title="所属组织" value="进入主页" is-link :to="'/org/' + b.orgId" />
       </van-cell-group>
       <template v-if="items.length">
-        <div class="section-title">到店引流套餐 <span class="more" @click="$router.push('/mine/merchant-orders')">我的核销码</span></div>
+        <div class="section-title">到店套餐 · 周边商家 <span class="more" @click="$router.push('/mine/merchant-orders')">我的核销码</span></div>
         <div class="card">
-          <div v-for="it in items" :key="it.id" class="pkg">
+          <div v-for="it in items" :key="it.id" class="pkg" @click="$router.push('/goods/' + it.id)">
             <img :src="it.cover || b.cover" class="pimg" />
             <div class="pmain">
               <div class="pt ellipsis">{{ it.name }}</div>
-              <div class="caption ellipsis">{{ it.intro || '到店出示核销码即可使用' }}</div>
+              <div class="caption ellipsis">{{ it.merchantName }} · {{ it.description || '到店出示核销码即可使用' }}</div>
               <div class="pmeta">
-                <b class="sp">¥{{ Number(it.salePrice || 0).toFixed(2) }}</b>
-                <s v-if="Number(it.originPrice) > Number(it.salePrice)" class="op">¥{{ Number(it.originPrice).toFixed(0) }}</s>
+                <b class="sp">¥{{ Number(it.price || 0).toFixed(2) }}</b>
+                <s v-if="Number(it.originPrice) > Number(it.price)" class="op">¥{{ Number(it.originPrice).toFixed(0) }}</s>
                 <span class="footnote">已售 {{ it.soldCount || 0 }} · 剩 {{ it.stock }}</span>
               </div>
             </div>
-            <van-button size="small" round type="primary" :disabled="it.stock <= 0" :loading="buying === it.id" @click="buy(it)">{{ it.stock > 0 ? '抢购' : '售罄' }}</van-button>
+            <van-button size="small" round type="primary" :disabled="it.stock <= 0" @click.stop="$router.push('/goods/' + it.id)">{{ it.stock > 0 ? '抢购' : '售罄' }}</van-button>
           </div>
         </div>
       </template>
@@ -45,13 +45,12 @@
 </template>
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { showConfirmDialog, showImagePreview, showSuccessToast } from 'vant'
-import { get, post } from '@/api/request'
-import { getToken } from '@/utils/auth'
+import { useRoute } from 'vue-router'
+import { showImagePreview } from 'vant'
+import { get } from '@/api/request'
 import NavBar from '@/components/NavBar.vue'
-const route = useRoute(), router = useRouter()
-const b = ref(null), items = ref([]), buying = ref(null)
+const route = useRoute()
+const b = ref(null), items = ref([])
 const imgs = computed(() => [b.value.cover, ...(b.value.images ? b.value.images.split(',') : [])].filter(Boolean))
 const preview = i => showImagePreview({ images: imgs.value, startPosition: i })
 function openMap() {
@@ -60,17 +59,8 @@ function openMap() {
   else location.href = `https://uri.amap.com/search?keyword=${encodeURIComponent(address)}`
 }
 async function loadItems() {
-  items.value = (await get('/app/v25/merchant/items', { baseId: route.params.id }, { silent: true })).data || []
-}
-async function buy(it) {
-  if (!getToken()) return router.push({ path: '/login', query: { redirect: route.fullPath } })
-  await showConfirmDialog({ title: '确认模拟下单', message: `购买「${it.name}」×1，实付 ¥${Number(it.salePrice).toFixed(2)}（合规模拟支付），立即生成到店核销码。` })
-  buying.value = it.id
-  try {
-    const r = await post('/app/v25/merchant/orders', { itemId: it.id, quantity: 1 })
-    showSuccessToast(`下单成功，核销码 ${r.data.verifyCode}`)
-    router.push('/mine/merchant-orders')
-  } finally { buying.value = null }
+  const groups = (await get('/app/mall', { baseId: route.params.id }, { silent: true })).data || []
+  items.value = groups.flatMap(x => x.goods.map(g => ({ ...g, merchantName: x.merchant.name })))
 }
 onMounted(async () => {
   b.value = (await get('/app/bases/' + route.params.id)).data

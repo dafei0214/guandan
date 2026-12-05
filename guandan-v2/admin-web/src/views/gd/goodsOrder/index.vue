@@ -19,13 +19,13 @@ const config = {
   search: [{ prop: 'orderNo', label: '订单号' }, { prop: 'verifyCode', label: '核销码' }, { prop: 'merchantId', label: '商家', type: 'merchant' }, { prop: 'memberId', label: '会员', type: 'member' },
     { prop: 'payStatus', label: '支付状态', type: 'dict', dict: 'gd_pay_status' }, { prop: 'verifyStatus', label: '核销状态', type: 'dict', dict: 'gd_goods_verify_status' }, { prop: 'createTime', label: '下单时间', type: 'daterange' }],
   columns: [
-    { prop: 'orderNo', label: '订单号', link: true, minWidth: 180 }, { prop: 'goodsName', label: '商品', minWidth: 160 }, { prop: 'merchantName', label: '商家', sortable: false, minWidth: 140 },
-    { prop: 'memberName', label: '会员', sortable: false }, { prop: 'amount', label: '金额', minWidth: 80, formatter: r => '¥' + r.amount },
+    { prop: 'orderNo', label: '订单号', link: true, minWidth: 180 }, { prop: 'goodsName', label: '商品', minWidth: 160 }, { prop: 'merchantName', label: '商家', sortable: false, minWidth: 140 }, { prop: 'baseName', label: '基地', sortable: false, minWidth: 140 },
+    { prop: 'memberName', label: '会员', sortable: false }, { prop: 'amount', label: '金额', minWidth: 80, formatter: r => '¥' + r.amount }, { prop: 'payAmount', label: '实付', minWidth: 80, formatter: r => '¥' + (r.payAmount ?? r.amount) },
     { prop: 'payStatus', label: '支付', dict: 'gd_pay_status', minWidth: 80 }, { prop: 'payChannel', label: '渠道', dict: 'gd_pay_channel', minWidth: 90 },
     { prop: 'verifyStatus', label: '核销', dict: 'gd_goods_verify_status', minWidth: 80 }, { prop: 'commissionAmount', label: '服务费', minWidth: 80 }, { prop: 'createTime', label: '下单时间', minWidth: 160 }
   ],
   detail: [
-    { prop: 'orderNo', label: '订单号' }, { prop: 'goodsName', label: '商品' }, { prop: 'quantity', label: '数量' }, { prop: 'amount', label: '金额' },
+    { prop: 'orderNo', label: '订单号' }, { prop: 'goodsName', label: '商品' }, { prop: 'quantity', label: '数量' }, { prop: 'amount', label: '金额' }, { prop: 'discountAmount', label: '券抵扣' }, { prop: 'payAmount', label: '实付' }, { prop: 'baseName', label: '基地' }, { prop: 'remark', label: '备注' },
     { prop: 'merchantName', label: '商家' }, { prop: 'memberName', label: '会员' }, { prop: 'payStatus', label: '支付状态', dict: 'gd_pay_status' }, { prop: 'payChannel', label: '支付渠道', dict: 'gd_pay_channel' },
     { prop: 'payTime', label: '支付时间' }, { prop: 'verifyCode', label: '核销码' }, { prop: 'verifyStatus', label: '核销状态', dict: 'gd_goods_verify_status' }, { prop: 'verifyTime', label: '核销时间' },
     { prop: 'verifyBy', label: '核销人' }, { prop: 'expireTime', label: '有效期至' }, { prop: 'commissionAmount', label: '平台服务费' }, { prop: 'settleId', label: '结算单ID' }, { prop: 'refundReason', label: '退款原因', long: true }

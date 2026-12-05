@@ -39,15 +39,12 @@ public class V25BizService {
     private final GdOrgMapper orgMapper;
     private final GdOrgMemberMapper orgMemberMapper;
     private final GdBaseMapper baseMapper;
-    private final GdMerchantItemMapper itemMapper;
-    private final GdMerchantOrderMapper merchantOrderMapper;
     private final GdGrowthEventMapper growthMapper;
     private final GdInstructorMapper instructorMapper;
     private final GdCourseMapper courseMapper;
     private final GdCourseSignupMapper courseSignupMapper;
     private final GdMemberMapper memberMapper;
     private final GdPointLogMapper pointLogMapper;
-    private final GdCouponLikeMapper likeMapper;
     private final CouponBizService couponBizService;
     private final NotifyService notifyService;
     private final ConfigService configService;
@@ -357,89 +354,6 @@ public class V25BizService {
         return true;
     }
 
-    // ==================== 4. 商家引流商品下单 & 核销 ====================
-    @Transactional(rollbackFor = Exception.class)
-    public GdMerchantOrder buyMerchantItem(Long itemId, int quantity, Long memberId, String remark) {
-        if (quantity < 1 || quantity > 20) throw new BizException("购买份数需在 1-20 之间");
-        GdMerchantItem item = itemMapper.selectById(itemId);
-        if (item == null || item.getStatus() != 0) throw new BizException("商品不存在或已下架");
-        boolean ok = itemMapper.update(null, new LambdaUpdateWrapper<GdMerchantItem>()
-                .eq(GdMerchantItem::getId, itemId).ge(GdMerchantItem::getStock, quantity)
-                .setSql("stock = stock - " + quantity + ", sold_count = sold_count + " + quantity)) > 0;
-        if (!ok) throw new BizException("商品库存不足");
-
-        BigDecimal total = item.getSalePrice().multiply(BigDecimal.valueOf(quantity));
-        String orderNo = "MO" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-                + String.format("%03d", new Random().nextInt(900) + 100);
-        String verifyCode = "MC" + String.format("%06d", new Random().nextInt(900000) + 100000);
-
-        GdMerchantOrder mo = new GdMerchantOrder();
-        mo.setOrderNo(orderNo);
-        mo.setItemId(itemId);
-        mo.setItemName(item.getName());
-        mo.setBaseId(item.getBaseId());
-        mo.setMemberId(memberId);
-        mo.setQuantity(quantity);
-        mo.setPayAmount(total);
-        mo.setVerifyCode(verifyCode);
-        mo.setStatus(1); // 合规模拟支付即时到账待核销
-        mo.setExpireTime(LocalDateTime.now().plusDays(item.getValidDays() == null ? 30 : item.getValidDays()));
-        mo.setRemark(remark);
-        merchantOrderMapper.insert(mo);
-
-        // 同步记入统一支付流水
-        GdPaymentOrder po = new GdPaymentOrder();
-        po.setOrderNo("P" + orderNo);
-        po.setBizType(2);
-        po.setBizId(mo.getId());
-        po.setBizTitle(item.getName() + " ×" + quantity);
-        po.setMemberId(memberId);
-        po.setFeeAmount(total);
-        po.setDiscountAmount(BigDecimal.ZERO);
-        po.setPayAmount(total);
-        po.setPayStatus(1);
-        po.setPayChannel(1);
-        po.setTransactionId("SIM_WX_" + orderNo);
-        po.setPayTime(LocalDateTime.now());
-        payOrderMapper.insert(po);
-
-        notifyService.send(memberId, NotifyService.TYPE_SYSTEM, "商家套餐下单成功",
-                "已购【" + item.getName() + "】×" + quantity + "，到店核销码：" + verifyCode, mo.getId(), false);
-        return mo;
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    public GdMerchantOrder verifyMerchantOrder(String verifyCode, Long orderId, Long scopeBaseId, String operator) {
-        GdMerchantOrder mo = orderId != null ? merchantOrderMapper.selectById(orderId)
-                : merchantOrderMapper.selectOne(new LambdaQueryWrapper<GdMerchantOrder>().eq(GdMerchantOrder::getVerifyCode, verifyCode == null ? "" : verifyCode.trim().toUpperCase()));
-        if (mo == null) throw new BizException("未找到对应的商家核销订单");
-        if (scopeBaseId != null && !scopeBaseId.equals(mo.getBaseId())) throw new BizException(403, "只能核销本基地的商家订单");
-        if (mo.getStatus() == 2) throw new BizException("该核销码已使用过，请勿重复核销");
-        if (mo.getStatus() != 1) throw new BizException("该订单状态不可核销");
-        mo.setStatus(2);
-        mo.setVerifyTime(LocalDateTime.now());
-        mo.setVerifyBy(operator);
-        merchantOrderMapper.updateById(mo);
-        notifyService.send(mo.getMemberId(), NotifyService.TYPE_SYSTEM, "商家套餐核销成功",
-                "【" + mo.getItemName() + "】（核销码 " + mo.getVerifyCode() + "）已核销完成，祝您竞技愉快！", mo.getId(), false);
-        return mo;
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    public void refundMerchantOrder(Long orderId, Long memberIdOrNull, String reason) {
-        GdMerchantOrder mo = merchantOrderMapper.selectById(orderId);
-        if (mo == null) throw new BizException("订单不存在");
-        if (memberIdOrNull != null && !memberIdOrNull.equals(mo.getMemberId())) throw new BizException(403, "无权操作他人订单");
-        if (mo.getStatus() != 1) throw new BizException("仅待核销订单支持退款");
-        mo.setStatus(4);
-        mo.setRemark(reason == null || reason.isBlank() ? "已模拟原路退款" : reason);
-        merchantOrderMapper.updateById(mo);
-        itemMapper.update(null, new LambdaUpdateWrapper<GdMerchantItem>().eq(GdMerchantItem::getId, mo.getItemId())
-                .setSql("stock = stock + " + mo.getQuantity() + ", sold_count = GREATEST(sold_count - " + mo.getQuantity() + ", 0)"));
-        payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>().eq(GdPaymentOrder::getOrderNo, "P" + mo.getOrderNo())
-                .set(GdPaymentOrder::getPayStatus, 3).set(GdPaymentOrder::getRefundTime, LocalDateTime.now()));
-    }
-
     // ==================== 5. 选手成长档案与年度战报 ====================
     public Map<String, Object> growthArchive(Long memberId) {
         GdMember m = memberMapper.selectById(memberId);
@@ -507,89 +421,6 @@ public class V25BizService {
                 "beatPct", beatPct
         ));
         return res;
-    }
-
-    // ==================== 6. 集赞解锁优惠券 ====================
-    @Transactional(rollbackFor = Exception.class)
-    public GdCouponLike startLikeTask(Long templateId, Long memberId) {
-        GdCouponTemplate tpl = templateMapper.selectById(templateId);
-        if (tpl == null || tpl.getStatus() != 0 || !Integer.valueOf(1).equals(tpl.getPlayType()))
-            throw new BizException("该优惠券不支持集赞解锁玩法");
-        GdCouponLike existing = likeMapper.selectOne(new LambdaQueryWrapper<GdCouponLike>()
-                .eq(GdCouponLike::getTemplateId, templateId).eq(GdCouponLike::getOwnerMemberId, memberId)
-                .eq(GdCouponLike::getUnlocked, 0).gt(GdCouponLike::getExpireTime, LocalDateTime.now()).last("limit 1"));
-        if (existing != null) { fillLike(List.of(existing)); return existing; }
-        GdCouponLike task = new GdCouponLike();
-        task.setTemplateId(templateId);
-        task.setOwnerMemberId(memberId);
-        task.setShareCode("LK" + String.format("%06d", new Random().nextInt(900000) + 100000));
-        task.setLikedCount(0);
-        task.setTargetCount(tpl.getLikeTarget() == null || tpl.getLikeTarget() < 1 ? 3 : tpl.getLikeTarget());
-        task.setUnlocked(0);
-        task.setHelperIds("");
-        task.setHelperNames("");
-        task.setExpireTime(LocalDateTime.now().plusDays(7));
-        likeMapper.insert(task);
-        fillLike(List.of(task));
-        return task;
-    }
-
-    @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> boostLikeTask(String shareCode, Long helperMemberId, String helperNickOverride) {
-        GdCouponLike task = likeMapper.selectOne(new LambdaQueryWrapper<GdCouponLike>().eq(GdCouponLike::getShareCode, shareCode.trim().toUpperCase()));
-        if (task == null) throw new BizException("未找到该集赞助力任务");
-        if (task.getUnlocked() == 1) throw new BizException("该任务已集满赞并成功解锁发券");
-        if (task.getExpireTime().isBefore(LocalDateTime.now())) throw new BizException("该集赞任务已过期");
-
-        String helperKey = helperNickOverride != null && !helperNickOverride.isBlank()
-                ? "SIM_" + System.currentTimeMillis() % 100000
-                : String.valueOf(helperMemberId);
-        List<String> ids = task.getHelperIds() == null || task.getHelperIds().isBlank()
-                ? new ArrayList<>() : new ArrayList<>(Arrays.asList(task.getHelperIds().split(",")));
-        if (helperNickOverride == null && helperMemberId != null) {
-            if (helperMemberId.equals(task.getOwnerMemberId())) throw new BizException("不能给自己点赞，请分享给牌友或使用“模拟牌友助力”体验");
-            if (ids.contains(helperKey)) throw new BizException("您已经为好友点过赞啦");
-        }
-        String helperName = helperNickOverride;
-        if (helperName == null || helperName.isBlank()) {
-            GdMember hm = memberMapper.selectById(helperMemberId);
-            helperName = hm != null ? hm.getNickname() : "热心牌友";
-        }
-        ids.add(helperKey);
-        List<String> names = task.getHelperNames() == null || task.getHelperNames().isBlank()
-                ? new ArrayList<>() : new ArrayList<>(Arrays.asList(task.getHelperNames().split(",")));
-        names.add(helperName);
-
-        task.setHelperIds(String.join(",", ids));
-        task.setHelperNames(String.join(",", names));
-        task.setLikedCount(task.getLikedCount() + 1);
-        boolean justUnlocked = false;
-        if (task.getLikedCount() >= task.getTargetCount()) {
-            task.setUnlocked(1);
-            couponBizService.issue(task.getTemplateId(), task.getOwnerMemberId(), CouponBizService.SOURCE_ACTIVITY);
-            justUnlocked = true;
-        }
-        likeMapper.updateById(task);
-        fillLike(List.of(task));
-        return Map.of("task", task, "unlocked", justUnlocked,
-                "msg", justUnlocked ? "集赞达标！优惠券已自动发放至账户" : ("助力成功！还差 " + (task.getTargetCount() - task.getLikedCount()) + " 个赞解锁"));
-    }
-
-    public void fillLike(List<GdCouponLike> list) {
-        if (list.isEmpty()) return;
-        Map<Long, GdCouponTemplate> tMap = templateMapper.selectBatchIds(list.stream().map(GdCouponLike::getTemplateId).collect(Collectors.toSet()))
-                .stream().collect(Collectors.toMap(GdCouponTemplate::getId, x -> x));
-        Map<Long, String> mMap = memberMapper.selectBatchIds(list.stream().map(GdCouponLike::getOwnerMemberId).collect(Collectors.toSet()))
-                .stream().collect(Collectors.toMap(GdMember::getId, GdMember::getNickname));
-        for (GdCouponLike x : list) {
-            GdCouponTemplate t = tMap.get(x.getTemplateId());
-            if (t != null) {
-                x.setTemplateName(t.getName());
-                x.setDiscountAmount(t.getDiscountAmount());
-                x.setStackGroup(t.getStackGroup());
-            }
-            x.setOwnerName(mMap.getOrDefault(x.getOwnerMemberId(), "牌友"));
-        }
     }
 
     /** 辅助：查询组织名称映射 */

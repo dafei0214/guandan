@@ -52,15 +52,50 @@ public class LikeService {
         if (n >= limit) throw new BizException("每人限发起 " + limit + " 次，您已参加过");
         GdLikeTask t = new GdLikeTask();
         t.setActivityId(activityId); t.setMemberId(memberId); t.setTarget(a.getLikeTarget() == null ? 10 : a.getLikeTarget());
-        t.setLikedCount(0); t.setStatus(L_OPEN); t.setExpireTime(a.getEndTime());
+        t.setLikedCount(0); t.setStatus(L_OPEN); t.setExpireTime(a.getEndTime()); t.setShareCode(newCode());
         taskMapper.insert(t);
         activityMapper.update(null, new LambdaUpdateWrapper<GdActivity>().eq(GdActivity::getId, activityId).setSql("joined_count = IFNULL(joined_count,0) + 1"));
         return t;
     }
 
+    /** 8 位助力码（LK + 6 位数字），可口头或微信群转发，好友输入即可点赞 */
+    private String newCode() {
+        Random r = new Random();
+        for (int i = 0; i < 10; i++) {
+            String c = "LK" + String.format("%06d", r.nextInt(1_000_000));
+            if (taskMapper.selectCount(new LambdaQueryWrapper<GdLikeTask>().eq(GdLikeTask::getShareCode, c)) == 0) return c;
+        }
+        throw new BizException("系统繁忙，请重试");
+    }
+
+    public GdLikeTask byCode(String code) {
+        if (code == null || code.isBlank()) throw new BizException("请输入助力码");
+        GdLikeTask t = taskMapper.selectOne(new LambdaQueryWrapper<GdLikeTask>().eq(GdLikeTask::getShareCode, code.trim().toUpperCase()));
+        if (t == null) throw new BizException("助力码不存在，请核对");
+        return t;
+    }
+
+    /**
+     * 演示助力：发起人自己点“模拟牌友助力”，随机挑一位还没点过赞的演示会员代为点赞。
+     * 仅在参数 gd.like.simulate=true（演示环境）时可用，正式环境关闭。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public GdLikeTask simulate(Long taskId, Long ownerId) {
+        if (!configService.getBool("gd.like.simulate", false)) throw new BizException("模拟助力仅在演示环境开放");
+        GdLikeTask t = task(taskId);
+        if (!t.getMemberId().equals(ownerId)) throw new BizException(403, "只能为自己的集赞模拟助力");
+        Set<Long> done = recordMapper.selectList(new LambdaQueryWrapper<GdLikeRecord>().eq(GdLikeRecord::getTaskId, taskId)).stream().map(GdLikeRecord::getMemberId).collect(Collectors.toSet());
+        done.add(ownerId);
+        List<GdMember> cands = memberMapper.selectList(new LambdaQueryWrapper<GdMember>().eq(GdMember::getStatus, 0).notIn(GdMember::getId, done).last("limit 50"));
+        if (cands.isEmpty()) throw new BizException("没有可模拟的演示牌友了");
+        return like(taskId, cands.get(new Random().nextInt(cands.size())).getId(), true);
+    }
+
     /** 给牌友点赞 */
     @Transactional(rollbackFor = Exception.class)
-    public GdLikeTask like(Long taskId, Long memberId) {
+    public GdLikeTask like(Long taskId, Long memberId) { return like(taskId, memberId, false); }
+
+    private GdLikeTask like(Long taskId, Long memberId, boolean simulated) {
         GdLikeTask t = task(taskId);
         if (t.getMemberId().equals(memberId)) throw new BizException("不能给自己点赞，分享给牌友吧");
         if (t.getStatus() == L_UNLOCKED) throw new BizException("TA 已经集满啦");
@@ -68,7 +103,7 @@ public class LikeService {
         long today = recordMapper.selectCount(new LambdaQueryWrapper<GdLikeRecord>().eq(GdLikeRecord::getMemberId, memberId)
                 .ge(GdLikeRecord::getCreateTime, LocalDate.now().atStartOfDay()));
         long limit = configService.getLong("gd.like.dailyLimit", 20);
-        if (today >= limit) throw new BizException("今天已点赞 " + limit + " 次，明天再来吧");
+        if (!simulated && today >= limit) throw new BizException("今天已点赞 " + limit + " 次，明天再来吧");
         GdLikeRecord r = new GdLikeRecord(); r.setTaskId(taskId); r.setMemberId(memberId);
         try { recordMapper.insert(r); } catch (DuplicateKeyException e) { throw new BizException("你已经为 TA 点过赞了"); }
         int n = taskMapper.update(null, new LambdaUpdateWrapper<GdLikeTask>().eq(GdLikeTask::getId, taskId).eq(GdLikeTask::getStatus, L_OPEN)
@@ -128,6 +163,7 @@ public class LikeService {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("task", t); r.put("activity", a);
         r.put("mine", viewer != null && viewer.equals(t.getMemberId()));
+        r.put("simulate", configService.getBool("gd.like.simulate", false));
         r.put("liked", viewer != null && t.getLikers().stream().anyMatch(x -> viewer.equals(x.get("memberId"))));
         return r;
     }

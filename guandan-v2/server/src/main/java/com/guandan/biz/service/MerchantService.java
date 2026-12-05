@@ -35,6 +35,11 @@ public class MerchantService {
     private final ComplianceService complianceService;
     private final ConfigService configService;
     private final NameHelper nameHelper;
+    private final GdPaymentOrderMapper payOrderMapper;
+    private final GdMemberCouponMapper couponMapper;
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
+    private V25BizService v25BizService;
+    public static final int TYPE_SHOP = 1, TYPE_BASE = 2;
 
     public GdMerchant merchant(Long id) {
         GdMerchant m = merchantMapper.selectById(id);
@@ -111,9 +116,11 @@ public class MerchantService {
                 "商品【" + g.getName() + "】" + (pass ? "已通过审核并上架展示" : "未通过审核：" + (remark == null ? "" : remark)), id, false);
     }
 
-    /** 商城：已入驻商家 + 已审核上架商品 */
-    public List<Map<String, Object>> mall() {
-        List<GdMerchant> ms = merchantMapper.selectList(new LambdaQueryWrapper<GdMerchant>().eq(GdMerchant::getStatus, M_ACTIVE).orderByAsc(GdMerchant::getId));
+    /** 商城：已入驻商家 + 已审核上架商品；baseId 不为空时只看在该基地核销的商家（含基地自营） */
+    public List<Map<String, Object>> mall() { return mall(null); }
+
+    public List<Map<String, Object>> mall(Long baseId) {
+        List<GdMerchant> ms = merchantMapper.selectList(new LambdaQueryWrapper<GdMerchant>().eq(GdMerchant::getStatus, M_ACTIVE).eq(baseId != null, GdMerchant::getBaseId, baseId).orderByAsc(GdMerchant::getId));
         nameHelper.bases(ms, GdMerchant::getBaseId, GdMerchant::setBaseName);
         List<GdMerchantGoods> gs = ms.isEmpty() ? List.of() : goodsMapper.selectList(onSale().in(GdMerchantGoods::getMerchantId, ms.stream().map(GdMerchant::getId).toList()));
         Map<Long, List<GdMerchantGoods>> by = gs.stream().collect(Collectors.groupingBy(GdMerchantGoods::getMerchantId));
@@ -143,7 +150,10 @@ public class MerchantService {
         return r;
     }
 
-    public GdGoodsOrder createOrder(Long memberId, Long goodsId, Integer qty) {
+    public GdGoodsOrder createOrder(Long memberId, Long goodsId, Integer qty) { return createOrder(memberId, goodsId, qty, null, null); }
+
+    /** 下单：可叠加立减券（同叠加组互斥，规则同赛事报名），支付时才真正占用券 */
+    public GdGoodsOrder createOrder(Long memberId, Long goodsId, Integer qty, List<Long> couponIds, String remark) {
         int q = qty == null || qty < 1 ? 1 : Math.min(qty, 20);
         GdMerchantGoods g = goodsMapper.selectById(goodsId);
         if (g == null || g.getStatus() != 0 || g.getAuditStatus() != 1) throw new BizException("商品不存在或已下架");
@@ -154,6 +164,11 @@ public class MerchantService {
         o.setOrderNo("G" + LocalDateTime.now().format(NO) + String.format("%04d", new Random().nextInt(10000)));
         o.setMemberId(memberId); o.setMerchantId(m.getId()); o.setGoodsId(g.getId()); o.setGoodsName(g.getName());
         o.setQuantity(q); o.setAmount(g.getPrice().multiply(BigDecimal.valueOf(q))); o.setPayStatus(0); o.setVerifyStatus(V_UNUSED);
+        BigDecimal disc = couponIds == null || couponIds.isEmpty() ? BigDecimal.ZERO : v25BizService.calcCouponDiscount(memberId, couponIds, o.getAmount());
+        if (disc.compareTo(o.getAmount()) >= 0) disc = o.getAmount().subtract(new BigDecimal("0.01")).max(BigDecimal.ZERO);
+        o.setDiscountAmount(disc); o.setPayAmount(o.getAmount().subtract(disc));
+        o.setCouponIds(disc.signum() > 0 ? couponIds.stream().distinct().map(String::valueOf).collect(Collectors.joining(",")) : null);
+        o.setBaseId(m.getBaseId()); o.setRemark(remark);
         orderMapper.insert(o);
         return o;
     }
@@ -168,7 +183,13 @@ public class MerchantService {
         int s = goodsMapper.update(null, new LambdaUpdateWrapper<GdMerchantGoods>().eq(GdMerchantGoods::getId, o.getGoodsId()).ge(GdMerchantGoods::getStock, o.getQuantity())
                 .setSql("stock = stock - " + o.getQuantity() + ", sold_count = IFNULL(sold_count,0) + " + o.getQuantity()));
         if (s == 0) throw new BizException("库存不足");
-        if (channel == BalanceService.CH_BALANCE) balanceService.pay(memberId, o.getAmount(), BalanceService.T_GOODS, orderNo, "商品：" + o.getGoodsName() + " ×" + o.getQuantity());
+        if (!blank(o.getCouponIds())) for (String cid : o.getCouponIds().split(",")) {
+            int u = couponMapper.update(null, new LambdaUpdateWrapper<GdMemberCoupon>().eq(GdMemberCoupon::getId, Long.valueOf(cid.trim())).eq(GdMemberCoupon::getMemberId, memberId).eq(GdMemberCoupon::getStatus, 0)
+                    .set(GdMemberCoupon::getStatus, 1).set(GdMemberCoupon::getUseTime, LocalDateTime.now()));
+            if (u == 0) throw new BizException("所选优惠券已被使用，请重新下单");
+        }
+        BigDecimal payAmt = payAmount(o);
+        if (channel == BalanceService.CH_BALANCE) balanceService.pay(memberId, payAmt, BalanceService.T_GOODS, orderNo, "商品：" + o.getGoodsName() + " ×" + o.getQuantity());
         String code = newCode();
         int n = orderMapper.update(null, new LambdaUpdateWrapper<GdGoodsOrder>().eq(GdGoodsOrder::getId, o.getId()).eq(GdGoodsOrder::getPayStatus, 0)
                 .set(GdGoodsOrder::getPayStatus, 1).set(GdGoodsOrder::getPayChannel, channel).set(GdGoodsOrder::getPayTime, LocalDateTime.now())
@@ -176,9 +197,18 @@ public class MerchantService {
                 .set(GdGoodsOrder::getVerifyCode, code).set(GdGoodsOrder::getExpireTime, LocalDateTime.now().plusDays(g == null || g.getValidDays() == null ? 30 : g.getValidDays())));
         if (n == 0) throw new BizException("订单已处理");
         GdGoodsOrder after = orderMapper.selectById(o.getId());
+        // 记入统一支付流水（与赛事报名共用“支付与退款”）
+        GdPaymentOrder po = new GdPaymentOrder();
+        po.setOrderNo("P" + orderNo); po.setBizType(2); po.setBizId(o.getId()); po.setBizTitle(o.getGoodsName() + " ×" + o.getQuantity());
+        po.setMemberId(memberId); po.setFeeAmount(o.getAmount()); po.setDiscountAmount(o.getDiscountAmount() == null ? BigDecimal.ZERO : o.getDiscountAmount());
+        po.setPayAmount(payAmt); po.setCouponIds(o.getCouponIds()); po.setPayStatus(1); po.setPayChannel(channel);
+        po.setTransactionId(after.getTransactionNo()); po.setPayTime(LocalDateTime.now());
+        payOrderMapper.insert(po);
         notifyService.send(memberId, NotifyService.TYPE_SYSTEM, "购买成功", "【" + o.getGoodsName() + "】核销码 " + code + "，到店出示即可使用，有效期至 " + after.getExpireTime().toLocalDate(), o.getId(), true);
         return after;
     }
+
+    public static BigDecimal payAmount(GdGoodsOrder o) { return o.getPayAmount() != null ? o.getPayAmount() : o.getAmount(); }
 
     private String newCode() {
         Random r = new Random();
@@ -200,23 +230,34 @@ public class MerchantService {
         goodsMapper.update(null, new LambdaUpdateWrapper<GdMerchantGoods>().eq(GdMerchantGoods::getId, o.getGoodsId())
                 .setSql("stock = stock + " + o.getQuantity() + ", sold_count = GREATEST(0, IFNULL(sold_count,0) - " + o.getQuantity() + ")"));
         if (Integer.valueOf(BalanceService.CH_BALANCE).equals(o.getPayChannel()))
-            balanceService.change(o.getMemberId(), o.getAmount(), BalanceService.T_RETURN, o.getOrderNo(), "商品退款：" + o.getGoodsName());
-        notifyService.send(o.getMemberId(), NotifyService.TYPE_SYSTEM, "商品订单已退款", "【" + o.getGoodsName() + "】¥" + BalanceService.money(o.getAmount())
+            balanceService.change(o.getMemberId(), payAmount(o), BalanceService.T_RETURN, o.getOrderNo(), "商品退款：" + o.getGoodsName());
+        if (!blank(o.getCouponIds())) for (String cid : o.getCouponIds().split(","))
+            couponMapper.update(null, new LambdaUpdateWrapper<GdMemberCoupon>().eq(GdMemberCoupon::getId, Long.valueOf(cid.trim())).set(GdMemberCoupon::getStatus, 0).set(GdMemberCoupon::getUseTime, null));
+        payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>().eq(GdPaymentOrder::getOrderNo, "P" + o.getOrderNo())
+                .set(GdPaymentOrder::getPayStatus, 3).set(GdPaymentOrder::getRefundTime, LocalDateTime.now()).set(GdPaymentOrder::getRefundReason, reason));
+        notifyService.send(o.getMemberId(), NotifyService.TYPE_SYSTEM, "商品订单已退款", "【" + o.getGoodsName() + "】¥" + BalanceService.money(payAmount(o))
                 + (Integer.valueOf(BalanceService.CH_BALANCE).equals(o.getPayChannel()) ? " 已退回余额" : " 已原路退回"), o.getId(), true);
     }
 
-    public GdGoodsOrder byCode(String code, Long merchantId) {
+    public GdGoodsOrder byCode(String code, Long merchantId) { return byCode(code, merchantId, null); }
+
+    /** 按核销码查订单：merchantId 限本店；baseId 限在本基地核销的商家（基地馆长核销用） */
+    public GdGoodsOrder byCode(String code, Long merchantId, Long baseId) {
         if (blank(code)) throw new BizException("请输入核销码");
-        GdGoodsOrder o = orderMapper.selectOne(new LambdaQueryWrapper<GdGoodsOrder>().eq(GdGoodsOrder::getVerifyCode, code.trim()));
+        GdGoodsOrder o = orderMapper.selectOne(new LambdaQueryWrapper<GdGoodsOrder>().eq(GdGoodsOrder::getVerifyCode, code.trim().toUpperCase()));
         if (o == null || (merchantId != null && !o.getMerchantId().equals(merchantId))) throw new BizException("核销码无效，或不是本店的订单");
+        if (baseId != null && !baseId.equals(o.getBaseId())) throw new BizException(403, "只能核销在本基地使用的商家订单");
         nameHelper.members(new ArrayList<>(List.of(o)), GdGoodsOrder::getMemberId, GdGoodsOrder::setMemberName);
         return o;
     }
 
     /** 核销：merchantId 为空表示平台后台核销 */
     @Transactional(rollbackFor = Exception.class)
-    public GdGoodsOrder verify(String code, Long merchantId, String operator) {
-        GdGoodsOrder o = byCode(code, merchantId);
+    public GdGoodsOrder verify(String code, Long merchantId, String operator) { return verify(code, merchantId, null, operator); }
+
+    @Transactional(rollbackFor = Exception.class)
+    public GdGoodsOrder verify(String code, Long merchantId, Long baseId, String operator) {
+        GdGoodsOrder o = byCode(code, merchantId, baseId);
         if (o.getPayStatus() != 1 || o.getVerifyStatus() != V_UNUSED) throw new BizException(o.getVerifyStatus() == V_USED ? "该订单已核销" : "订单不可核销");
         if (o.getExpireTime() != null && o.getExpireTime().isBefore(LocalDateTime.now())) throw new BizException("订单已过期");
         GdMerchant m = merchant(o.getMerchantId());

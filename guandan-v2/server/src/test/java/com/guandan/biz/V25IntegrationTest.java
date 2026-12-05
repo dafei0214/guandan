@@ -40,13 +40,16 @@ class V25IntegrationTest {
     @Autowired private GdEventTableService tableService;
     @Autowired private GdOrgService orgService;
     @Autowired private GdAwardService awardService;
-    @Autowired private GdMerchantItemService merchantItemService;
+    @Autowired private GdMerchantGoodsService merchantGoodsService;
+    @Autowired private GdGoodsOrderService goodsOrderService;
+    @Autowired private MerchantService merchantService;
+    @Autowired private LikeService likeService;
 
     @Autowired private PaymentOrderController paymentOrderController;
     @Autowired private OrgController orgController;
     @Autowired private OrgMemberController orgMemberController;
-    @Autowired private MerchantItemController merchantItemController;
-    @Autowired private MerchantOrderController merchantOrderController;
+    @Autowired private MerchantGoodsController merchantGoodsController;
+    @Autowired private GoodsOrderController goodsOrderController;
     @Autowired private AwardController awardController;
     @Autowired private InstructorController instructorController;
 
@@ -81,9 +84,11 @@ class V25IntegrationTest {
 
     @Test
     void testLikeUnlockAndCouponStackingAndIdempotentPayAndRefund() {
-        // 1. 集赞任务 LIKE2026A1 预置 2/3，模拟 1 次牌友助力自动解锁发 LIKE_GROUP(¥20) 券
-        Map<String, Object> boostRes = v25.boostLikeTask("LIKE2026A1", 1L, "测试牌友甲");
-        assertEquals(true, boostRes.get("unlocked"));
+        // 1. 集赞任务（助力码 LIKE2026A1，已并入统一集赞）预置 2/3，第 3 位牌友输入助力码点赞后自动解锁发 LIKE_GROUP(¥20) 券
+        GdLikeTask task = likeService.byCode("like2026a1");
+        GdLikeTask after = likeService.like(task.getId(), 4L);
+        assertEquals(LikeService.L_UNLOCKED, after.getStatus());
+        assertThrows(BizException.class, () -> likeService.like(task.getId(), 5L));
 
         // 找到刚发放的 LIKE_GROUP 券（templateId=7）
         GdMemberCoupon likeCoupon = memberCouponService.list(new LambdaQueryWrapper<GdMemberCoupon>()
@@ -135,24 +140,36 @@ class V25IntegrationTest {
 
     @Test
     void testMerchantOrderScopeIsolationAndVerify() {
-        int stockBefore = merchantItemService.getById(1L).getStock();
-        GdMerchantOrder mo = v25.buyMerchantItem(1L, 1, 1L, "测试套餐");
-        assertTrue(mo.getVerifyCode().startsWith("MC"));
-        assertEquals(1, mo.getStatus());
-        assertEquals(stockBefore - 1, merchantItemService.getById(1L).getStock());
+        // v2.5 的基地引流套餐已并入统一商家体系：基地自营商家 + 商家商品 + 商品订单
+        GdMerchantGoods g = merchantGoodsService.getOne(new LambdaQueryWrapper<GdMerchantGoods>().eq(GdMerchantGoods::getName, "雨花茶双人竞技畅饮套餐"));
+        assertNotNull(g);
+        int stockBefore = g.getStock();
+        GdGoodsOrder created = merchantService.createOrder(1L, g.getId(), 1, null, "测试套餐");
+        assertEquals(1L, created.getBaseId());
+        GdGoodsOrder mo = merchantService.pay(created.getOrderNo(), 1L, BalanceService.CH_MOCK);
+        assertEquals(1, mo.getPayStatus());
+        assertEquals(stockBefore - 1, merchantGoodsService.getById(g.getId()).getStock());
 
         // 跨基地核销必须返回 403
-        BizException ex = assertThrows(BizException.class, () ->
-                v25.verifyMerchantOrder(mo.getVerifyCode(), null, 2L, "otherowner"));
+        BizException ex = assertThrows(BizException.class, () -> merchantService.verify(mo.getVerifyCode(), null, 2L, "otherowner"));
         assertEquals(403, ex.getCode());
 
         // 本基地核销成功
-        GdMerchantOrder verified = v25.verifyMerchantOrder(mo.getVerifyCode(), null, 1L, "baseowner");
-        assertEquals(2, verified.getStatus());
+        GdGoodsOrder verified = merchantService.verify(mo.getVerifyCode(), null, 1L, "baseowner");
+        assertEquals(MerchantService.V_USED, verified.getVerifyStatus());
 
         // 重复核销被拒绝
-        assertThrows(BizException.class, () ->
-                v25.verifyMerchantOrder(mo.getVerifyCode(), null, 1L, "baseowner"));
+        assertThrows(BizException.class, () -> merchantService.verify(mo.getVerifyCode(), null, 1L, "baseowner"));
+
+        // 商品订单可叠加立减券：INVITE_GROUP(¥10) 抵扣后实付 = 原价 - 10
+        couponBizService.issue(8L, 21L, CouponBizService.SOURCE_INVITE);
+        GdMemberCoupon c = memberCouponService.list(new LambdaQueryWrapper<GdMemberCoupon>().eq(GdMemberCoupon::getMemberId, 21L).eq(GdMemberCoupon::getTemplateId, 8L).eq(GdMemberCoupon::getStatus, 0)).get(0);
+        GdGoodsOrder o2 = merchantService.createOrder(21L, g.getId(), 1, List.of(c.getId()), null);
+        assertEquals(0, g.getPrice().subtract(new BigDecimal("10")).compareTo(o2.getPayAmount()));
+        merchantService.pay(o2.getOrderNo(), 21L, BalanceService.CH_MOCK);
+        assertEquals(1, memberCouponService.getById(c.getId()).getStatus());
+        merchantService.refund(o2.getId(), 21L, "测试退款");
+        assertEquals(0, memberCouponService.getById(c.getId()).getStatus());
     }
 
     @Test
@@ -227,8 +244,8 @@ class V25IntegrationTest {
         assertEquals(200, paymentOrderController.page(q).getCode());
         assertEquals(200, orgController.page(q).getCode());
         assertEquals(200, orgMemberController.page(q).getCode());
-        assertEquals(200, merchantItemController.page(q).getCode());
-        assertEquals(200, merchantOrderController.page(q).getCode());
+        assertEquals(200, merchantGoodsController.page(q).getCode());
+        assertEquals(200, goodsOrderController.page(q).getCode());
         assertEquals(200, awardController.page(q).getCode());
         assertEquals(200, instructorController.page(q).getCode());
 
@@ -240,12 +257,13 @@ class V25IntegrationTest {
         assertEquals(200, aw2.getCode());
         assertEquals(0, aw2.getData());
 
-        // 基地馆长 (baseId=1) 查询商家商品只能看到本基地 (baseId=1) 的记录，访问基地2商品应 403
-        mockAdmin(4L, "baseowner", 1L, Set.of("baseowner"), Set.of("gd:merchantItem:list", "gd:merchantItem:query", "gd:merchantOrder:list"));
-        var scopedItems = merchantItemController.page(q).getData().getRecords();
-        assertFalse(scopedItems.isEmpty());
-        assertTrue(scopedItems.stream().allMatch(x -> Long.valueOf(1L).equals(x.getBaseId())));
-        BizException crossBase = assertThrows(BizException.class, () -> merchantItemController.get(4L));
+        // 基地馆长 (baseId=1) 查询商品订单只能看到在本基地核销的订单，访问基地3的订单应 403
+        mockAdmin(4L, "baseowner", 1L, Set.of("baseowner"), Set.of("gd:goodsOrder:list", "gd:goodsOrder:query"));
+        var scoped = goodsOrderController.page(q).getData().getRecords();
+        assertFalse(scoped.isEmpty());
+        assertTrue(scoped.stream().allMatch(x -> Long.valueOf(1L).equals(x.getBaseId())));
+        GdGoodsOrder other = goodsOrderService.getOne(new LambdaQueryWrapper<GdGoodsOrder>().eq(GdGoodsOrder::getBaseId, 3L).last("limit 1"));
+        BizException crossBase = assertThrows(BizException.class, () -> goodsOrderController.get(other.getId()));
         assertEquals(403, crossBase.getCode());
     }
 }

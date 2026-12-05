@@ -39,7 +39,7 @@
         <van-cell v-if="user.ownerBases.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
         <van-cell icon="chart-trending-o" title="成长档案与年度战报" is-link :to="user.member ? '/mine/growth' : '/login'" value="曲线 · 证书 · 海报" />
         <van-cell icon="bag-o" title="我的订单与核销" is-link :to="user.member ? '/mine/merchant-orders' : '/login'" value="套餐码 · 退费" />
-        <van-cell icon="good-job-o" title="集赞解锁叠加券" is-link to="/activity/likes" value="好友助力" />
+        <van-cell icon="good-job-o" title="集赞领券" is-link to="/activity/likes" value="好友助力" />
         <van-cell icon="chat-o" title="消息通知" is-link to="/mine/messages"><template #value><van-badge v-if="user.unread" :content="user.unread" /></template></van-cell>
         <van-cell icon="shield-o" title="约局信用分" is-link :to="user.member ? '/mine/credit' : '/login'"><template #value><span :style="{ color: credit >= 90 ? 'var(--ios-green)' : credit >= 80 ? 'var(--ios-orange)' : 'var(--ios-red)' }">{{ user.member ? credit : '' }}</span></template></van-cell>
         <van-cell icon="friends-o" title="我的牌友" is-link :to="user.member ? '/mine/friends' : '/login'" value="关注 · 常约牌友" />
@@ -85,7 +85,7 @@ const grids = [
   { t: '我的拼团', i: 'cluster-o', c: 'linear-gradient(135deg,#ff8a65,#ff5722)', to: '/activity/my' },
   { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' },
   { t: '周边商城', i: 'shop-o', c: 'linear-gradient(135deg,#ff9f0a,#ff6b2c)', to: '/mall' },
-  { t: '商品订单', i: 'bag-o', c: 'linear-gradient(135deg,#64d2ff,#007aff)', to: '/mine/goods-orders' },
+  { t: '套餐订单', i: 'bag-o', c: 'linear-gradient(135deg,#64d2ff,#007aff)', to: '/mine/merchant-orders' },
   { t: '记分本', i: 'records-o', c: 'linear-gradient(135deg,#7ee08a,#34c759)', to: '/score' }
 ]
 async function refresh() { try { await user.load() } finally { refreshing.value = false } }

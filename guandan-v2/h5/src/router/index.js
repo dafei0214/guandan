@@ -54,7 +54,7 @@ const routes = [
   { path: '/school', component: v('school/index'), meta: { title: '掼蛋学堂' } },
   { path: '/school/:id', component: v('school/detail'), meta: { title: '掼蛋学堂' } },
   { path: '/mine/wallet', component: v('mine/wallet'), meta: { title: '我的钱包', auth: true } },
-  { path: '/mine/goods-orders', component: v('mine/goodsOrders'), meta: { title: '商品订单', auth: true } },
+  { path: '/mine/goods-orders', redirect: '/mine/merchant-orders' },
   { path: '/mine/merchant', component: v('mine/merchant'), meta: { title: '商家工作台', auth: true } },
   { path: '/mall', component: v('mall/index'), meta: { title: '周边商家' } },
   { path: '/goods/:id', component: v('mall/goods'), meta: { title: '商品详情' } },

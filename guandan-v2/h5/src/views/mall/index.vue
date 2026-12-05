@@ -1,6 +1,6 @@
 <template>
   <div class="page no-tab">
-    <NavBar><template #right><span v-if="logged" class="nav-act" @click="$router.push('/mine/goods-orders')">我的订单</span></template></NavBar>
+    <NavBar><template #right><span v-if="logged" class="nav-act" @click="$router.push('/mine/merchant-orders')">我的订单</span></template></NavBar>
     <van-pull-refresh v-model="refreshing" @refresh="load">
       <div class="segment" style="margin-top:12px">
         <div :class="{ on: cat === null }" @click="cat = null">全部</div>

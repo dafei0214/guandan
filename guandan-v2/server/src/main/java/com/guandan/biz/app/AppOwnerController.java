@@ -31,6 +31,7 @@ public class AppOwnerController {
     private final RedisCache redisCache;
     private final BookingService bookingService;
     private final TableFeeService tableFeeService;
+    private final MerchantService merchantService;
 
     @Data
     public static class VerifyBody { private String code; private Long baseId; private Long memberCardId; private Long couponId; private Integer times; private Long bookingId; }
@@ -116,4 +117,14 @@ public class AppOwnerController {
         GdMember me = memberService.getById(SecurityUtils.userId());
         return R.ok("已结算", tableFeeService.settle(bookingId, base.getId(), b.getMode(), b.getQty(), b.getAction() == null ? 1 : b.getAction(), me == null ? "馆长" : me.getNickname()));
     }
+
+    /** 基地馆长核销在本基地使用的商家订单（含基地自营套餐） */
+    @PostMapping("/goods-verify")
+    public R<GdGoodsOrder> goodsVerify(@RequestBody FeeCode b) {
+        GdBase base = myBase(b.getBaseId());
+        GdMember me = memberService.getById(SecurityUtils.userId());
+        return R.ok("核销成功", merchantService.verify(b.getCode(), null, base.getId(), (me == null ? "馆长" : me.getNickname()) + "（" + base.getName() + "）"));
+    }
+
+    @Data public static class FeeCode { private Long baseId; private String code; }
 }

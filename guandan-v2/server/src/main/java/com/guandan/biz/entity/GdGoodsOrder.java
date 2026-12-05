@@ -26,6 +26,11 @@ public class GdGoodsOrder extends BaseEntity {
     @ExcelProperty("商品名称") private String goodsName;
     @ExcelProperty("数量") private Integer quantity;
     @ExcelProperty("金额") private BigDecimal amount;
+    @ExcelProperty("券抵扣") private BigDecimal discountAmount;
+    @ExcelProperty("实付金额") private BigDecimal payAmount;
+    private String couponIds;
+    @ExcelProperty("核销基地ID") private Long baseId;
+    @ExcelProperty("备注") private String remark;
     @Dict("gd_pay_status") @ExcelProperty(value = "支付状态", converter = DictConverter.class) private Integer payStatus;
     @Dict("gd_pay_channel") @ExcelProperty(value = "支付渠道", converter = DictConverter.class) private Integer payChannel;
     @ExcelProperty("支付时间") private LocalDateTime payTime;
@@ -40,4 +45,5 @@ public class GdGoodsOrder extends BaseEntity {
     @ExcelProperty("退款原因") private String refundReason;
     @TableField(exist = false) @ExcelProperty("会员昵称") private String memberName;
     @TableField(exist = false) @ExcelProperty("商家") private String merchantName;
+    @TableField(exist = false) @ExcelProperty("核销基地") private String baseName;
 }

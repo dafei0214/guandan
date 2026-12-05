@@ -91,6 +91,21 @@ public class AppActivityController {
         return R.ok(t.getStatus() == LikeService.L_UNLOCKED ? "点赞成功，TA 已集满解锁啦" : "点赞成功，还差 " + (t.getTarget() - t.getLikedCount()) + " 个", t);
     }
 
+    /** 输入助力码：先查到集赞，再点赞 */
+    @Anonymous
+    @GetMapping("/like/code/{code}")
+    public R<Map<String, Object>> likeByCode(@PathVariable String code) { return R.ok(Map.of("taskId", likeService.byCode(code).getId())); }
+
+    @PostMapping("/like/code/{code}")
+    public R<GdLikeTask> likeCode(@PathVariable String code) { return like(likeService.byCode(code).getId()); }
+
+    /** 演示环境：模拟牌友助力 */
+    @PostMapping("/like/{taskId}/simulate")
+    public R<GdLikeTask> simulate(@PathVariable Long taskId) {
+        GdLikeTask t = likeService.simulate(taskId, SecurityUtils.userId());
+        return R.ok(t.getStatus() == LikeService.L_UNLOCKED ? "模拟助力成功，已集满解锁" : "模拟助力成功，还差 " + (t.getTarget() - t.getLikedCount()) + " 个", t);
+    }
+
     @GetMapping("/my/likes")
     public R<List<GdLikeTask>> myLikes() { return R.ok(likeService.my(SecurityUtils.userId())); }
 }

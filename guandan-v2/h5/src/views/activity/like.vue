@@ -19,7 +19,9 @@
       </div>
       <div class="acts">
         <template v-if="d.mine">
+          <div v-if="t.status === 0" class="code-box" @click="copyCode">助力码 <b>{{ t.shareCode }}</b> <van-icon name="description" /></div>
           <van-button v-if="t.status === 0" round block type="primary" icon="share-o" @click="share">分享给牌友</van-button>
+          <van-button v-if="t.status === 0 && d.simulate" round block plain type="primary" icon="good-job-o" style="margin-top:10px" :loading="simulating" @click="simulate">模拟牌友助力 (+1)</van-button>
           <van-button v-else-if="t.status === 1" round block type="primary" @click="$router.push('/mine/coupons')">去“我的优惠券”查看</van-button>
           <van-button v-else round block type="primary" @click="$router.push('/activity/' + t.activityId)">重新发起</van-button>
         </template>
@@ -52,7 +54,7 @@ import { fmt } from '@/utils'
 import { getToken } from '@/utils/auth'
 import NavBar from '@/components/NavBar.vue'
 const route = useRoute(), router = useRouter()
-const d = ref(null), liking = ref(false)
+const d = ref(null), liking = ref(false), simulating = ref(false)
 const t = computed(() => d.value.task)
 const rate = computed(() => Math.min(100, Math.round((t.value.likedCount / t.value.target) * 100)))
 async function load() { d.value = (await get('/app/activity/like/' + route.params.taskId)).data }
@@ -61,9 +63,18 @@ async function like() {
   liking.value = true
   try { const r = await post('/app/activity/like/' + t.value.id); showSuccessToast(r.msg); load() } finally { liking.value = false }
 }
+async function simulate() {
+  simulating.value = true
+  try { const r = await post('/app/activity/like/' + t.value.id + '/simulate'); showSuccessToast(r.msg || '已模拟 1 位牌友助力'); load() } finally { simulating.value = false }
+}
+async function copyCode() {
+  try { await navigator.clipboard.writeText(t.value.shareCode) } catch { /* ignore */ }
+  showToast('助力码已复制：' + t.value.shareCode)
+}
 async function share() {
   const url = location.href
-  try { if (navigator.share) await navigator.share({ title: d.value.activity?.name, url }); else { await navigator.clipboard.writeText(url); showToast('链接已复制，发给牌友吧') } } catch { showToast('请复制浏览器地址分享') }
+  const text = `帮我点个赞！助力码：${t.value.shareCode}`
+  try { if (navigator.share) await navigator.share({ title: d.value.activity?.name, text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); showToast('链接已复制，发给牌友吧') } } catch { showToast('请复制浏览器地址分享') }
 }
 onMounted(load)
 </script>
@@ -78,6 +89,8 @@ onMounted(load)
 .rt b { font-size: 36px; } .rt span { font-size: 15px; opacity: .85; }
 .status { font-size: 14px; font-weight: 600; }
 .acts { padding: 16px; }
+.code-box { text-align: center; margin-bottom: 12px; font-size: 14px; color: var(--ios-text-2); }
+.code-box b { font-family: ui-monospace, monospace; letter-spacing: 1px; color: var(--ios-red); font-size: 18px; margin: 0 4px; }
 .lk { display: flex; align-items: center; gap: 12px; padding: 10px 16px; position: relative; }
 .lk + .lk::before { content: ''; position: absolute; top: 0; left: 60px; right: 0; border-top: .5px solid var(--ios-sep); }
 .main { flex: 1; min-width: 0; }
