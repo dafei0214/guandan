@@ -28,6 +28,7 @@ public class MatchController extends BaseCrudController<GdMatchService, GdMatch>
     @Override protected String scopeColumn() { return "base_id"; }
     @Override public String moduleName() { return "约局管理"; }
     private final NameHelper nameHelper;
+    private final BookingService bookingService;
     private final MatchBizService matchBizService;
     private final GdMemberService memberService;
     private final GdMatchMemberService matchMemberService;
@@ -64,9 +65,15 @@ public class MatchController extends BaseCrudController<GdMatchService, GdMatch>
                 d.put("subscribe", x.getSubscribe() == null ? 1 : x.getSubscribe());
                 d.put("noticeTime", n == null ? null : n.getCreateTime());
                 d.put("wxStatus", n == null ? null : n.getWxStatus());
+                d.put("attend", x.getAttend() == null ? 0 : x.getAttend());
+                d.put("result", x.getResult() == null ? 0 : x.getResult());
+                d.put("resultPoints", x.getResultPoints());
+                d.put("creditScore", mem == null || mem.getCreditScore() == null ? 100 : mem.getCreditScore());
                 details.add(d);
             }
             m.setPlayerDetails(details);
+            m.setBooking(bookingService.matchBooking(m.getId()));
+            if (m.getBooking() != null) bookingService.fillTable(new ArrayList<>(List.of(m.getBooking())));
         }
     }
 

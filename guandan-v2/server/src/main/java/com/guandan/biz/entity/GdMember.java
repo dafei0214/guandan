@@ -31,6 +31,8 @@ public class GdMember extends BaseEntity {
     @Dict("gd_rank_level") @ExcelProperty(value = "段位", converter = DictConverter.class) private Integer rankLevel;
     @ExcelProperty("积分") private Integer points;
     @ExcelProperty("参赛次数") private Integer matchCount;
+    @ExcelProperty("信用分") private Integer creditScore;
+    @ExcelProperty("掼豆") private Integer beans;
     @Dict("sys_normal_disable") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
     @ExcelProperty("最后登录时间") private LocalDateTime lastLoginTime;
     @ExcelProperty("备注") private String remark;

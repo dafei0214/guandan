@@ -29,9 +29,10 @@ public class AppOwnerController {
     private final CardBizService cardBizService;
     private final NameHelper nameHelper;
     private final RedisCache redisCache;
+    private final BookingService bookingService;
 
     @Data
-    public static class VerifyBody { private String code; private Long baseId; private Long memberCardId; private Long couponId; private Integer times; }
+    public static class VerifyBody { private String code; private Long baseId; private Long memberCardId; private Long couponId; private Integer times; private Long bookingId; }
 
     private GdBase myBase(Long baseId) {
         GdBase b = baseService.getById(baseId);
@@ -59,25 +60,29 @@ public class AppOwnerController {
                 .eq(GdMemberCard::getStatus, 0).gt(GdMemberCard::getRemainTimes, 0).gt(GdMemberCard::getExpireTime, LocalDateTime.now())));
         r.put("coupons", couponService.list(new LambdaQueryWrapper<GdMemberCoupon>().eq(GdMemberCoupon::getMemberId, mid).eq(GdMemberCoupon::getStatus, 0)
                 .gt(GdMemberCoupon::getExpireTime, LocalDateTime.now()).and(w -> w.isNull(GdMemberCoupon::getBaseId).or().eq(GdMemberCoupon::getBaseId, base.getId()))));
+        r.put("bookings", bookingService.todayOf(mid, base.getId()));
         return R.ok(r);
     }
 
     @PostMapping("/verify")
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public R<Void> verify(@RequestBody VerifyBody b) {
         GdBase base = myBase(b.getBaseId());
         Long mid = memberByCode(b.getCode());
         String op = SecurityUtils.get().getNickname() + "（" + base.getName() + "）";
+        GdVerifyRecord rec = null;
         if (b.getMemberCardId() != null) {
             GdMemberCard c = cardService.getById(b.getMemberCardId());
             if (c == null || !c.getMemberId().equals(mid)) throw new BizException("会员卡与核销码不匹配");
-            cardBizService.verifyCard(c.getId(), b.getTimes() == null ? 1 : b.getTimes(), CardBizService.WAY_SCAN, base.getId(), op, "扫码核销");
+            rec = cardBizService.verifyCard(c.getId(), b.getTimes() == null ? 1 : b.getTimes(), CardBizService.WAY_SCAN, base.getId(), op, "扫码核销");
         } else if (b.getCouponId() != null) {
             GdMemberCoupon c = couponService.getById(b.getCouponId());
             if (c == null || !c.getMemberId().equals(mid)) throw new BizException("优惠券与核销码不匹配");
-            cardBizService.verifyCoupon(c.getId(), base.getId(), CardBizService.WAY_SCAN, op, "扫码核销");
-        } else throw new BizException("请选择要核销的会员卡或优惠券");
+            rec = cardBizService.verifyCoupon(c.getId(), base.getId(), CardBizService.WAY_SCAN, op, "扫码核销");
+        } else if (b.getBookingId() == null) throw new BizException("请选择要核销的会员卡或优惠券");
         redisCache.delete(AppMineController.VERIFY_KEY + b.getCode().replace("GDVERIFY:", "").trim());
-        return R.okMsg("核销成功");
+        if (b.getBookingId() != null) bookingService.checkIn(b.getBookingId(), mid, base.getId(), rec == null ? null : rec.getId(), op);
+        return R.okMsg(b.getBookingId() == null ? "核销成功" : rec == null ? "已完成到店签到" : "核销成功，已完成到店签到");
     }
 
     @GetMapping("/records")

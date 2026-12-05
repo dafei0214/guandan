@@ -32,6 +32,7 @@ public class EventSignupController extends BaseCrudController<GdEventSignupServi
     @Override
     protected void fill(List<GdEventSignup> list) {
         nameHelper.members(list, GdEventSignup::getMemberId, GdEventSignup::setMemberName);
+        nameHelper.members(list, GdEventSignup::getPartnerId, GdEventSignup::setPartnerName);
         Map<Long, String> m = new HashMap<>();
         Set<Long> ids = new HashSet<>(); list.forEach(x -> ids.add(x.getEventId()));
         if (!ids.isEmpty()) eventService.listByIds(ids).forEach(x -> m.put(x.getId(), x.getName()));

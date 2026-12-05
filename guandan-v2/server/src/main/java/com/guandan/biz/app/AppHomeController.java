@@ -31,6 +31,7 @@ public class AppHomeController {
     private final GdMatchService matchService;
     private final ConfigService configService;
     private final NameHelper nameHelper;
+    private final RecommendService recommendService;
 
     @GetMapping("/home")
     public R<Map<String, Object>> home(@RequestParam(required = false) BigDecimal lng, @RequestParam(required = false) BigDecimal lat) {
@@ -43,6 +44,7 @@ public class AppHomeController {
         List<GdEvent> events = eventService.list(new LambdaQueryWrapper<GdEvent>().in(GdEvent::getStatus, 0, 1).orderByAsc(GdEvent::getStartTime).last("limit 3"));
         nameHelper.bases(events, GdEvent::getBaseId, GdEvent::setBaseName);
         r.put("events", events);
+        r.put("nearby", recommendService.nearby(lng, lat, 5));
         r.put("recruiting", matchService.count(new LambdaQueryWrapper<GdMatch>().eq(GdMatch::getStatus, 0)));
         r.put("notice", configService.get("gd.compliance.notice", "本平台倡导健康竞技，仅提供积分、段位服务，严禁任何形式的赌博行为。"));
         return R.ok(r);

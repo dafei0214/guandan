@@ -19,6 +19,17 @@
       <div v-if="data.recruiting" class="card card-pad live" @click="$router.push('/match')">
         <span class="dot" /> <b>{{ data.recruiting }}</b>&nbsp;个约局正在招募搭子 <van-icon name="arrow" class="ml" />
       </div>
+      <template v-if="data.nearby?.length">
+        <div class="section-title">附近即将开局<span class="more" @click="$router.push('/match')">更多</span></div>
+        <div class="hscroll">
+          <div v-for="x in data.nearby" :key="x.id" class="nb" @click="$router.push('/match/' + x.id)">
+            <div class="nt"><b>{{ x.startTime.slice(11, 16) }}</b><span class="footnote">{{ friendlyTime(x.startTime).split(' ')[0] }}</span>
+              <span class="left">差{{ x.maxPlayers - x.joinedCount }}人</span></div>
+            <div class="ellipsis t">{{ x.title }}</div>
+            <div class="footnote ellipsis"><van-icon name="location-o" /> {{ x.baseName }}<template v-if="x.distance != null"> · {{ x.distance < 0.5 ? '就在附近' : x.distance + 'km' }}</template></div>
+          </div>
+        </div>
+      </template>
       <div class="section-title">近期赛事<span class="more" @click="$router.push('/event')">全部</span></div>
       <div class="hscroll">
         <div v-for="e in data.events" :key="e.id" class="ev" @click="$router.push('/event/' + e.id)">
@@ -60,7 +71,11 @@ const quicks = [
   { t: '约搭子', i: 'friends', c: 'linear-gradient(135deg,#ff6b5e,#ff3b30)', to: '/match' },
   { t: '排行榜', i: 'bar-chart-o', c: 'linear-gradient(135deg,#ffd60a,#ff9500)', to: '/ranking' },
   { t: '会员开通', i: 'vip-card-o', c: 'linear-gradient(135deg,#d4a35a,#a8742f)', to: '/mine/member' },
-  { t: '基地入驻', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mine/apply' }
+  { t: '基地入驻', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mine/apply' },
+  { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' },
+  { t: '拼团开卡', i: 'fire-o', c: 'linear-gradient(135deg,#ff6b8a,#ff2d55)', to: '/activity' },
+  { t: '签到领豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
+  { t: '合作基地', i: 'location-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/bases' }
 ]
 const go = to => router.push(to)
 function openBanner(b) {
@@ -82,7 +97,7 @@ onMounted(load)
 <style scoped>
 .banner { margin: 4px 16px 0; border-radius: 16px; overflow: hidden; aspect-ratio: 750 / 320; }
 .banner-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.quick { display: grid; grid-template-columns: repeat(4, 1fr); padding: 18px 12px 10px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 14px; padding: 18px 12px 10px; }
 .q { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
 .qi { width: 52px; height: 52px; border-radius: 14px; color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0,0,0,.12); }
 .live { display: flex; align-items: center; font-size: 14px; margin-top: 6px; }
@@ -91,6 +106,10 @@ onMounted(load)
 .live .ml { margin-left: auto; color: var(--ios-text-3); }
 .hscroll { display: flex; gap: 12px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none; }
 .hscroll::-webkit-scrollbar { display: none; }
+.nb { flex: 0 0 58%; background: var(--ios-card); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.nb .nt { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; } .nb .nt b { font-size: 20px; }
+.nb .left { margin-left: auto; font-size: 12px; color: var(--ios-red); background: rgba(255,59,48,.1); border-radius: 6px; padding: 1px 6px; }
+.nb .t { font-weight: 600; margin-bottom: 2px; }
 .ev { flex: 0 0 72%; background: var(--ios-card); border-radius: 14px; overflow: hidden; }
 .ev img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; max-height: 150px; }
 .evb { padding: 10px 12px; } .evb .t { font-weight: 600; margin-bottom: 2px; }

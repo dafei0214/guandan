@@ -26,6 +26,18 @@ public class AppMatchController {
     private final GdMemberService memberService;
     private final MatchBizService matchBizService;
     private final NameHelper nameHelper;
+    private final BookingService bookingService;
+    private final CreditService creditService;
+    private final SocialService socialService;
+    private final RecommendService recommendService;
+
+    @lombok.Data
+    public static class ResultsBody { private List<SocialService.ResultItem> results; }
+    @lombok.Data
+    public static class InviteBody { private List<Long> memberIds; }
+
+    @lombok.Data
+    public static class AttendBody { private Long memberId; private Integer attend; }
 
     /** 大厅：按日期、基地、状态筛选 */
     @Anonymous
@@ -55,10 +67,22 @@ public class AppMatchController {
         fill(new ArrayList<>(List.of(m)));
         List<Long> ids = matchBizService.players(id);
         List<GdMember> players = ids.isEmpty() ? new ArrayList<>() : memberService.list(new LambdaQueryWrapper<GdMember>()
-                .select(GdMember::getId, GdMember::getNickname, GdMember::getAvatar, GdMember::getRankLevel, GdMember::getPoints).in(GdMember::getId, ids));
+                .select(GdMember::getId, GdMember::getNickname, GdMember::getAvatar, GdMember::getRankLevel, GdMember::getPoints, GdMember::getCreditScore).in(GdMember::getId, ids));
         m.setPlayers(players);
         LoginUser u = SecurityUtils.get();
         m.setJoined(u != null && LoginUser.TYPE_APP.equals(u.getUserType()) && ids.contains(u.getUserId()));
+        Map<Long, Integer> att = new HashMap<>();
+        mmService.list(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, id).eq(GdMatchMember::getStatus, 0))
+                .forEach(x -> att.put(x.getMemberId(), x.getAttend() == null ? 0 : x.getAttend()));
+        m.setAttendance(att);
+        Map<Long, Integer> res = new HashMap<>();
+        mmService.list(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, id).eq(GdMatchMember::getStatus, 0))
+                .forEach(x -> res.put(x.getMemberId(), x.getResult() == null ? 0 : x.getResult()));
+        m.setResults(res);
+        if (Boolean.TRUE.equals(m.getJoined())) m.setReviewed(socialService.reviewedTargets(id, u.getUserId()));
+        GdTableBooking bk = bookingService.matchBooking(id);
+        if (bk != null) bookingService.fillTable(new ArrayList<>(List.of(bk)));
+        m.setBooking(bk);
         return R.ok(m);
     }
 
@@ -78,6 +102,57 @@ public class AppMatchController {
     public R<Void> cancel(@PathVariable Long id, @RequestParam(required = false) String reason) {
         matchBizService.cancel(id, SecurityUtils.userId(), reason);
         return R.okMsg("约局已取消，已通知参与者");
+    }
+
+    /** 满员后发起人一键锁桌：自动匹配开局时段的空闲牌桌（可指定 tableId） */
+    @PostMapping("/{id}/lockTable")
+    public R<GdTableBooking> lockTable(@PathVariable Long id, @RequestParam(required = false) Long tableId) {
+        GdTableBooking k = bookingService.lockForMatch(id, SecurityUtils.userId(), tableId);
+        bookingService.fillTable(new ArrayList<>(List.of(k)));
+        return R.ok("已锁定「" + k.getTableName() + "」" + k.getSlot() + "，已通知全部搭子", k);
+    }
+
+    /** 发起人标记成员到场情况：attend 1 已到场 / 2 未到场（爽约扣信用分） */
+    @PostMapping("/{id}/attend")
+    public R<Void> attend(@PathVariable Long id, @RequestBody AttendBody b) {
+        if (b.getMemberId() == null || b.getAttend() == null || (b.getAttend() != 1 && b.getAttend() != 2)) throw new BizException("参数不正确");
+        creditService.markAttend(id, SecurityUtils.userId(), b.getMemberId(), b.getAttend());
+        return R.okMsg(b.getAttend() == 2 ? "已标记未到场，对方信用分已扣减" : "已标记到场");
+    }
+
+    /** 智能推荐：按距离、常约时段、段位、牌友、即将成局综合排序（游客也可用） */
+    @Anonymous
+    @GetMapping("/recommend")
+    public R<List<GdMatch>> recommend(@RequestParam(required = false) java.math.BigDecimal lng, @RequestParam(required = false) java.math.BigDecimal lat,
+                                      @RequestParam(defaultValue = "10") int limit) {
+        LoginUser u = SecurityUtils.get();
+        Long uid = u != null && LoginUser.TYPE_APP.equals(u.getUserType()) ? u.getUserId() : null;
+        return R.ok(recommendService.recommend(uid, lng, lat, Math.min(Math.max(limit, 1), 30)));
+    }
+
+    /** 发起人登记战绩：results=[{memberId, result: 1胜 2负 3平}] */
+    @PostMapping("/{id}/results")
+    public R<Void> results(@PathVariable Long id, @RequestBody ResultsBody b) {
+        int n = socialService.recordResults(id, SecurityUtils.userId(), b.getResults());
+        return R.okMsg("已登记 " + n + " 位成员的战绩");
+    }
+
+    /** 局后互评 */
+    @PostMapping("/{id}/review")
+    public R<Void> review(@PathVariable Long id, @RequestBody SocialService.ReviewBody b) {
+        socialService.review(id, SecurityUtils.userId(), b);
+        return R.okMsg("评价成功，感谢你的反馈");
+    }
+
+    /** 可邀请的牌友 */
+    @GetMapping("/{id}/invitable")
+    public R<List<Map<String, Object>>> invitable(@PathVariable Long id) { return R.ok(socialService.invitable(id, SecurityUtils.userId())); }
+
+    /** 一键邀请牌友 */
+    @PostMapping("/{id}/invite")
+    public R<Void> invite(@PathVariable Long id, @RequestBody InviteBody b) {
+        int n = socialService.invite(id, SecurityUtils.userId(), b.getMemberIds());
+        return R.okMsg("已邀请 " + n + " 位牌友");
     }
 
     /** 我的约局：type=created 我发起的 / joined 我参与的 */

@@ -17,6 +17,12 @@
       </van-cell-group>
       <div class="section-title">课程介绍</div>
       <div class="card card-pad text">{{ c.intro || '暂无介绍' }}</div>
+      <template v-if="arts.length">
+        <div class="section-title">课前预习 · 掼蛋学堂<span class="more" @click="$router.push('/school')">更多</span></div>
+        <van-cell-group inset>
+          <van-cell v-for="x in arts" :key="x.id" :title="x.title" :label="x.summary" is-link :to="'/school/' + x.id" />
+        </van-cell-group>
+      </template>
       <div style="height:80px" />
       <div class="bottom-bar">
         <van-button v-if="c.signed" round block disabled>已报名</van-button>
@@ -35,9 +41,12 @@ import { getToken } from '@/utils/auth'
 import { friendlyTime, COURSE_STATUS, useDict, dictLabel } from '@/utils'
 import NavBar from '@/components/NavBar.vue'
 const route = useRoute(), router = useRouter()
-const c = ref(null)
+const c = ref(null), arts = ref([])
 const dict = useDict('gd_course_type')
-async function load() { c.value = (await get('/app/courses/' + route.params.id)).data }
+async function load() {
+  c.value = (await get('/app/courses/' + route.params.id)).data
+  arts.value = (await get('/app/school/articles', { courseId: route.params.id, pageSize: 5 }, { silent: true })).data.records
+}
 async function signup() {
   if (!getToken()) return router.push({ path: '/login', query: { redirect: route.fullPath } })
   await showConfirmDialog({ title: '课程报名', message: `报名「${c.value.name}」，开课前基地将电话联系您确认。` })

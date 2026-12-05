@@ -19,7 +19,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class CouponBizService {
     public static final int SCENE_INVITER = 1, SCENE_INVITEE = 2, SCENE_REGISTER = 3, SCENE_MANUAL = 4;
-    public static final int SOURCE_INVITE = 1, SOURCE_REGISTER = 2, SOURCE_ADMIN = 3;
+    public static final int SOURCE_INVITE = 1, SOURCE_REGISTER = 2, SOURCE_ADMIN = 3, SOURCE_BEAN = 4, SOURCE_ACTIVITY = 5;
     private final GdCouponTemplateMapper templateMapper;
     private final GdMemberCouponMapper couponMapper;
     private final GdInviteRecordMapper inviteMapper;

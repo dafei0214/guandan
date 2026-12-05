@@ -19,7 +19,8 @@
         <div class="footnote">{{ m.status === 0 ? '差' + (m.maxPlayers - m.joinedCount) + '人' : '人数' }}</div>
       </div>
     </div>
-    <div class="foot footnote">发起人 {{ m.creatorName }}</div>
+    <div v-if="m.reasons?.length" class="why"><van-icon name="fire-o" /><span v-for="r in m.reasons" :key="r" class="rs">{{ r }}</span></div>
+    <div class="foot footnote">发起人 {{ m.creatorName }}<span v-if="m.distance != null" class="dist">{{ m.distance < 0.5 ? '就在附近' : m.distance + 'km' }}</span></div>
   </div>
 </template>
 <script setup>
@@ -38,5 +39,8 @@ defineProps({ m: Object })
 .seats { text-align: center; flex-shrink: 0; }
 .ring { width: 46px; height: 46px; border-radius: 50%; background: conic-gradient(var(--ios-red) calc(var(--p) * 1%), var(--ios-fill) 0); display: flex; align-items: center; justify-content: center; margin-bottom: 2px; }
 .ring span { width: 38px; height: 38px; border-radius: 50%; background: var(--ios-card); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+.why { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 8px; font-size: 12px; color: var(--ios-orange, #ff9500); }
+.why .rs { background: rgba(255,149,0,.12); border-radius: 6px; padding: 1px 6px; }
+.dist { float: right; }
 .foot { margin-top: 8px; padding-top: 8px; border-top: .5px solid var(--ios-sep); }
 </style>

@@ -6,7 +6,7 @@
       <div class="rk">{{ RANKS[m.rankLevel] }}</div>
       <div class="pts">{{ m.points }} <small>积分</small></div>
       <div class="bar"><i :style="{ width: progress + '%' }" /></div>
-      <div class="footnote light">{{ m.rankLevel < 8 ? `距离「${RANKS[m.rankLevel + 1]}」还差约 ${Math.max(nextNeed - m.points, 0)} 积分（段位由平台根据积分与赛事表现评定）` : '已达到最高段位' }}</div>
+      <div class="footnote light">{{ m.rankLevel < 8 ? `距离「${RANKS[m.rankLevel + 1]}」还差约 ${Math.max(nextNeed - m.points, 0)} 积分，赛事与约局积分达标自动晋级` : '已达到最高段位' }}</div>
     </div>
     <div class="segment">
       <div :class="{ on: tab === 'p' }" @click="tab = 'p'">积分明细</div>
@@ -42,17 +42,21 @@ const user = useUserStore()
 const m = computed(() => user.member)
 const tab = ref('p'), ranks = ref([])
 const dict = useDict('gd_point_source')
-/* 段位参考门槛（仅用于展示进度，正式段位以后台评定为准） */
-const STEPS = [0, 0, 100, 300, 600, 1000, 1600, 2400, 3500]
-const nextNeed = computed(() => STEPS[Math.min((m.value?.rankLevel || 1) + 1, 8)])
+/* 段位积分门槛（与后台参数 gd.rank.thresholds 一致；赛事成绩、约局战绩使积分达标时自动晋级） */
+const STEPS = ref([0, 0, 100, 300, 600, 1000, 1600, 2400, 3500])
+const nextNeed = computed(() => STEPS.value[Math.min((m.value?.rankLevel || 1) + 1, 8)])
 const progress = computed(() => {
   if (!m.value) return 0
   const lv = m.value.rankLevel; if (lv >= 8) return 100
-  const a = STEPS[lv], b = STEPS[lv + 1]
+  const a = STEPS.value[lv], b = STEPS.value[lv + 1]
   return Math.max(4, Math.min(100, ((m.value.points - a) / (b - a)) * 100))
 })
 const { list, state, onLoad, onRefresh } = useList('/app/mine/points')
-onMounted(async () => { if (!user.member) user.load(); ranks.value = (await get('/app/mine/ranks')).data })
+onMounted(async () => {
+  if (!user.member) user.load()
+  get('/app/social/rules', null, { silent: true }).then(r => { STEPS.value = [0, ...r.data.rankSteps] }).catch(() => {})
+  ranks.value = (await get('/app/mine/ranks')).data
+})
 </script>
 <style scoped>
 .hero { margin: 10px 16px 14px; border-radius: 18px; padding: 20px; color: #fff; text-align: center; background: linear-gradient(135deg, var(--c), #1c1c1e); position: relative; overflow: hidden; }

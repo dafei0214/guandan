@@ -20,6 +20,7 @@ import java.util.*;
 @RequestMapping("/api/admin/gd")
 @RequiredArgsConstructor
 public class DashboardController {
+    private final com.guandan.biz.service.GroupBuyService groupBuyService;
     private final GdMemberService memberService;
     private final GdBaseService baseService;
     private final GdBaseApplyService applyService;
@@ -112,6 +113,7 @@ public class DashboardController {
             y.add(inviteService.count(new QueryWrapper<GdInviteRecord>().ge("create_time", d.atStartOfDay()).lt("create_time", d.plusDays(1).atStartOfDay())));
         }
         r.put("trend", Map.of("days", x, "counts", y));
+        r.put("activity", groupBuyService.stats());
         r.put("topInviters", jdbc.queryForList("select m.id, m.nickname, m.phone, count(i.id) cnt, max(i.create_time) lastTime from gd_invite_record i " +
                 "join gd_member m on m.id=i.inviter_id group by m.id, m.nickname, m.phone order by cnt desc limit 10"));
         return R.ok(r);
