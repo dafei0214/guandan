@@ -23,6 +23,8 @@ const conf = {
   cardType: { url: '/admin/gd/cardType/page', key: 'name', label: o => `${o.name}（¥${o.price}）` },
   couponTemplate: { url: '/admin/gd/couponTemplate/page', key: 'name', label: o => o.name },
   merchant: { url: '/admin/gd/merchant/page', key: 'name', label: o => o.name },
+  org: { url: '/admin/gd/org/page', key: 'name', label: o => `${o.name}（${o.city || '-'}）` },
+  instructor: { url: '/admin/gd/instructor/page', key: 'name', label: o => `${o.name} · ${o.certNo || ''}` },
   role: { url: '/admin/system/role/page', key: 'roleName', label: o => o.roleName }
 }
 async function search(q) {

@@ -5,6 +5,12 @@ dist/
 **/dist/
 backend/target/
 backend/data/
+**/target/
+**/local-mysql-data/
+guandan-v2/server/data/
+guandan-v2/server/logs/
+guandan-v2/deploy/data/
+.workbuddy/
 
 # IDE & OS
 .idea/

@@ -27,6 +27,8 @@ public class GdEventSignup extends BaseEntity {
     @ExcelProperty("搭档ID") private Long partnerId;
     /** 搭档状态：0 无搭档 1 待确认 2 已确认 3 已拒绝 */
     @Dict("gd_partner_status") @ExcelProperty(value = "搭档状态", converter = DictConverter.class) private Integer partnerStatus;
+    @Dict("gd_order_pay_status") @ExcelProperty(value = "缴费状态", converter = DictConverter.class) private Integer payStatus;
+    @ExcelProperty("支付订单号") private String paymentOrderNo;
     @Dict("gd_join_status") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
     @TableField(exist = false) @ExcelProperty("赛事名称") private String eventName;
     @TableField(exist = false) @ExcelProperty("会员昵称") private String memberName;

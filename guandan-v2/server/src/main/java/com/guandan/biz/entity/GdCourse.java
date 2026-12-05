@@ -23,6 +23,7 @@ public class GdCourse extends BaseEntity {
     @QueryType(QueryType.Type.IGNORE) private String cover;
     @Dict("gd_course_type") @ExcelProperty(value = "课程类型", converter = DictConverter.class) private Integer courseType;
     @ExcelProperty("讲师") private String teacher;
+    @ExcelProperty("讲师IP档案ID") private Long instructorId;
     @ExcelProperty("基地ID") private Long baseId;
     @ExcelProperty("开课时间") private LocalDateTime startTime;
     @ExcelProperty("课时") private Integer hours;

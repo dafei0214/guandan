@@ -41,7 +41,7 @@ import { fmt } from '@/utils'
 import NavBar from '@/components/NavBar.vue'
 const cur = ref(null)
 const { list, state, onLoad, onRefresh } = useList('/app/mall/orders')
-const tag = o => o.payStatus === 3 ? ['已退款', 'gray'] : o.verifyStatus === 1 ? ['已核销', 'green'] : o.verifyStatus === 2 ? ['已过期', 'red'] : ['待使用', 'orange']
+const tag = o => o.payStatus === 3 ? ['已退款', 'gray'] : o.verifyStatus === 1 ? ['已核销', 'green'] : o.verifyStatus === 2 ? ['已退款', 'gray'] : ['待使用', 'orange']
 const qrUrl = ref('')
 watch(cur, async o => { qrUrl.value = o ? await QRCode.toDataURL('GOODS:' + o.verifyCode, { margin: 1, width: 400 }) : '' })
 async function refund(o) {

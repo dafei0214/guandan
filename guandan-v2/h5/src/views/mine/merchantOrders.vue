@@ -1,0 +1,161 @@
+<template>
+  <div class="page no-tab">
+    <NavBar title="我的订单与核销" />
+    <div class="segment" style="margin-top:12px">
+      <div :class="{ on: tab === 'm' }" @click="tab = 'm'">商家套餐（{{ mOrders.length }}）</div>
+      <div :class="{ on: tab === 'p' }" @click="tab = 'p'">支付流水（{{ pOrders.length }}）</div>
+    </div>
+
+    <van-pull-refresh v-model="refreshing" @refresh="load">
+      <template v-if="tab === 'm'">
+        <div v-for="o in mOrders" :key="o.id" class="card card-pad ord">
+          <div class="otop">
+            <span class="caption ellipsis"><van-icon name="shop-o" /> {{ o.baseName || '合作基地' }}</span>
+            <span class="chip" :class="MS[o.status]?.[1]">{{ MS[o.status]?.[0] || '未知' }}</span>
+          </div>
+          <div class="omid">
+            <div class="oname">{{ o.itemName }} <span class="caption">×{{ o.quantity }}</span></div>
+            <b class="price">¥{{ Number(o.payAmount || 0).toFixed(2) }}</b>
+          </div>
+          <div class="footnote">订单号：{{ o.orderNo }} · 下单 {{ fmt(o.createTime, 'MM-DD HH:mm') }}</div>
+          <div v-if="o.status === 1" class="footnote">有效期至 {{ fmt(o.expireTime, 'YYYY-MM-DD') }} · 核销码 <b class="code-sm">{{ o.verifyCode }}</b></div>
+          <div v-else-if="o.status === 2" class="footnote">已于 {{ fmt(o.verifyTime, 'MM-DD HH:mm') }} 核销（{{ o.verifyBy || '基地' }}）</div>
+          <div class="oact">
+            <van-button v-if="o.status === 1" size="small" round plain @click="refundMerchant(o)">申请退款</van-button>
+            <van-button v-if="o.status === 1" size="small" round type="primary" icon="qr" @click="openCode(o)">出示核销码</van-button>
+          </div>
+        </div>
+        <van-empty v-if="loaded && !mOrders.length" description="暂无商家引流套餐订单，去基地详情逛逛吧">
+          <van-button round size="small" type="primary" @click="$router.push('/bases')">浏览合作基地</van-button>
+        </van-empty>
+      </template>
+
+      <template v-else>
+        <div v-for="o in pOrders" :key="o.id" class="card card-pad ord">
+          <div class="otop">
+            <span class="chip" :class="o.bizType === 1 ? 'blue' : 'orange'">{{ BIZ[o.bizType] || '服务订单' }}</span>
+            <span class="chip" :class="PS[o.payStatus]?.[1]" style="margin-left:auto">{{ PS[o.payStatus]?.[0] || '未知' }}</span>
+          </div>
+          <div class="omid">
+            <div class="oname ellipsis">{{ o.bizTitle }}</div>
+            <b class="price">¥{{ Number(o.payAmount || 0).toFixed(2) }}</b>
+          </div>
+          <div class="footnote">
+            订单号：{{ o.orderNo }}
+            <template v-if="Number(o.discountAmount) > 0"> · 券抵扣 ¥{{ Number(o.discountAmount).toFixed(2) }}</template>
+          </div>
+          <div v-if="o.transactionId" class="footnote">交易流水：{{ o.transactionId }}</div>
+          <div v-if="o.payStatus === 0 && o.expireTime" class="footnote" style="color:var(--ios-orange)">请于 {{ fmt(o.expireTime, 'HH:mm:ss') }} 前完成模拟支付，超时自动释放名额</div>
+          <div v-if="o.refundReason" class="footnote">退款备注：{{ o.refundReason }}</div>
+          <div class="oact">
+            <van-button v-if="o.payStatus === 0" size="small" round type="primary" :loading="busyNo === o.orderNo" @click="doMockPay(o)">立即模拟支付</van-button>
+            <van-button v-if="o.payStatus === 1 && o.bizType === 1" size="small" round plain @click="openRefund(o)">赛前申请退款</van-button>
+            <van-button v-if="o.bizType === 1" size="small" round plain type="primary" @click="$router.push('/event/' + o.bizId)">查看赛事</van-button>
+          </div>
+        </div>
+        <van-empty v-if="loaded && !pOrders.length" description="暂无支付流水记录" />
+      </template>
+    </van-pull-refresh>
+
+    <van-popup v-model:show="codePop.show" round closeable style="width:84%;max-width:340px;padding:24px 20px;text-align:center">
+      <div class="pop-title">{{ codePop.item?.itemName }}</div>
+      <div class="caption">{{ codePop.item?.baseName }} · ×{{ codePop.item?.quantity }}</div>
+      <img v-if="codePop.qr" :src="codePop.qr" class="qr-img" />
+      <div class="big-code">{{ codePop.item?.verifyCode }}</div>
+      <div class="footnote" style="margin-bottom:14px">到店向基地老板出示上方 8 位核销码即可完成核销</div>
+      <van-button round block plain type="primary" size="small" @click="copy(codePop.item?.verifyCode)">复制核销码</van-button>
+    </van-popup>
+
+    <van-dialog v-model:show="refPop.show" title="赛前申请退款" show-cancel-button confirm-button-text="提交申请" :before-close="submitRefund">
+      <div style="padding:12px 16px">
+        <div class="caption" style="margin-bottom:8px">审核通过后，实付费用及已抵扣优惠券将模拟原路退回，并释放赛事名额。</div>
+        <van-field v-model="refPop.reason" type="textarea" rows="3" maxlength="100" placeholder="请填写退款原因（选填）" style="background:var(--ios-fill);border-radius:10px" />
+      </div>
+    </van-dialog>
+  </div>
+</template>
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
+import QRCode from 'qrcode'
+import { get, post } from '@/api/request'
+import { fmt } from '@/utils'
+import NavBar from '@/components/NavBar.vue'
+
+const MS = { 0: ['待支付', 'orange'], 1: ['待核销', 'green'], 2: ['已核销', 'gray'], 3: ['已过期', 'gray'], 4: ['已退款', 'gray'] }
+const PS = { 0: ['待支付', 'orange'], 1: ['已支付', 'green'], 2: ['退款审核中', 'orange'], 3: ['已退款', 'gray'], 4: ['超时关闭', 'gray'] }
+const BIZ = { 1: '赛事报名', 2: '商家套餐', 3: '会员开卡' }
+
+const route = useRoute()
+const tab = ref(route.query.tab === 'p' ? 'p' : 'm')
+const mOrders = ref([]), pOrders = ref([])
+const refreshing = ref(false), loaded = ref(false), busyNo = ref('')
+const codePop = reactive({ show: false, item: null, qr: '' })
+const refPop = reactive({ show: false, orderNo: '', reason: '' })
+
+async function load() {
+  try {
+    const [mr, pr] = await Promise.all([
+      get('/app/v25/my/merchant-orders'),
+      get('/app/v25/my/pay-orders')
+    ])
+    mOrders.value = mr.data || []
+    pOrders.value = pr.data || []
+  } finally { refreshing.value = false; loaded.value = true }
+}
+
+async function openCode(o) {
+  codePop.item = o
+  codePop.qr = await QRCode.toDataURL(o.verifyCode, { width: 220, margin: 1 })
+  codePop.show = true
+}
+
+async function refundMerchant(o) {
+  await showConfirmDialog({ title: '申请退款', message: `确定将「${o.itemName}」（¥${Number(o.payAmount).toFixed(2)}）模拟原路退款吗？` })
+  const r = await post(`/app/v25/merchant/orders/${o.id}/refund`)
+  showSuccessToast(r.msg)
+  load()
+}
+
+async function doMockPay(o) {
+  await showConfirmDialog({ title: '合规模拟支付', message: `确认支付「${o.bizTitle}」¥${Number(o.payAmount).toFixed(2)}？（当前为演示模拟支付，不产生真实扣款）` })
+  busyNo.value = o.orderNo
+  try {
+    const r = await post(`/app/v25/pay/${o.orderNo}/mock`)
+    showSuccessToast(r.msg)
+    load()
+  } finally { busyNo.value = '' }
+}
+
+function openRefund(o) { refPop.orderNo = o.orderNo; refPop.reason = ''; refPop.show = true }
+async function submitRefund(action) {
+  if (action !== 'confirm') return true
+  try {
+    const r = await post(`/app/v25/pay/${refPop.orderNo}/refund`, { reason: refPop.reason })
+    showSuccessToast(r.msg)
+    load()
+    return true
+  } catch { return false }
+}
+
+async function copy(text) {
+  if (!text) return
+  try { await navigator.clipboard.writeText(text) } catch { /* ignore */ }
+  showToast('核销码已复制')
+}
+
+onMounted(load)
+</script>
+<style scoped>
+.ord { display: flex; flex-direction: column; gap: 6px; }
+.otop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.omid { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.oname { font-size: 16px; font-weight: 600; flex: 1; min-width: 0; }
+.price { font-size: 18px; color: var(--ios-red); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.code-sm { color: var(--ios-text); font-family: ui-monospace, monospace; letter-spacing: 1px; }
+.oact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.pop-title { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+.qr-img { width: 190px; height: 190px; margin: 14px auto 8px; border-radius: 12px; display: block; background: #fff; padding: 6px; }
+.big-code { font-size: 26px; font-weight: 800; letter-spacing: 3px; font-family: ui-monospace, monospace; color: var(--ios-red); margin-bottom: 6px; }
+</style>

@@ -36,10 +36,12 @@ public class GdBase extends BaseEntity {
     @ExcelProperty("按局台费") private BigDecimal gamePrice;
     @ExcelProperty("基地介绍") private String intro;
     @ExcelProperty("负责人会员ID") private Long ownerId;
+    @ExcelProperty("所属组织ID") private Long orgId;
     @Dict("gd_base_status") @ExcelProperty(value = "营业状态", converter = DictConverter.class) private Integer status;
     @Dict("sys_yes_no") @ExcelProperty(value = "首页推荐", converter = DictConverter.class) private Integer recommend;
     @Dict("gd_base_source") @ExcelProperty(value = "来源", converter = DictConverter.class) private Integer source;
     @ExcelProperty("排序") private Integer sort;
     @TableField(exist = false) private String ownerName;
+    @TableField(exist = false) private String orgName;
     @TableField(exist = false) private Double distance;
 }

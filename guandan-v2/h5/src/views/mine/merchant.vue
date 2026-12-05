@@ -56,7 +56,7 @@
             <div class="footnote">订单 {{ found.orderNo }} · {{ fmt(found.payTime) }} 支付</div>
             <div v-if="found.verifyStatus === 1" class="footnote">已于 {{ fmt(found.verifyTime) }} 核销</div>
             <van-button v-if="found.verifyStatus === 0 && found.payStatus === 1" round block type="primary" style="margin-top:12px" :loading="busy" @click="verify">确认核销</van-button>
-            <van-button v-else round block disabled style="margin-top:12px">{{ found.payStatus === 3 ? '已退款' : found.verifyStatus === 1 ? '已核销' : '已过期' }}</van-button>
+            <van-button v-else round block disabled style="margin-top:12px">{{ found.payStatus === 3 ? '已退款' : found.verifyStatus === 1 ? '已核销' : '已退款' }}</van-button>
           </div>
         </template>
         <template v-else-if="tab === 'g'">
@@ -82,7 +82,7 @@
           <div class="card">
             <div v-for="o in w.orders" :key="o.id" class="row">
               <div class="main"><div class="ellipsis"><b>{{ o.goodsName }}</b> × {{ o.quantity }}</div><div class="footnote">{{ o.memberName }} · {{ fmt(o.payTime || o.createTime) }}</div></div>
-              <div class="rt"><b>¥{{ Number(o.amount) }}</b><div class="footnote">{{ o.payStatus === 3 ? '已退款' : ['待核销', '已核销', '已过期'][o.verifyStatus] }}</div></div>
+              <div class="rt"><b>¥{{ Number(o.amount) }}</b><div class="footnote">{{ o.payStatus === 3 ? '已退款' : ['待核销', '已核销', '已退款'][o.verifyStatus] }}</div></div>
             </div>
             <van-empty v-if="!w.orders.length" description="暂无订单" />
           </div>

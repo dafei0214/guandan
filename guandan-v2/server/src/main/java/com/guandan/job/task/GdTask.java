@@ -23,6 +23,7 @@ public class GdTask {
     private final com.guandan.biz.service.BookingService bookingService;
     private final com.guandan.biz.service.BeanService beanService;
     private final com.guandan.biz.service.GroupBuyService groupBuyService;
+    private final com.guandan.biz.service.V25BizService v25BizService;
     private final GdMatchMemberMapper mmMapper;
     private final com.guandan.biz.service.NotifyService notifyService;
     private final com.guandan.system.service.ConfigService configService;
@@ -62,7 +63,8 @@ public class GdTask {
                 .lt(com.guandan.biz.entity.GdRechargeOrder::getCreateTime, now.minusMinutes(30)).set(com.guandan.biz.entity.GdRechargeOrder::getPayStatus, 2));
         int o = goodsOrderMapper.update(null, new LambdaUpdateWrapper<com.guandan.biz.entity.GdGoodsOrder>().eq(com.guandan.biz.entity.GdGoodsOrder::getPayStatus, 0)
                 .lt(com.guandan.biz.entity.GdGoodsOrder::getCreateTime, now.minusMinutes(30)).set(com.guandan.biz.entity.GdGoodsOrder::getPayStatus, 2));
-        return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个，未成团退款 %d 个团，过期集赞 %d 个，关闭超时充值/商品订单 %d 笔", a, b, c, d, g, l, r + o);
+        int p = v25BizService.closeExpiredPayOrders();
+        return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个，未成团退款 %d 个团，过期集赞 %d 个，关闭超时充值/商品订单 %d 笔，超时赛事支付单 %d 笔", a, b, c, d, g, l, r + o, p);
     }
 
     /** 商家月度结算：按上月已核销的商品订单生成结算单 */

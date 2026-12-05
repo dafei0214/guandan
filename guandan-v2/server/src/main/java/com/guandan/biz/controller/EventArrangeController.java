@@ -52,6 +52,9 @@ public class EventArrangeController {
         m.put("entryCount", arrangeService.entries(eventId).size());
         m.put("round", r);
         m.put("tables", tables);
+        Map<Long, String> tableSigs = new LinkedHashMap<>();
+        for (GdEventTable t : tables) tableSigs.put(t.getId(), arrangeService.signTable(eventId, t.getRoundNo(), t.getId()));
+        m.put("tableSigs", tableSigs);
         m.put("standings", arrangeService.standings(e));
         m.put("pending", tables.stream().filter(t -> t.getStatus() != EventArrangeService.T_CONFIRMED && t.getStatus() != EventArrangeService.T_BYE).count());
         return R.ok(m);
@@ -83,6 +86,17 @@ public class EventArrangeController {
     @Perm("gd:eventArrange:arrange")
     @Log(title = "赛事编排·撤销本轮", type = Log.BizType.DELETE)
     public R<Integer> undo(@PathVariable Long eventId) { return R.ok("已撤销本轮编排", arrangeService.undoRound(eventId)); }
+
+    @PutMapping("/swap")
+    @Perm("gd:eventArrange:arrange")
+    @Log(title = "赛事编排·手动调桌", type = Log.BizType.UPDATE)
+    public R<Void> swap(@RequestBody Map<String, Object> body) {
+        Long a = body.get("tableIdA") == null ? null : Long.valueOf(String.valueOf(body.get("tableIdA")));
+        Long b = body.get("tableIdB") == null ? null : Long.valueOf(String.valueOf(body.get("tableIdB")));
+        String mode = body.get("mode") == null ? "tableNo" : String.valueOf(body.get("mode"));
+        arrangeService.swapTables(a, b, mode, SecurityUtils.get().getNickname());
+        return R.okMsg("sideB".equalsIgnoreCase(mode) ? "已交换两桌对手" : "已互换两桌桌号");
+    }
 
     @PutMapping("/table/{id}")
     @Perm("gd:eventArrange:score")

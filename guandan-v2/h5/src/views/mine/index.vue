@@ -37,11 +37,17 @@
       </div>
       <van-cell-group inset>
         <van-cell v-if="user.ownerBases.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
+        <van-cell icon="chart-trending-o" title="成长档案与年度战报" is-link :to="user.member ? '/mine/growth' : '/login'" value="曲线 · 证书 · 海报" />
+        <van-cell icon="bag-o" title="我的订单与核销" is-link :to="user.member ? '/mine/merchant-orders' : '/login'" value="套餐码 · 退费" />
+        <van-cell icon="good-job-o" title="集赞解锁叠加券" is-link to="/activity/likes" value="好友助力" />
         <van-cell icon="chat-o" title="消息通知" is-link to="/mine/messages"><template #value><van-badge v-if="user.unread" :content="user.unread" /></template></van-cell>
         <van-cell icon="shield-o" title="约局信用分" is-link :to="user.member ? '/mine/credit' : '/login'"><template #value><span :style="{ color: credit >= 90 ? 'var(--ios-green)' : credit >= 80 ? 'var(--ios-orange)' : 'var(--ios-red)' }">{{ user.member ? credit : '' }}</span></template></van-cell>
         <van-cell icon="friends-o" title="我的牌友" is-link :to="user.member ? '/mine/friends' : '/login'" value="关注 · 常约牌友" />
         <van-cell icon="calendar-o" title="我的牌桌预约" is-link to="/mine/bookings" />
         <van-cell icon="orders-o" title="开卡记录" is-link to="/mine/orders" />
+        <van-cell icon="cluster-o" title="俱乐部与连锁门店" is-link to="/orgs" />
+        <van-cell icon="certificate" title="认证讲师与裁判" is-link to="/instructors" />
+        <van-cell icon="add-square" title="俱乐部 / 门店入驻" is-link :to="user.member ? '/mine/org-apply' : '/login'" />
         <van-cell icon="shop-o" title="基地入驻" is-link to="/mine/apply" />
         <van-cell icon="shop-collect-o" title="商家工作台" label="周边商家入驻、商品核销与结算" is-link to="/mine/merchant" />
         <van-cell icon="location-o" title="合作基地" is-link to="/bases" />
