@@ -2,15 +2,7 @@
   <van-popup v-model:show="showBase" round position="bottom">
     <van-picker title="选择会员卡适用基地" :columns="baseCols" @confirm="onBase" @cancel="showBase = false" />
   </van-popup>
-  <van-popup v-model:show="showPay" round position="bottom" :close-on-click-overlay="false" closeable>
-    <div v-if="order" class="pay">
-      <div class="caption">微信支付（模拟）</div>
-      <div class="pp">¥{{ Number(order.amount) }}</div>
-      <div class="footnote">{{ order.cardName }} · {{ baseName }}</div>
-      <div class="footnote">拼团价，未成团自动全额退款</div>
-      <van-button round block type="success" :loading="paying" style="margin-top:20px" @click="pay">确认支付</van-button>
-    </div>
-  </van-popup>
+  <PaySheet v-model:show="showPay" :amount="order?.amount" title="拼团支付" :desc="order ? order.cardName + ' · ' + baseName + ' · 未成团自动原路退款' : ''" :loading="paying" @pay="pay" />
 </template>
 <script setup>
 import { computed, ref } from 'vue'
@@ -19,6 +11,7 @@ import { showDialog, showSuccessToast } from 'vant'
 import { get, post } from '@/api/request'
 import { getToken } from '@/utils/auth'
 import { fmt } from '@/utils'
+import PaySheet from '@/components/PaySheet.vue'
 /** 拼团下单：选基地 → 创建订单 → 模拟支付。mode: start（发起，id=活动ID）/ join（参团，id=团ID） */
 const emit = defineEmits(['paid'])
 const route = useRoute(), router = useRouter()
@@ -38,10 +31,10 @@ async function onBase({ selectedValues }) {
   const r = (await post(url, { baseId: baseId.value })).data
   order.value = r.order; teamId = r.teamId; showPay.value = true
 }
-async function pay() {
+async function pay(ch) {
   paying.value = true
   try {
-    const r = await post(`/app/mine/orders/${order.value.orderNo}/pay`)
+    const r = await post(ch === 4 ? `/app/wallet/payCard/${order.value.orderNo}` : `/app/mine/orders/${order.value.orderNo}/pay`)
     showPay.value = false
     if (r.data) await showDialog({ title: '拼团成功', message: `${r.data.cardName} 已发放\n${r.data.totalTimes} 次 · ${fmt(r.data.expireTime, 'YYYY-MM-DD')} 到期` })
     else showSuccessToast('支付成功，邀请牌友参团吧')

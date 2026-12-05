@@ -39,6 +39,11 @@ public class ActivityController extends BaseCrudController<GdActivityService, Gd
             if (a.getCouponTemplateId() == null || templateService.getById(a.getCouponTemplateId()) == null) throw new BizException("请选择要发放的优惠券模板");
             if (a.getPerLimit() == null || a.getPerLimit() < 1) a.setPerLimit(1);
             a.setCardTypeId(null); a.setGroupPrice(null); a.setGroupSize(null);
+        } else if (Integer.valueOf(GroupBuyService.T_ACTIVITY_LIKE).equals(a.getActivityType())) {
+            if (a.getCouponTemplateId() == null || templateService.getById(a.getCouponTemplateId()) == null) throw new BizException("请选择集满后发放的优惠券模板");
+            if (a.getLikeTarget() == null || a.getLikeTarget() < 2 || a.getLikeTarget() > 200) throw new BizException("集赞目标需在 2-200 之间");
+            if (a.getPerLimit() == null || a.getPerLimit() < 1) a.setPerLimit(1);
+            a.setCardTypeId(null); a.setGroupPrice(null); a.setGroupSize(null);
         } else throw new BizException("请选择活动类型");
         if (isAdd) a.setJoinedCount(0); else a.setJoinedCount(null);
     }

@@ -71,11 +71,11 @@ const quicks = [
   { t: '约搭子', i: 'friends', c: 'linear-gradient(135deg,#ff6b5e,#ff3b30)', to: '/match' },
   { t: '排行榜', i: 'bar-chart-o', c: 'linear-gradient(135deg,#ffd60a,#ff9500)', to: '/ranking' },
   { t: '会员开通', i: 'vip-card-o', c: 'linear-gradient(135deg,#d4a35a,#a8742f)', to: '/mine/member' },
-  { t: '基地入驻', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mine/apply' },
+  { t: '周边商家', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mall' },
   { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' },
   { t: '拼团开卡', i: 'fire-o', c: 'linear-gradient(135deg,#ff6b8a,#ff2d55)', to: '/activity' },
   { t: '签到领豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
-  { t: '合作基地', i: 'location-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/bases' }
+  { t: '记分本', i: 'records-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/score' }
 ]
 const go = to => router.push(to)
 function openBanner(b) {

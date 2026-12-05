@@ -30,6 +30,7 @@ public class AppOwnerController {
     private final NameHelper nameHelper;
     private final RedisCache redisCache;
     private final BookingService bookingService;
+    private final TableFeeService tableFeeService;
 
     @Data
     public static class VerifyBody { private String code; private Long baseId; private Long memberCardId; private Long couponId; private Integer times; private Long bookingId; }
@@ -91,5 +92,28 @@ public class AppOwnerController {
         Page<GdVerifyRecord> p = verifyService.page(new Page<>(pageNum, pageSize), new LambdaQueryWrapper<GdVerifyRecord>().eq(GdVerifyRecord::getBaseId, baseId).orderByDesc(GdVerifyRecord::getId));
         nameHelper.members(p.getRecords(), GdVerifyRecord::getMemberId, GdVerifyRecord::setMemberName);
         return R.ok(PageResult.of(p));
+    }
+
+    @Data
+    public static class FeeBody { private Long baseId; private Integer mode; private java.math.BigDecimal qty; private Integer action; }
+
+    /** 本基地近 3 天已到店的预约与台费状态 */
+    @GetMapping("/fees")
+    public R<Map<String, Object>> fees(@RequestParam Long baseId) {
+        GdBase base = myBase(baseId);
+        List<GdTableBooking> l = tableFeeService.recent(base.getId());
+        bookingService.fillTable(l);
+        nameHelper.members(l, GdTableBooking::getMemberId, GdTableBooking::setMemberName);
+        Map<String, Object> r = new HashMap<>();
+        r.put("bookings", l); r.put("feeMode", base.getFeeMode() == null ? 1 : base.getFeeMode()); r.put("gamePrice", base.getGamePrice());
+        return R.ok(r);
+    }
+
+    /** 结算台费：action 1 让会员线上支付 / 3 线下已收 / 4 免收 */
+    @PostMapping("/fees/{bookingId}")
+    public R<GdTableBooking> settleFee(@PathVariable Long bookingId, @RequestBody FeeBody b) {
+        GdBase base = myBase(b.getBaseId());
+        GdMember me = memberService.getById(SecurityUtils.userId());
+        return R.ok("已结算", tableFeeService.settle(bookingId, base.getId(), b.getMode(), b.getQty(), b.getAction() == null ? 1 : b.getAction(), me == null ? "馆长" : me.getNickname()));
     }
 }

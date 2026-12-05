@@ -36,15 +36,7 @@
     <van-popup v-model:show="showBase" round position="bottom">
       <van-picker title="选择基地" :columns="baseCols" @confirm="onBase" @cancel="showBase = false" />
     </van-popup>
-    <van-popup v-model:show="showPay" round position="bottom" :close-on-click-overlay="false" closeable @close="showPay = false">
-      <div v-if="order" class="pay">
-        <div class="caption">微信支付（模拟）</div>
-        <div class="pp">¥{{ Number(order.amount) }}</div>
-        <div class="footnote">{{ order.cardName }} · {{ baseName }}</div>
-        <div class="footnote">订单号 {{ order.orderNo }}</div>
-        <van-button round block type="success" :loading="paying" style="margin-top:20px" @click="pay">确认支付</van-button>
-      </div>
-    </van-popup>
+    <PaySheet v-model:show="showPay" :amount="order?.amount" title="开通会员卡" :desc="order ? order.cardName + ' · ' + baseName : ''" :loading="paying" @pay="pay" />
   </div>
 </template>
 <script setup>
@@ -55,6 +47,7 @@ import { get, post } from '@/api/request'
 import { fmt } from '@/utils'
 import { useUserStore } from '@/store/user'
 import NavBar from '@/components/NavBar.vue'
+import PaySheet from '@/components/PaySheet.vue'
 const route = useRoute(), user = useUserStore()
 const reminders = ref([]), bases = ref([]), types = ref([]), allBases = ref([]), refreshing = ref(false)
 const showBase = ref(false), showPay = ref(false), paying = ref(false), order = ref(null)
@@ -77,10 +70,10 @@ async function buy() {
   paying.value = true
   try { order.value = (await post('/app/mine/orders', form)).data; showPay.value = true } finally { paying.value = false }
 }
-async function pay() {
+async function pay(ch) {
   paying.value = true
   try {
-    const r = await post(`/app/mine/orders/${order.value.orderNo}/pay`)
+    const r = await post(ch === 4 ? `/app/wallet/payCard/${order.value.orderNo}` : `/app/mine/orders/${order.value.orderNo}/pay`)
     showPay.value = false
     await showDialog({ title: '开通成功', message: `${r.data.cardName}\n卡号 ${r.data.cardNo}\n${r.data.totalTimes} 次 · ${fmt(r.data.expireTime, 'YYYY-MM-DD')} 到期` })
     load(); user.load()

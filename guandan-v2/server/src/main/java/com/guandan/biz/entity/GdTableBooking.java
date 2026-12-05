@@ -36,6 +36,12 @@ public class GdTableBooking extends BaseEntity {
     private Long verifyRecordId;
     @ExcelProperty("取消原因") private String cancelReason;
     @ExcelProperty("备注") private String remark;
+    @Dict("gd_fee_mode") @ExcelProperty(value = "台费方式", converter = DictConverter.class) private Integer feeMode;
+    @ExcelProperty("计费数量") private BigDecimal feeQty;
+    @ExcelProperty("台费金额") private BigDecimal feeAmount;
+    @Dict("gd_fee_status") @ExcelProperty(value = "台费状态", converter = DictConverter.class) private Integer feeStatus;
+    @Dict("gd_pay_channel") @ExcelProperty(value = "台费渠道", converter = DictConverter.class) private Integer feeChannel;
+    @ExcelProperty("台费支付时间") private LocalDateTime feeTime;
     @TableField(exist = false) @ExcelProperty("基地名称") private String baseName;
     @TableField(exist = false) @ExcelProperty("牌桌") private String tableName;
     @TableField(exist = false) @ExcelProperty("会员昵称") private String memberName;

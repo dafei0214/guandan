@@ -22,6 +22,7 @@ const conf = {
   match: { url: '/admin/gd/match/page', key: 'title', label: o => `${o.title}（${o.startTime?.slice(5, 16)}）` },
   cardType: { url: '/admin/gd/cardType/page', key: 'name', label: o => `${o.name}（¥${o.price}）` },
   couponTemplate: { url: '/admin/gd/couponTemplate/page', key: 'name', label: o => o.name },
+  merchant: { url: '/admin/gd/merchant/page', key: 'name', label: o => o.name },
   role: { url: '/admin/system/role/page', key: 'roleName', label: o => o.roleName }
 }
 async function search(q) {

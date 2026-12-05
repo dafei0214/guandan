@@ -28,6 +28,7 @@ public class GdActivity extends BaseEntity {
     @ExcelProperty("成团时限(小时)") private Integer groupHours;
     @ExcelProperty("优惠券模板ID") private Long couponTemplateId;
     @ExcelProperty("每人限领") private Integer perLimit;
+    @ExcelProperty("集赞目标") private Integer likeTarget;
     @ExcelProperty("开始时间") private LocalDateTime startTime;
     @ExcelProperty("结束时间") private LocalDateTime endTime;
     @ExcelProperty("参与人次") private Integer joinedCount;

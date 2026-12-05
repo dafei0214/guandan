@@ -28,3 +28,4 @@ export default service
 export const get = (url, params, cfg) => service.get(url, { params, ...cfg })
 export const post = (url, data, cfg) => service.post(url, data, cfg)
 export const put = (url, data, cfg) => service.put(url, data, cfg)
+export const del = (url, params, cfg) => service.delete(url, { params, ...cfg })

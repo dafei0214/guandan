@@ -33,6 +33,7 @@ public class GdMember extends BaseEntity {
     @ExcelProperty("参赛次数") private Integer matchCount;
     @ExcelProperty("信用分") private Integer creditScore;
     @ExcelProperty("掼豆") private Integer beans;
+    @ExcelProperty("储值余额") private BigDecimal balance;
     @Dict("sys_normal_disable") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
     @ExcelProperty("最后登录时间") private LocalDateTime lastLoginTime;
     @ExcelProperty("备注") private String remark;

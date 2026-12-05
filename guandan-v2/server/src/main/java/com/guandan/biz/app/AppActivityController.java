@@ -19,6 +19,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class AppActivityController {
     private final GroupBuyService groupBuyService;
+    private final LikeService likeService;
 
     @Data
     public static class GroupBody { private Long baseId; }
@@ -75,4 +76,21 @@ public class AppActivityController {
 
     @GetMapping("/my/teams")
     public R<List<GdGroupTeam>> myTeams() { return R.ok(groupBuyService.myTeams(SecurityUtils.userId())); }
+
+    /** 发起集赞 */
+    @PostMapping("/{id}/like/start")
+    public R<GdLikeTask> likeStart(@PathVariable Long id) { return R.ok(likeService.start(id, SecurityUtils.userId())); }
+
+    @Anonymous
+    @GetMapping("/like/{taskId}")
+    public R<Map<String, Object>> likeDetail(@PathVariable Long taskId) { return R.ok(likeService.detail(taskId, viewer())); }
+
+    @PostMapping("/like/{taskId}")
+    public R<GdLikeTask> like(@PathVariable Long taskId) {
+        GdLikeTask t = likeService.like(taskId, SecurityUtils.userId());
+        return R.ok(t.getStatus() == LikeService.L_UNLOCKED ? "点赞成功，TA 已集满解锁啦" : "点赞成功，还差 " + (t.getTarget() - t.getLikedCount()) + " 个", t);
+    }
+
+    @GetMapping("/my/likes")
+    public R<List<GdLikeTask>> myLikes() { return R.ok(likeService.my(SecurityUtils.userId())); }
 }

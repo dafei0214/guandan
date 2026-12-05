@@ -17,7 +17,7 @@ const config = {
   columns: [
     { prop: 'id', label: 'ID', link: true, minWidth: 60 }, { prop: 'baseName', label: '基地', sortable: false, minWidth: 170 },
     { prop: 'tableName', label: '牌桌名称', link: true }, { prop: 'tableType', label: '类型', dict: 'gd_table_type', minWidth: 80 },
-    { prop: 'capacity', label: '容纳人数', minWidth: 90 }, { prop: 'price', label: '到店参考价', type: 'money', minWidth: 100 },
+    { prop: 'capacity', label: '容纳人数', minWidth: 90 }, { prop: 'price', label: '台费(元/小时)', type: 'money', minWidth: 110 },
     { prop: 'status', label: '状态', dict: 'sys_normal_disable', minWidth: 80 }, { prop: 'sort', label: '排序', minWidth: 70 },
     { prop: 'remark', label: '备注', minWidth: 160 }, { prop: 'createTime', label: '创建时间', minWidth: 160 }
   ],
@@ -25,7 +25,7 @@ const config = {
     { prop: 'baseId', label: '所属基地', type: 'base', required: true, lockOnEdit: true, help: '基地馆长新增时自动为本基地' },
     { prop: 'tableName', label: '牌桌名称', required: true, placeholder: '如：A1 大厅 / V1 包间' },
     { prop: 'tableType', label: '类型', type: 'radio', dict: 'gd_table_type' }, { prop: 'capacity', label: '容纳人数', type: 'number', min: 2, max: 20 },
-    { prop: 'price', label: '到店参考价', type: 'number', min: 0, help: '仅展示用，到店可用会员卡次数或免费券抵扣' },
+    { prop: 'price', label: '台费(元/小时)', type: 'number', min: 0, precision: 2, help: '基地按小时计费时，台费 = 每小时价格 × 小时数；为 0 表示免台费' },
     { prop: 'sort', label: '排序', type: 'number', min: 0 }, { prop: 'status', label: '状态', type: 'radio', dict: 'sys_normal_disable' },
     { prop: 'remark', label: '备注', type: 'textarea' }
   ],

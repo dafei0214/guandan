@@ -7,6 +7,7 @@
     <div class="segment" style="margin-top:12px">
       <div :class="{ on: tab === 'v' }" @click="tab = 'v'">核销</div>
       <div :class="{ on: tab === 'r' }" @click="tab = 'r'; reset()">核销记录</div>
+      <div :class="{ on: tab === 'f' }" @click="tab = 'f'">台费</div>
     </div>
     <template v-if="tab === 'v'">
       <div class="card card-pad">
@@ -40,6 +41,7 @@
         <van-empty v-if="!info.cards.length && !info.coupons.length" description="该会员在本基地暂无可用会员卡或优惠券" />
       </template>
     </template>
+    <OwnerFees v-else-if="tab === 'f'" :base-id="baseId" />
     <van-pull-refresh v-else v-model="state.refreshing" @refresh="onRefresh">
       <van-list v-model:loading="state.loading" :finished="state.finished" finished-text="没有更多了" @load="onLoad">
         <div class="card">
@@ -64,6 +66,7 @@ import { useList } from '@/utils/useList'
 import { fmt } from '@/utils'
 import { useUserStore } from '@/store/user'
 import NavBar from '@/components/NavBar.vue'
+import OwnerFees from '@/components/OwnerFees.vue'
 const user = useUserStore()
 const bookingId = ref(null), baseId = ref(null), showBase = ref(false), tab = ref('v'), code = ref(''), info = ref(null), times = reactive({})
 const baseName = computed(() => user.ownerBases.find(b => b.id === baseId.value)?.name || '—')

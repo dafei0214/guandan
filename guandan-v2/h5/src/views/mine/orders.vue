@@ -13,18 +13,29 @@
         <van-empty v-if="state.finished && !list.length" description="暂无开卡记录" />
       </van-list>
     </van-pull-refresh>
+    <PaySheet v-model:show="showPay" :amount="cur?.amount" title="开通会员卡" :desc="cur?.cardName" :loading="paying" @pay="doPay" />
   </div>
 </template>
 <script setup>
+import { ref } from 'vue'
 import { showSuccessToast } from 'vant'
 import { post } from '@/api/request'
 import { useList } from '@/utils/useList'
 import { fmt, useDict, dictLabel } from '@/utils'
 import NavBar from '@/components/NavBar.vue'
+import PaySheet from '@/components/PaySheet.vue'
 const PAY = { 0: 'orange', 1: 'green', 2: 'gray', 3: 'red' }
 const dict = useDict('gd_pay_status')
 const { list, state, onLoad, onRefresh } = useList('/app/mine/orders')
-async function pay(o) { await post(`/app/mine/orders/${o.orderNo}/pay`); showSuccessToast('支付成功（模拟）'); onRefresh() }
+const showPay = ref(false), cur = ref(null), paying = ref(false)
+function pay(o) { cur.value = o; showPay.value = true }
+async function doPay(ch) {
+  paying.value = true
+  try {
+    await post(ch === 4 ? `/app/wallet/payCard/${cur.value.orderNo}` : `/app/mine/orders/${cur.value.orderNo}/pay`)
+    showPay.value = false; showSuccessToast(ch === 4 ? '余额支付成功' : '支付成功（模拟）'); onRefresh()
+  } finally { paying.value = false }
+}
 </script>
 <style scoped>
 .r1, .r2 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
