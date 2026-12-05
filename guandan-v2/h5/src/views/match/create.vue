@@ -12,8 +12,21 @@
         <div class="presets">
           <span v-for="p in [4, 8, 12]" :key="p" class="preset" :class="{ on: form.maxPlayers === p }" @click="form.maxPlayers = p">{{ p }} 人 · {{ p / 4 }} 桌</span>
         </div>
+        <van-cell title="约局场景">
+          <div class="presets" style="padding:0;justify-content:flex-end">
+            <span v-for="s in [{k:2,n:'拼桌局'},{k:3,n:'饭闲局'},{k:1,n:'熟人局'}]" :key="s.k" class="preset" :class="{ on: form.matchScene === s.k }" @click="form.matchScene = s.k">{{ s.n }}</span>
+          </div>
+        </van-cell>
+        <van-cell title="费用方式">
+          <div class="presets" style="padding:0;justify-content:flex-end">
+            <span v-for="f in [{k:1,n:'AA制'},{k:2,n:'我请客'},{k:3,n:'会员抵扣'}]" :key="f.k" class="preset" :class="{ on: form.feeSplitMode === f.k }" @click="form.feeSplitMode = f.k">{{ f.n }}</span>
+          </div>
+        </van-cell>
         <van-cell title="预计时长（小时）"><van-stepper v-model="form.duration" min="1" max="12" integer /></van-cell>
-        <van-field :model-value="form.levelLimit ? RANKS[form.levelLimit] + '及以上' : '不限'" is-link readonly label="段位要求" @click="showRank = true" />
+        <van-cell title="最低成局人数" label="开局前未满自动取消并推荐邻近局"><van-stepper v-model="form.minPlayers" min="2" :max="form.maxPlayers" integer /></van-cell>
+        <van-cell title="GB-GP 最低等级(0不限)"><van-stepper v-model="form.minRank" min="0" max="18" integer /></van-cell>
+        <van-cell title="GB-GP 最高等级(0不限)"><van-stepper v-model="form.maxRank" min="0" max="18" integer /></van-cell>
+        <van-field :model-value="form.levelLimit ? RANKS[form.levelLimit] + '及以上' : '不限'" is-link readonly label="段位标签" @click="showRank = true" />
       </van-cell-group>
       <van-cell-group inset title="消息通知">
         <van-cell center title="满员时微信通知我" label="授权订阅消息，人满即推送提醒">
@@ -49,7 +62,7 @@ import { get, post } from '@/api/request'
 import { RANKS } from '@/utils'
 import NavBar from '@/components/NavBar.vue'
 const router = useRouter(), route = useRoute()
-const form = reactive({ title: '', baseId: route.query.baseId ? Number(route.query.baseId) : null, startTime: '', maxPlayers: 4, duration: 3, levelLimit: null, description: '', subscribe: 1 })
+const form = reactive({ title: '', baseId: route.query.baseId ? Number(route.query.baseId) : 7, startTime: '', maxPlayers: 4, minPlayers: 4, duration: 3, matchScene: 2, feeSplitMode: 1, minRank: 0, maxRank: 0, autoCancelHours: 2, levelLimit: null, description: '', subscribe: 1 })
 const bases = ref([]), showBase = ref(false), showTime = ref(false), showRank = ref(false), loading = ref(false)
 const baseName = computed(() => bases.value.find(b => b.value === form.baseId)?.text || '')
 const n = dayjs().add(2, 'hour')

@@ -38,6 +38,15 @@ public class MatchBizService {
         if (m.getMaxPlayers() < 2 || m.getMaxPlayers() > 16) throw new BizException("人数需在 2-16 人之间");
         if (m.getDuration() == null) m.setDuration(3);
         if (m.getTitle() == null || m.getTitle().isBlank()) m.setTitle("掼蛋约局");
+        if (m.getMatchScene() == null || m.getMatchScene() < 1 || m.getMatchScene() > 3) m.setMatchScene(2);
+        if (m.getFeeSplitMode() == null || m.getFeeSplitMode() < 1 || m.getFeeSplitMode() > 3) m.setFeeSplitMode(1);
+        if (m.getMinRank() == null || m.getMinRank() < 0) m.setMinRank(0);
+        if (m.getMaxRank() == null || m.getMaxRank() < 0) m.setMaxRank(0);
+        if (m.getMaxRank() > 0 && m.getMinRank() > m.getMaxRank()) throw new BizException("最低等级不能高于最高等级");
+        if (m.getMinPlayers() == null || m.getMinPlayers() < 2) m.setMinPlayers(Math.min(4, m.getMaxPlayers()));
+        if (m.getMinPlayers() > m.getMaxPlayers()) m.setMinPlayers(m.getMaxPlayers());
+        if (m.getAutoCancelHours() == null || m.getAutoCancelHours() < 0) m.setAutoCancelHours(2);
+        m.setRecapSent(0);
         m.setId(null);
         m.setCreatorId(creatorId);
         m.setJoinedCount(0);
@@ -61,8 +70,15 @@ public class MatchBizService {
         if (m.getStartTime().isBefore(LocalDateTime.now())) throw new BizException("约局已开始，无法报名");
         if (!memberId.equals(m.getCreatorId())) creditService.checkJoin(memberId);
         GdMember mem = memberMapper.selectById(memberId);
-        if (m.getLevelLimit() != null && mem.getRankLevel() != null && mem.getRankLevel() < m.getLevelLimit())
-            throw new BizException("您的段位未达到该约局要求");
+        int lv = mem.getRankLevel() == null ? 1 : mem.getRankLevel();
+        if (m.getLevelLimit() != null && m.getLevelLimit() > 0 && lv < m.getLevelLimit())
+            throw new BizException("您的等级未达到该约局要求");
+        if (!memberId.equals(m.getCreatorId())) {
+            if (m.getMinRank() != null && m.getMinRank() > 0 && lv < m.getMinRank())
+                throw new BizException("该约局限定 GB-GP " + m.getMinRank() + " 级及以上参与（您当前为 " + lv + " 级）");
+            if (m.getMaxRank() != null && m.getMaxRank() > 0 && lv > m.getMaxRank())
+                throw new BizException("该约局限定 GB-GP " + m.getMaxRank() + " 级及以下参与，避免水平悬殊（您当前为 " + lv + " 级）");
+        }
         GdMatchMember exist = mmMapper.selectOne(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, matchId)
                 .eq(GdMatchMember::getMemberId, memberId).last("limit 1"));
         if (exist != null && exist.getStatus() == 0) throw new BizException("您已报名该约局");

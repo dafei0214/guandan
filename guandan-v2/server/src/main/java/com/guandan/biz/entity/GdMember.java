@@ -50,6 +50,10 @@ public class GdMember extends BaseEntity {
     private Integer realAuthRewarded;
     /** GB-GP 18级等级证书编号（兼容 SPX 映射） */
     private String danCode;
+    /** v3.2 银票预付余额 & 五档平台VIP */
+    private BigDecimal silverBalance;
+    private String vipPlanCode;
+    private LocalDateTime vipExpireTime;
     @TableField(exist = false) private String inviterName;
     @TableField(exist = false) private Integer cardRemainTimes;
 }

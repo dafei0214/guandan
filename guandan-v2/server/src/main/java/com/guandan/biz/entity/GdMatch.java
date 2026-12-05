@@ -30,6 +30,14 @@ public class GdMatch extends BaseEntity {
     @ExcelProperty("发起人ID") private Long creatorId;
     @Dict("gd_match_status") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
     @Dict("sys_yes_no") @ExcelProperty(value = "已发满员通知", converter = DictConverter.class) private Integer fullNotified;
+    /** v3.2 BP§6.3/§7.5：约局场景(1熟人/2拼桌/3饭闲)、费用方式(1AA/2请客/3会员抵扣)、GB-GP等级区间、最低成局 */
+    @Dict("gd_match_scene") private Integer matchScene;
+    @Dict("gd_fee_split_mode") private Integer feeSplitMode;
+    private Integer minRank;
+    private Integer maxRank;
+    private Integer minPlayers;
+    private Integer autoCancelHours;
+    private Integer recapSent;
     @TableField(exist = false) @ExcelProperty("基地名称") private String baseName;
     @TableField(exist = false) @ExcelProperty("发起人") private String creatorName;
     @TableField(exist = false) private Boolean joined;

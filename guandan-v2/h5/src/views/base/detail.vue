@@ -36,9 +36,10 @@
       <div class="card card-pad caption">开通本基地会员卡后，到店出示核销码即可抵扣免费次数，享受积分赛事优先报名。</div>
       <div style="height:80px" />
       <div class="bottom-bar">
-        <van-button round plain type="primary" icon="friends-o" @click="$router.push({ path: '/match/create', query: { baseId: b.id } })">在此约局</van-button>
-        <van-button round plain type="primary" icon="vip-card-o" @click="$router.push({ path: '/mine/member', query: { baseId: b.id } })">开卡</van-button>
-        <van-button round block type="primary" icon="calendar-o" @click="$router.push('/base/' + b.id + '/book')">预约牌桌</van-button>
+        <van-button round plain type="primary" size="small" @click="$router.push({ path: '/match/create', query: { baseId: b.id } })">约局</van-button>
+        <van-button round plain type="warning" size="small" @click="$router.push('/base/' + b.id + '/session')">开台点茶</van-button>
+        <van-button round plain type="primary" size="small" @click="$router.push({ path: '/mine/member', query: { baseId: b.id } })">月/年卡</van-button>
+        <van-button round block type="primary" size="small" icon="calendar-o" @click="$router.push('/base/' + b.id + '/book')">预约牌桌</van-button>
       </div>
     </template>
   </div>
@@ -51,7 +52,14 @@ import { get } from '@/api/request'
 import NavBar from '@/components/NavBar.vue'
 const route = useRoute()
 const b = ref(null), items = ref([])
-const imgs = computed(() => [b.value.cover, ...(b.value.images ? b.value.images.split(',') : [])].filter(Boolean))
+const imgs = computed(() => {
+  const raw = b.value?.images
+  let arr = []
+  if (raw) {
+    try { const j = JSON.parse(raw); arr = Array.isArray(j) ? j : raw.split(',') } catch { arr = raw.split(',') }
+  }
+  return [...new Set([b.value?.cover, ...arr].filter(Boolean))]
+})
 const preview = i => showImagePreview({ images: imgs.value, startPosition: i })
 function openMap() {
   const { latitude: lat, longitude: lng, name, address } = b.value

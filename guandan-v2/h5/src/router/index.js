@@ -94,6 +94,10 @@ const routes = [
   { path: '/score/:id', component: v('score/board'), meta: { title: '记分', auth: true } },
   { path: '/mine/real-auth', component: v('mine/realAuth'), meta: { title: '实名认证', auth: true } },
   { path: '/mine/compliance', component: v('mine/compliance'), meta: { title: '退款规则与隐私合规' } },
+  { path: '/mine/vip', component: v('mine/vip'), meta: { title: '五档平台会员', auth: true } },
+  { path: '/mine/invoice', component: v('mine/invoice'), meta: { title: '电子发票', auth: true } },
+  { path: '/mine/complaint', component: v('mine/complaint'), meta: { title: '投诉与申诉', auth: true } },
+  { path: '/base/:id/session', component: v('base/session'), meta: { title: '实时开台点茶' } },
   { path: '/mine/settings', component: v('mine/settings'), meta: { title: '设置', auth: true } },
   { path: '/:p(.*)*', redirect: '/home' }
 ]

@@ -101,6 +101,7 @@
 
       <!-- 角色工作台与更多服务（完整保留全部既有路由） -->
       <van-cell-group inset style="margin-top:12px">
+        <van-cell icon="vip-card-o" title="五档平台会员 · 银票预付" is-link :to="authTo('/mine/vip')" :value="m?.vipPlanCode && m.vipPlanCode !== 'FREE' ? m.vipPlanCode : '0~1980元 · 最优折'" />
         <van-cell icon="idcard" title="实名认证与未成年人保护" is-link :to="authTo('/mine/real-auth')">
           <template #value>
             <van-tag v-if="m?.realAuthStatus === 1" type="success">已实名</van-tag>
@@ -108,6 +109,8 @@
             <span v-else style="color:#c81e1e;font-weight:600">认证领{{ comp.rewardBeans || 100 }}豆</span>
           </template>
         </van-cell>
+        <van-cell icon="records-o" title="电子发票申请" is-link :to="authTo('/mine/invoice')" value="个人 / 企业" />
+        <van-cell icon="service-o" title="投诉举报与封号申诉" is-link :to="authTo('/mine/complaint')" value="24h响应 · 7日申诉" />
         <van-cell v-if="user.ownerBases?.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
         <van-cell v-if="user.agent && comp.modules.promo" icon="share-o" title="代理工作台" is-link to="/mine/agent" :value="user.agent.city" />
         <van-cell v-if="comp.modules.im" icon="chat-o" title="私信 · 好友 · 群组" is-link :to="authTo('/chat')">

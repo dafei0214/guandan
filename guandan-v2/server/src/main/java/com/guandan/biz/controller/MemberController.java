@@ -92,6 +92,9 @@ public class MemberController extends BaseCrudController<GdMemberService, GdMemb
             m.setIsMinor(null);
             m.setRealAuthTime(null);
             m.setRealAuthRewarded(null);
+            m.setSilverBalance(null);
+            m.setVipPlanCode(null);
+            m.setVipExpireTime(null);
             if (m.getRankLevel() != null) {
                 memberBizService.changeRank(m.getId(), m.getRankLevel(), "后台编辑资料修改段位");
                 m.setRankLevel(null);
