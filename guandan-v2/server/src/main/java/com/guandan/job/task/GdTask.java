@@ -27,6 +27,12 @@ public class GdTask {
     private final GdMatchMemberMapper mmMapper;
     private final com.guandan.biz.service.NotifyService notifyService;
     private final com.guandan.system.service.ConfigService configService;
+    private final com.guandan.biz.service.LikeService likeService;
+    private final com.guandan.biz.service.MerchantService merchantService;
+    private final com.guandan.biz.mapper.GdRechargeOrderMapper rechargeMapper;
+    private final com.guandan.biz.mapper.GdGoodsOrderMapper goodsOrderMapper;
+    private final com.guandan.biz.service.CoachService coachService;
+    private final com.guandan.biz.service.ShopService shopService;
 
     /** 约局/赛事/课程状态刷新 */
     public String refreshStatus() {
@@ -54,8 +60,21 @@ public class GdTask {
         int c = orderMapper.update(null, new LambdaUpdateWrapper<GdCardOrder>().eq(GdCardOrder::getPayStatus, 0).lt(GdCardOrder::getCreateTime, now.minusMinutes(30)).set(GdCardOrder::getPayStatus, 2));
         int d = bookingService.expire();
         int g = groupBuyService.expireTeams();
+        int l = likeService.expire();
+        int r = rechargeMapper.update(null, new LambdaUpdateWrapper<com.guandan.biz.entity.GdRechargeOrder>().eq(com.guandan.biz.entity.GdRechargeOrder::getPayStatus, 0)
+                .lt(com.guandan.biz.entity.GdRechargeOrder::getCreateTime, now.minusMinutes(30)).set(com.guandan.biz.entity.GdRechargeOrder::getPayStatus, 2));
+        int o = goodsOrderMapper.update(null, new LambdaUpdateWrapper<com.guandan.biz.entity.GdGoodsOrder>().eq(com.guandan.biz.entity.GdGoodsOrder::getPayStatus, 0)
+                .lt(com.guandan.biz.entity.GdGoodsOrder::getCreateTime, now.minusMinutes(30)).set(com.guandan.biz.entity.GdGoodsOrder::getPayStatus, 2));
         int p = v25BizService.closeExpiredPayOrders();
-        return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个，未成团退款 %d 个团，超时赛事支付单 %d 笔", a, b, c, d, g, p);
+        int k = coachService.expire();
+        int s = shopService.expire();
+        return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个，未成团退款 %d 个团，过期集赞 %d 个，关闭超时充值/商品订单 %d 笔，超时赛事支付单 %d 笔，陪打预约自动处理 %d 笔，商城订单自动处理 %d 笔", a, b, c, d, g, l, r + o, p, k, s);
+    }
+
+    /** 商家月度结算：按上月已核销的商品订单生成结算单 */
+    public String settle() {
+        int n = merchantService.settle(null);
+        return "生成结算单 " + n + " 张";
     }
 
     /** 会员卡续费提醒：剩余次数不足、即将到期各提醒一次（站内消息 + 订阅消息） */

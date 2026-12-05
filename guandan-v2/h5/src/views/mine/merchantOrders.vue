@@ -10,23 +10,24 @@
       <template v-if="tab === 'm'">
         <div v-for="o in mOrders" :key="o.id" class="card card-pad ord">
           <div class="otop">
-            <span class="caption ellipsis"><van-icon name="shop-o" /> {{ o.baseName || '合作基地' }}</span>
+            <span class="caption ellipsis"><van-icon name="shop-o" /> {{ o.merchantName }}<template v-if="o.baseName && !o.merchantName?.startsWith(o.baseName)"> · {{ o.baseName }}</template></span>
             <span class="chip" :class="MS[o.status]?.[1]">{{ MS[o.status]?.[0] || '未知' }}</span>
           </div>
           <div class="omid">
-            <div class="oname">{{ o.itemName }} <span class="caption">×{{ o.quantity }}</span></div>
-            <b class="price">¥{{ Number(o.payAmount || 0).toFixed(2) }}</b>
+            <div class="oname">{{ o.goodsName }} <span class="caption">×{{ o.quantity }}</span></div>
+            <b class="price">¥{{ Number(o.payAmount ?? o.amount ?? 0).toFixed(2) }}</b>
           </div>
-          <div class="footnote">订单号：{{ o.orderNo }} · 下单 {{ fmt(o.createTime, 'MM-DD HH:mm') }}</div>
+          <div class="footnote">订单号：{{ o.orderNo }} · 下单 {{ fmt(o.createTime, 'MM-DD HH:mm') }}<template v-if="Number(o.discountAmount) > 0"> · 券抵扣 ¥{{ Number(o.discountAmount).toFixed(2) }}</template></div>
           <div v-if="o.status === 1" class="footnote">有效期至 {{ fmt(o.expireTime, 'YYYY-MM-DD') }} · 核销码 <b class="code-sm">{{ o.verifyCode }}</b></div>
-          <div v-else-if="o.status === 2" class="footnote">已于 {{ fmt(o.verifyTime, 'MM-DD HH:mm') }} 核销（{{ o.verifyBy || '基地' }}）</div>
+          <div v-else-if="o.status === 2" class="footnote">已于 {{ fmt(o.verifyTime, 'MM-DD HH:mm') }} 核销（{{ o.verifyBy || '商家' }}）</div>
+          <div v-else-if="o.status === 4 && o.refundReason" class="footnote">退款备注：{{ o.refundReason }}</div>
           <div class="oact">
             <van-button v-if="o.status === 1" size="small" round plain @click="refundMerchant(o)">申请退款</van-button>
             <van-button v-if="o.status === 1" size="small" round type="primary" icon="qr" @click="openCode(o)">出示核销码</van-button>
           </div>
         </div>
-        <van-empty v-if="loaded && !mOrders.length" description="暂无商家引流套餐订单，去基地详情逛逛吧">
-          <van-button round size="small" type="primary" @click="$router.push('/bases')">浏览合作基地</van-button>
+        <van-empty v-if="loaded && !mOrders.length" description="暂无商家套餐订单，去周边商家逛逛吧">
+          <van-button round size="small" type="primary" @click="$router.push('/mall')">逛周边商家</van-button>
         </van-empty>
       </template>
 
@@ -58,11 +59,11 @@
     </van-pull-refresh>
 
     <van-popup v-model:show="codePop.show" round closeable style="width:84%;max-width:340px;padding:24px 20px;text-align:center">
-      <div class="pop-title">{{ codePop.item?.itemName }}</div>
-      <div class="caption">{{ codePop.item?.baseName }} · ×{{ codePop.item?.quantity }}</div>
+      <div class="pop-title">{{ codePop.item?.goodsName }}</div>
+      <div class="caption">{{ codePop.item?.merchantName }} · ×{{ codePop.item?.quantity }}</div>
       <img v-if="codePop.qr" :src="codePop.qr" class="qr-img" />
       <div class="big-code">{{ codePop.item?.verifyCode }}</div>
-      <div class="footnote" style="margin-bottom:14px">到店向基地老板出示上方 8 位核销码即可完成核销</div>
+      <div class="footnote" style="margin-bottom:14px">到店向商家或基地馆长出示上方核销码即可完成核销</div>
       <van-button round block plain type="primary" size="small" @click="copy(codePop.item?.verifyCode)">复制核销码</van-button>
     </van-popup>
 
@@ -97,12 +98,21 @@ const refPop = reactive({ show: false, orderNo: '', reason: '' })
 async function load() {
   try {
     const [mr, pr] = await Promise.all([
-      get('/app/v25/my/merchant-orders'),
+      get('/app/mall/orders', { pageNum: 1, pageSize: 100 }),
       get('/app/v25/my/pay-orders')
     ])
-    mOrders.value = mr.data || []
+    mOrders.value = (mr.data?.records || []).map(o => ({ ...o, status: st(o) }))
     pOrders.value = pr.data || []
   } finally { refreshing.value = false; loaded.value = true }
+}
+
+/** 统一商家订单状态：0待支付 1待核销 2已核销 3已过期 4已退款 */
+function st(o) {
+  if (o.payStatus === 3 || o.verifyStatus === 2) return 4
+  if (o.payStatus !== 1) return 0
+  if (o.verifyStatus === 1) return 2
+  if (o.expireTime && new Date(o.expireTime.replace(' ', 'T')) < new Date()) return 3
+  return 1
 }
 
 async function openCode(o) {
@@ -112,8 +122,8 @@ async function openCode(o) {
 }
 
 async function refundMerchant(o) {
-  await showConfirmDialog({ title: '申请退款', message: `确定将「${o.itemName}」（¥${Number(o.payAmount).toFixed(2)}）模拟原路退款吗？` })
-  const r = await post(`/app/v25/merchant/orders/${o.id}/refund`)
+  await showConfirmDialog({ title: '申请退款', message: `确定将「${o.goodsName}」（¥${Number(o.payAmount ?? o.amount).toFixed(2)}）原路退款吗？已用优惠券会退回。` })
+  const r = await post(`/app/mall/orders/${o.id}/refund`, {})
   showSuccessToast(r.msg)
   load()
 }
@@ -150,6 +160,7 @@ onMounted(load)
 <style scoped>
 .ord { display: flex; flex-direction: column; gap: 6px; }
 .otop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.otop .chip { flex-shrink: 0; white-space: nowrap; }
 .omid { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .oname { font-size: 16px; font-weight: 600; flex: 1; min-width: 0; }
 .price { font-size: 18px; color: var(--ios-red); font-variant-numeric: tabular-nums; flex-shrink: 0; }

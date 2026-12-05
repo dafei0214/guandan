@@ -3,7 +3,7 @@
     <NavBar />
     <template v-if="a">
       <div class="hero" :class="'t' + a.activityType">
-        <span class="tag">{{ a.activityType === 1 ? a.groupSize + ' 人成团' : '限时领券' }}</span>
+        <span class="tag">{{ a.activityType === 1 ? a.groupSize + ' 人成团' : a.activityType === 3 ? '集赞解锁' : '限时领券' }}</span>
         <h2>{{ a.name }}</h2>
         <template v-if="a.activityType === 1">
           <div class="price"><small>拼团价 ¥</small>{{ Number(a.groupPrice) }}<del>原价 ¥{{ Number(a.originPrice) }}</del></div>
@@ -11,7 +11,8 @@
         </template>
         <template v-else>
           <div class="price">{{ a.couponName }}</div>
-          <div class="cap">每人限领 {{ a.perLimit }} 张<template v-if="a.remainStock != null"> · 剩余 {{ a.remainStock }} 张</template></div>
+          <div v-if="a.activityType === 3" class="cap">邀请 {{ a.likeTarget }} 位好友点赞即可免费获得 · 每人限 {{ a.perLimit }} 次</div>
+          <div v-else class="cap">每人限领 {{ a.perLimit }} 张<template v-if="a.remainStock != null"> · 剩余 {{ a.remainStock }} 张</template></div>
         </template>
         <div class="cap">{{ fmt(a.startTime, 'M月D日 HH:mm') }} - {{ fmt(a.endTime, 'M月D日 HH:mm') }}</div>
       </div>
@@ -31,12 +32,22 @@
           <div>4. 每位成员可各自选择会员卡适用的基地。</div>
         </div>
       </template>
+      <template v-if="a.activityType === 3">
+        <div class="section-title">集赞规则</div>
+        <div class="card card-pad rules">
+          <div>1. 点击“发起集赞”生成你的集赞页，分享给牌友；</div>
+          <div>2. 每位好友只能为你点赞 1 次，不能给自己点赞；</div>
+          <div>3. 活动结束前集满 {{ a.likeTarget }} 个赞，优惠券自动发到“我的优惠券”；</div>
+          <div>4. 到期未集满则本次集赞失效，可重新发起。</div>
+        </div>
+      </template>
       <div class="section-title">活动说明</div>
       <div class="card card-pad text">{{ a.description || '暂无说明' }}</div>
       <div style="height:80px" />
       <div class="bottom-bar">
         <van-button v-if="a.phase !== 1" round block disabled>{{ a.phase === 0 ? '活动未开始' : '活动已结束' }}</van-button>
         <van-button v-else-if="a.activityType === 1" round block type="primary" @click="pay.open('start', a.id)">¥{{ Number(a.groupPrice) }} 发起拼团</van-button>
+        <van-button v-else-if="a.activityType === 3" round block type="primary" :loading="claiming" @click="startLike">{{ a.myClaimed >= a.perLimit ? '查看我的集赞' : '发起集赞' }}</van-button>
         <van-button v-else-if="a.myClaimed >= a.perLimit" round block disabled>已领取，去“我的优惠券”查看</van-button>
         <van-button v-else round block type="primary" :loading="claiming" :disabled="a.remainStock === 0" @click="claim">{{ a.remainStock === 0 ? '已领完' : '立即领取' }}</van-button>
       </div>
@@ -63,15 +74,20 @@ async function claim() {
   claiming.value = true
   try { const r = await post(`/app/activity/${a.value.id}/claim`); showSuccessToast(r.msg); load() } finally { claiming.value = false }
 }
+async function startLike() {
+  if (!getToken()) return router.push({ path: '/login', query: { redirect: route.fullPath } })
+  claiming.value = true
+  try { const t = (await post(`/app/activity/${a.value.id}/like/start`)).data; router.push('/like/' + t.id) } finally { claiming.value = false }
+}
 onMounted(load)
 </script>
 <style scoped>
 .hero { padding: 20px; color: #fff; }
-.hero.t1 { background: linear-gradient(135deg, #ff3b30, #ff6b5e); } .hero.t2 { background: linear-gradient(135deg, #af52de, #ff2d55); }
+.hero.t1 { background: linear-gradient(135deg, #ff3b30, #ff6b5e); } .hero.t2 { background: linear-gradient(135deg, #af52de, #ff2d55); } .hero.t3 { background: linear-gradient(135deg, #ff9500, #ff2d55); }
 .hero h2 { margin: 8px 0 6px; font-size: 22px; }
 .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.25); }
 .price { font-size: 34px; font-weight: 700; } .price small { font-size: 14px; font-weight: 500; } .price del { font-size: 14px; font-weight: 400; opacity: .75; margin-left: 10px; }
-.hero.t2 .price { font-size: 20px; }
+.hero.t2 .price, .hero.t3 .price { font-size: 20px; }
 .cap { font-size: 13px; opacity: .9; margin-top: 4px; }
 .team { display: flex; align-items: center; gap: 12px; }
 .team .van-button { flex-shrink: 0; white-space: nowrap; }

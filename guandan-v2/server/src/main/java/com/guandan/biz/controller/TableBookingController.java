@@ -83,4 +83,16 @@ public class TableBookingController extends BaseCrudController<GdTableBookingSer
         bookingService.cancel(id, null, reason);
         return R.okMsg("已取消并通知会员");
     }
+
+    @lombok.Data public static class FeeBody { private Integer mode; private java.math.BigDecimal qty; private Integer action; }
+    private final TableFeeService tableFeeService;
+
+    /** 台费结算：生成待支付 / 线下已收 / 免收 */
+    @PutMapping("/fee/{id}")
+    @Perm("@:fee")
+    @Log(title = "牌桌预约·台费结算", type = Log.BizType.UPDATE)
+    public R<GdTableBooking> fee(@PathVariable Long id, @RequestBody FeeBody b) {
+        checkScope(service.getById(id));
+        return R.ok("已结算", tableFeeService.settle(id, null, b.getMode(), b.getQty(), b.getAction() == null ? 1 : b.getAction(), SecurityUtils.get().getNickname()));
+    }
 }

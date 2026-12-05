@@ -7,6 +7,7 @@ import com.guandan.biz.service.*;
 import com.guandan.common.annotation.Anonymous;
 import com.guandan.common.core.PageResult;
 import com.guandan.common.core.R;
+import com.guandan.common.exception.BizException;
 import com.guandan.framework.auth.LoginUser;
 import com.guandan.framework.auth.SecurityUtils;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class AppBookingController {
     private final BookingService bookingService;
+    private final TableFeeService tableFeeService;
     private final GdTableBookingService service;
     private final NameHelper nameHelper;
 
@@ -53,5 +55,12 @@ public class AppBookingController {
         nameHelper.bases(p.getRecords(), GdTableBooking::getBaseId, GdTableBooking::setBaseName);
         bookingService.fillTable(p.getRecords());
         return R.ok(PageResult.of(p));
+    }
+
+    /** 支付台费：channel 1 模拟支付 / 4 余额 */
+    @PostMapping("/{id}/fee/pay")
+    public R<GdTableBooking> payFee(@PathVariable Long id, @RequestParam(defaultValue = "1") int channel) {
+        if (channel != BalanceService.CH_MOCK && channel != BalanceService.CH_BALANCE) throw new BizException("支付方式有误");
+        return R.ok("台费已支付", tableFeeService.pay(id, SecurityUtils.userId(), channel));
     }
 }

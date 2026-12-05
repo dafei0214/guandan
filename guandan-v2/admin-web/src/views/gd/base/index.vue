@@ -30,6 +30,8 @@ const config = {
     { prop: 'longitude', label: '经度', type: 'number', precision: 6, min: -180, max: 180, step: 0.0001, required: true, help: '经纬度可通过地图坐标拾取器获取，如南京新街口 118.784011, 32.040973' },
     { prop: 'latitude', label: '纬度', type: 'number', precision: 6, min: -90, max: 90, step: 0.0001, required: true },
     { prop: 'contact', label: '联系人' }, { prop: 'phone', label: '联系电话' }, { prop: 'businessHours', label: '营业时间', placeholder: '如 10:00-23:00' },
+    { prop: 'feeMode', label: '台费方式', type: 'radio', dict: 'gd_fee_mode', help: '按小时：取牌桌每小时价格；按局：取下方每局价格。到店签到后由馆长结算' },
+    { prop: 'gamePrice', label: '每局台费(元)', type: 'number', min: 0, precision: 2, show: f => f.feeMode === 2 },
     { prop: 'tableCount', label: '牌桌数', type: 'number' },
     { prop: 'bookingSlots', label: '预约时段', placeholder: '如 10:00-14:00,14:00-18:00,18:00-22:00', help: '用户在 H5 按这些时段预约牌桌，逗号分隔；留空使用参数“默认预约时段”。牌桌在“牌桌管理”中维护' },
     { prop: 'ownerId', label: '负责人会员', type: 'member', help: '负责人可在H5“我的-基地核销”为会员扫码核销' },
@@ -41,7 +43,7 @@ const config = {
   detail: [
     { prop: 'id', label: 'ID' }, { prop: 'name', label: '基地名称' }, { prop: 'city', label: '城市' }, { prop: 'address', label: '地址' },
     { prop: 'longitude', label: '经度' }, { prop: 'latitude', label: '纬度' }, { prop: 'contact', label: '联系人' }, { prop: 'phone', label: '电话' },
-    { prop: 'businessHours', label: '营业时间' }, { prop: 'tableCount', label: '牌桌数' }, { prop: 'bookingSlots', label: '预约时段' }, { prop: 'ownerName', label: '负责人' },
+    { prop: 'businessHours', label: '营业时间' }, { prop: 'feeMode', label: '台费方式', dict: 'gd_fee_mode' }, { prop: 'gamePrice', label: '每局台费' }, { prop: 'tableCount', label: '牌桌数' }, { prop: 'bookingSlots', label: '预约时段' }, { prop: 'ownerName', label: '负责人' },
     { prop: 'status', label: '营业状态', dict: 'gd_base_status' }, { prop: 'recommend', label: '首页推荐', dict: 'sys_yes_no' }, { prop: 'source', label: '来源', dict: 'gd_base_source' },
     { prop: 'cover', label: '封面', type: 'image' }, { prop: 'images', label: '场地图片', type: 'images' }, { prop: 'intro', label: '介绍', long: true }
   ],

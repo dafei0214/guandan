@@ -74,13 +74,14 @@ const refreshing = ref(false)
 const today = computed(() => dayjs().format('M月D日') + ' ' + ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][dayjs().day()])
 const quicks = [
   { t: '约搭子', i: 'friends', c: 'linear-gradient(135deg,#ff6b5e,#ff3b30)', to: '/match' },
+  { t: '掼蛋陪打', i: 'service-o', c: 'linear-gradient(135deg,#a78bfa,#5856d6)', to: '/coach' },
   { t: '排行榜', i: 'bar-chart-o', c: 'linear-gradient(135deg,#ffd60a,#ff9500)', to: '/ranking' },
   { t: '会员开通', i: 'vip-card-o', c: 'linear-gradient(135deg,#d4a35a,#a8742f)', to: '/mine/member' },
-  { t: '基地入驻', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mine/apply' },
+  { t: '周边商家', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mall' },
   { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' },
   { t: '拼团开卡', i: 'fire-o', c: 'linear-gradient(135deg,#ff6b8a,#ff2d55)', to: '/activity' },
   { t: '签到领豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
-  { t: '合作基地', i: 'location-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/bases' }
+  { t: '记分本', i: 'records-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/score' }
 ]
 const v25Links = [
   { t: '附近发现', i: 'aim', c: '#ff3b30', to: '/nearby' },
@@ -108,9 +109,9 @@ onMounted(load)
 <style scoped>
 .banner { margin: 4px 16px 0; border-radius: 16px; overflow: hidden; aspect-ratio: 750 / 320; }
 .banner-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.quick { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 14px; padding: 18px 12px 10px; }
+.quick { display: grid; grid-template-columns: repeat(5, 1fr); row-gap: 14px; padding: 18px 8px 10px; }
 .q { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
-.qi { width: 52px; height: 52px; border-radius: 14px; color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0,0,0,.12); }
+.qi { width: 48px; height: 48px; border-radius: 14px; color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0,0,0,.12); }
 .v25-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 2px 16px 8px; }
 .vs-pill { background: var(--ios-card); border-radius: 11px; padding: 8px 4px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
 .live { display: flex; align-items: center; font-size: 14px; margin-top: 6px; }

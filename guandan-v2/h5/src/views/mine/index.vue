@@ -19,7 +19,7 @@
         <div @click="go('/mine/member')"><b>{{ user.cardRemain }}</b><span>剩余次数</span></div>
         <div @click="go('/mine/coupons')"><b>{{ user.couponCount }}</b><span>优惠券</span></div>
         <div @click="go('/mine/points')"><b>{{ m ? m.points : 0 }}</b><span>积分</span></div>
-        <div @click="go('/mine/invite')"><b>{{ user.inviteCount }}</b><span>已邀请</span></div>
+        <div @click="go('/mine/wallet')"><b>{{ m ? Number(m.balance || 0) : 0 }}</b><span>余额</span></div>
       </div>
       <div class="card card-pad sign" @click="go(user.member ? '/mine/tasks' : '/login')">
         <div class="si"><van-icon name="gold-coin" /></div>
@@ -39,7 +39,9 @@
         <van-cell v-if="user.ownerBases.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
         <van-cell icon="chart-trending-o" title="成长档案与年度战报" is-link :to="user.member ? '/mine/growth' : '/login'" value="曲线 · 证书 · 海报" />
         <van-cell icon="bag-o" title="我的订单与核销" is-link :to="user.member ? '/mine/merchant-orders' : '/login'" value="套餐码 · 退费" />
-        <van-cell icon="good-job-o" title="集赞解锁叠加券" is-link to="/activity/likes" value="好友助力" />
+        <van-cell icon="good-job-o" title="集赞领券" is-link to="/activity/likes" value="好友助力" />
+        <van-cell icon="service-o" title="我的陪打预约" is-link :to="user.member ? '/mine/coach-bookings' : '/login'" value="预约 · 评价" />
+        <van-cell icon="medal-o" title="陪打工作台" is-link :to="user.member ? '/mine/coach' : '/login'" value="入驻 · 接单" />
         <van-cell icon="chat-o" title="消息通知" is-link to="/mine/messages"><template #value><van-badge v-if="user.unread" :content="user.unread" /></template></van-cell>
         <van-cell icon="shield-o" title="约局信用分" is-link :to="user.member ? '/mine/credit' : '/login'"><template #value><span :style="{ color: credit >= 90 ? 'var(--ios-green)' : credit >= 80 ? 'var(--ios-orange)' : 'var(--ios-red)' }">{{ user.member ? credit : '' }}</span></template></van-cell>
         <van-cell icon="friends-o" title="我的牌友" is-link :to="user.member ? '/mine/friends' : '/login'" value="关注 · 常约牌友" />
@@ -49,6 +51,7 @@
         <van-cell icon="certificate" title="认证讲师与裁判" is-link to="/instructors" />
         <van-cell icon="add-square" title="俱乐部 / 门店入驻" is-link :to="user.member ? '/mine/org-apply' : '/login'" />
         <van-cell icon="shop-o" title="基地入驻" is-link to="/mine/apply" />
+        <van-cell icon="shop-collect-o" title="商家工作台" label="周边商家入驻、商品核销与结算" is-link to="/mine/merchant" />
         <van-cell icon="location-o" title="合作基地" is-link to="/bases" />
       </van-cell-group>
       <p class="footnote" style="text-align:center;margin:18px 0">倡导健康竞技 · 纯积分段位服务</p>
@@ -70,6 +73,7 @@ const refreshing = ref(false)
 const maskPhone = p => (p ? p.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '')
 const go = to => router.push(to)
 const grids = [
+  { t: '我的钱包', i: 'balance-o', c: 'linear-gradient(135deg,#ffb340,#ff3b30)', to: '/mine/wallet' },
   { t: '核销码', i: 'qr', c: 'linear-gradient(135deg,#ff6b5e,#ff3b30)', to: '/mine/code' },
   { t: '我的约局', i: 'friends-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/match/my' },
   { t: '赛事课程', i: 'flag-o', c: 'linear-gradient(135deg,#7ee08a,#34c759)', to: '/mine/events' },
@@ -81,7 +85,10 @@ const grids = [
   { t: '签到掼豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
   { t: '活动专区', i: 'fire-o', c: 'linear-gradient(135deg,#ff6b8a,#ff2d55)', to: '/activity' },
   { t: '我的拼团', i: 'cluster-o', c: 'linear-gradient(135deg,#ff8a65,#ff5722)', to: '/activity/my' },
-  { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' }
+  { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' },
+  { t: '周边商城', i: 'shop-o', c: 'linear-gradient(135deg,#ff9f0a,#ff6b2c)', to: '/mall' },
+  { t: '套餐订单', i: 'bag-o', c: 'linear-gradient(135deg,#64d2ff,#007aff)', to: '/mine/merchant-orders' },
+  { t: '记分本', i: 'records-o', c: 'linear-gradient(135deg,#7ee08a,#34c759)', to: '/score' }
 ]
 async function refresh() { try { await user.load() } finally { refreshing.value = false } }
 onActivated(refresh)

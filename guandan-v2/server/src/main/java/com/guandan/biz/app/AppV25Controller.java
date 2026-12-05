@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 
 /**
  * 移动端 H5 v2.5 增量聚合接口：
- * 颁奖证书 / 模拟支付与退款 / 俱乐部与门店 / 商家引流套餐与核销 / LBS附近发现 / 选手成长档案 / 讲师裁判IP / 集赞解锁券
+ * 颁奖证书 / 模拟支付与退款 / 俱乐部与门店 / LBS附近发现 / 选手成长档案 / 讲师裁判IP（商家商品已并入 /api/app/mall，集赞已并入 /api/app/activity）
  */
 @RestController
 @RequestMapping("/api/app/v25")
@@ -37,12 +37,9 @@ public class AppV25Controller {
     private final GdOrgMemberService orgMemberService;
     private final GdBaseService baseService;
     private final GdMatchService matchService;
-    private final GdMerchantItemService itemService;
-    private final GdMerchantOrderService merchantOrderService;
     private final GdInstructorService instructorService;
     private final GdCourseService courseService;
     private final GdMemberService memberService;
-    private final GdCouponLikeService likeService;
     private final NameHelper nameHelper;
 
     private Long meOrNull() {
@@ -205,54 +202,6 @@ public class AppV25Controller {
                 .eq(GdOrg::getOwnerMemberId, SecurityUtils.userId()).orderByDesc(GdOrg::getCreateTime)));
     }
 
-    // ==================== 4. 商家引流商品与核销 ====================
-    @Anonymous
-    @GetMapping("/merchant/items")
-    public R<List<GdMerchantItem>> merchantItems(@RequestParam(required = false) Long baseId) {
-        List<GdMerchantItem> list = itemService.list(new LambdaQueryWrapper<GdMerchantItem>()
-                .eq(GdMerchantItem::getStatus, 0)
-                .eq(baseId != null, GdMerchantItem::getBaseId, baseId)
-                .orderByAsc(GdMerchantItem::getSort).orderByDesc(GdMerchantItem::getSoldCount));
-        nameHelper.bases(list, GdMerchantItem::getBaseId, GdMerchantItem::setBaseName);
-        return R.ok(list);
-    }
-
-    @PostMapping("/merchant/orders")
-    public R<GdMerchantOrder> buyItem(@RequestBody Map<String, Object> body) {
-        Long itemId = Long.valueOf(String.valueOf(body.get("itemId")));
-        int qty = body.get("quantity") == null ? 1 : Integer.parseInt(String.valueOf(body.get("quantity")));
-        String remark = body.get("remark") == null ? null : String.valueOf(body.get("remark"));
-        return R.ok("下单成功（模拟支付），已生成到店核销码", v25.buyMerchantItem(itemId, qty, SecurityUtils.userId(), remark));
-    }
-
-    @GetMapping("/my/merchant-orders")
-    public R<List<GdMerchantOrder>> myMerchantOrders() {
-        List<GdMerchantOrder> list = merchantOrderService.list(new LambdaQueryWrapper<GdMerchantOrder>()
-                .eq(GdMerchantOrder::getMemberId, SecurityUtils.userId()).orderByDesc(GdMerchantOrder::getCreateTime));
-        nameHelper.bases(list, GdMerchantOrder::getBaseId, GdMerchantOrder::setBaseName);
-        return R.ok(list);
-    }
-
-    @PostMapping("/merchant/orders/{id}/refund")
-    public R<Void> refundMerchant(@PathVariable Long id) {
-        v25.refundMerchantOrder(id, SecurityUtils.userId(), "会员自助申请退款");
-        return R.okMsg("已模拟原路退款");
-    }
-
-    @PostMapping("/owner/merchant-verify")
-    public R<GdMerchantOrder> ownerVerifyMerchant(@RequestBody Map<String, String> body) {
-        Long uid = SecurityUtils.userId();
-        List<GdBase> myBases = baseService.list(new LambdaQueryWrapper<GdBase>().eq(GdBase::getOwnerId, uid));
-        if (myBases.isEmpty()) throw new BizException(403, "您不是合作基地负责人，无核销权限");
-        String code = body.get("verifyCode");
-        GdMerchantOrder target = merchantOrderService.getOne(new LambdaQueryWrapper<GdMerchantOrder>().eq(GdMerchantOrder::getVerifyCode, code == null ? "" : code.trim().toUpperCase()));
-        if (target == null) throw new BizException("核销码不存在");
-        boolean owns = myBases.stream().anyMatch(b -> b.getId().equals(target.getBaseId()));
-        if (!owns) throw new BizException(403, "该订单不属于您负责的基地");
-        GdMember me = memberService.getById(uid);
-        return R.ok("商家套餐核销成功", v25.verifyMerchantOrder(code, target.getId(), target.getBaseId(), me != null ? me.getNickname() : "基地老板"));
-    }
-
     // ==================== 5. LBS 附近发现（球面距离 + 拒权城市降级） ====================
     @Anonymous
     @GetMapping("/nearby")
@@ -328,34 +277,5 @@ public class AppV25Controller {
         List<GdCourse> courses = courseService.list(new LambdaQueryWrapper<GdCourse>().eq(GdCourse::getInstructorId, id));
         nameHelper.bases(courses, GdCourse::getBaseId, GdCourse::setBaseName);
         return R.ok(Map.of("instructor", ins, "courses", courses));
-    }
-
-    // ==================== 8. 集赞解锁优惠券 ====================
-    @Anonymous
-    @GetMapping("/likes/templates")
-    public R<List<GdCouponTemplate>> likeTemplates() {
-        return R.ok(templateService.list(new LambdaQueryWrapper<GdCouponTemplate>()
-                .eq(GdCouponTemplate::getPlayType, 1).eq(GdCouponTemplate::getStatus, 0)));
-    }
-
-    @GetMapping("/likes/my")
-    public R<List<GdCouponLike>> myLikes() {
-        List<GdCouponLike> list = likeService.list(new LambdaQueryWrapper<GdCouponLike>()
-                .eq(GdCouponLike::getOwnerMemberId, SecurityUtils.userId()).orderByDesc(GdCouponLike::getCreateTime));
-        v25.fillLike(list);
-        return R.ok(list);
-    }
-
-    @PostMapping("/likes/start/{templateId}")
-    public R<GdCouponLike> startLike(@PathVariable Long templateId) {
-        return R.ok("已开启集赞任务，快分享助力码给牌友吧！", v25.startLikeTask(templateId, SecurityUtils.userId()));
-    }
-
-    @PostMapping("/likes/boost")
-    public R<Map<String, Object>> boostLike(@RequestBody Map<String, Object> body) {
-        String code = String.valueOf(body.getOrDefault("shareCode", ""));
-        boolean sim = Boolean.TRUE.equals(body.get("simulate"));
-        String simName = sim ? ("演示牌友" + (new Random().nextInt(90) + 10)) : null;
-        return R.ok(v25.boostLikeTask(code, SecurityUtils.userId(), simName));
     }
 }

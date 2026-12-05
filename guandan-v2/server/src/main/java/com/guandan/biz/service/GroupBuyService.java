@@ -21,7 +21,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class GroupBuyService {
-    public static final int T_ACTIVITY_GROUP = 1, T_ACTIVITY_COUPON = 2;
+    @org.springframework.beans.factory.annotation.Autowired private GdLikeTaskMapper likeTaskMapper;
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy private BalanceService balanceService;
+    public static final int T_ACTIVITY_GROUP = 1, T_ACTIVITY_COUPON = 2, T_ACTIVITY_LIKE = 3;
     public static final int G_OPEN = 0, G_SUCCESS = 1, G_FAILED = 2;
     private final GdActivityMapper activityMapper;
     private final GdGroupTeamMapper teamMapper;
@@ -58,7 +60,9 @@ public class GroupBuyService {
                     a.setCouponName(t.getName()); a.setFreeTimes(t.getFreeTimes()); a.setValidDays(t.getValidDays());
                     a.setRemainStock(t.getTotalCount() == null || t.getTotalCount() < 0 ? -1 : Math.max(0, t.getTotalCount() - (t.getIssuedCount() == null ? 0 : t.getIssuedCount())));
                 }
-                if (memberId != null) a.setMyClaimed(claimed(a, memberId));
+                if (memberId != null) a.setMyClaimed(a.getActivityType() == T_ACTIVITY_LIKE
+                        ? likeTaskMapper.selectCount(new LambdaQueryWrapper<GdLikeTask>().eq(GdLikeTask::getActivityId, a.getId()).eq(GdLikeTask::getMemberId, memberId)).intValue()
+                        : claimed(a, memberId));
             }
         }
     }
@@ -228,6 +232,8 @@ public class GroupBuyService {
                 boolean paid = o.getPayStatus() == 1;
                 orderMapper.update(null, new LambdaUpdateWrapper<GdCardOrder>().eq(GdCardOrder::getId, o.getId())
                         .set(GdCardOrder::getPayStatus, paid ? 3 : 2).set(GdCardOrder::getRemark, (o.getRemark() == null ? "" : o.getRemark() + "；") + (paid ? "未成团，已原路退款" : "未成团，订单关闭")));
+                if (paid && Integer.valueOf(BalanceService.CH_BALANCE).equals(o.getPayChannel()))
+                    balanceService.change(o.getMemberId(), o.getAmount(), BalanceService.T_RETURN, o.getOrderNo(), "拼团未成团退回：" + o.getCardName());
                 if (paid) notifyService.send(o.getMemberId(), NotifyService.TYPE_ACTIVITY, "拼团未成功", "【" + (a == null ? "拼团" : a.getName()) + "】到期未成团，已支付的 ¥" + o.getAmount() + " 已原路退回", t.getId(), true);
             }
         }
