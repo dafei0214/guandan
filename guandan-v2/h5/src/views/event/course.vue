@@ -8,7 +8,7 @@
         <h2>{{ c.name }}</h2>
       </div>
       <van-cell-group inset>
-        <van-cell icon="user-o" title="讲师" :value="c.teacher" />
+        <van-cell icon="user-o" title="讲师" :value="c.teacher + (c.instructorId ? '（官方认证）' : '')" :is-link="!!c.instructorId" :to="c.instructorId ? '/instructor/' + c.instructorId : undefined" />
         <van-cell icon="clock-o" title="开课时间" :value="friendlyTime(c.startTime)" />
         <van-cell icon="notes-o" title="课时" :value="c.hours + ' 课时'" />
         <van-cell icon="location-o" title="上课基地" :value="c.baseName" is-link :to="'/base/' + c.baseId" />

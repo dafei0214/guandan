@@ -31,7 +31,9 @@ const config = {
     { prop: 'latitude', label: '纬度', type: 'number', precision: 6, min: -90, max: 90, step: 0.0001, required: true },
     { prop: 'contact', label: '联系人' }, { prop: 'phone', label: '联系电话' }, { prop: 'businessHours', label: '营业时间', placeholder: '如 10:00-23:00' },
     { prop: 'tableCount', label: '牌桌数', type: 'number' },
-    { prop: 'bookingSlots', label: '预约时段', placeholder: '如 10:00-14:00,14:00-18:00,18:00-22:00', help: '用户在 H5 按这些时段预约牌桌，逗号分隔；留空使用参数“默认预约时段”。牌桌在“牌桌管理”中维护' }, { prop: 'ownerId', label: '负责人会员', type: 'member', help: '负责人可在H5“我的-基地核销”为会员扫码核销' },
+    { prop: 'bookingSlots', label: '预约时段', placeholder: '如 10:00-14:00,14:00-18:00,18:00-22:00', help: '用户在 H5 按这些时段预约牌桌，逗号分隔；留空使用参数“默认预约时段”。牌桌在“牌桌管理”中维护' },
+    { prop: 'ownerId', label: '负责人会员', type: 'member', help: '负责人可在H5“我的-基地核销”为会员扫码核销' },
+    { prop: 'orgId', label: '所属组织', type: 'org', help: '选填：归属俱乐部或连锁门店（一个组织可挂载多个基地）' },
     { prop: 'sort', label: '排序', type: 'number' }, { prop: 'status', label: '营业状态', type: 'radio', dict: 'gd_base_status' },
     { prop: 'recommend', label: '首页推荐', type: 'radio', dict: 'sys_yes_no' }, { prop: 'cover', label: '封面', type: 'image' },
     { prop: 'images', label: '场地图片', type: 'images' }, { prop: 'intro', label: '基地介绍', type: 'textarea' }

@@ -52,11 +52,31 @@ public class AppLiveController {
     }
 
     @Anonymous
+    @GetMapping("/events/{id}/screen")
+    public R<Map<String, Object>> screen(@PathVariable Long id, @RequestParam(required = false) Integer round) {
+        Map<String, Object> m = live(id, round).getData();
+        @SuppressWarnings("unchecked")
+        List<GdEventTable> tables = (List<GdEventTable>) m.get("tables");
+        List<String> broadcasts = new ArrayList<>();
+        for (GdEventTable t : tables) {
+            if (t.getStatus() == EventArrangeService.T_CONFIRMED) {
+                broadcasts.add(t.getTableNo() + " 号桌完赛：" + t.getNamesA() + " " + t.getScoreA() + " : " + t.getScoreB() + " " + t.getNamesB());
+            } else if (t.getStatus() == EventArrangeService.T_SUBMITTED) {
+                broadcasts.add(t.getTableNo() + " 号桌成绩待确认：" + t.getNamesA() + " " + t.getScoreA() + " : " + t.getScoreB() + " " + t.getNamesB());
+            }
+        }
+        m.put("broadcasts", broadcasts);
+        m.put("serverTime", java.time.LocalDateTime.now().toString().replace("T", " ").substring(0, 19));
+        return R.ok(m);
+    }
+
+    @Anonymous
     @GetMapping("/event-table/{id}")
-    public R<Map<String, Object>> table(@PathVariable Long id) {
+    public R<Map<String, Object>> table(@PathVariable Long id, @RequestParam(required = false) String sig) {
         List<GdEventTable> one = new ArrayList<>();
         Map<String, Object> m = new LinkedHashMap<>();
         GdEventTable tb = tableById(id);
+        arrangeService.verifyTableSig(tb, sig);
         GdEvent e = arrangeService.event(tb.getEventId());
         one.add(tb);
         arrangeService.fill(e, one, me());

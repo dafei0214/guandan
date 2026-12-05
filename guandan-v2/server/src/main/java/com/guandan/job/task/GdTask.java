@@ -23,6 +23,7 @@ public class GdTask {
     private final com.guandan.biz.service.BookingService bookingService;
     private final com.guandan.biz.service.BeanService beanService;
     private final com.guandan.biz.service.GroupBuyService groupBuyService;
+    private final com.guandan.biz.service.V25BizService v25BizService;
     private final GdMatchMemberMapper mmMapper;
     private final com.guandan.biz.service.NotifyService notifyService;
     private final com.guandan.system.service.ConfigService configService;
@@ -53,7 +54,8 @@ public class GdTask {
         int c = orderMapper.update(null, new LambdaUpdateWrapper<GdCardOrder>().eq(GdCardOrder::getPayStatus, 0).lt(GdCardOrder::getCreateTime, now.minusMinutes(30)).set(GdCardOrder::getPayStatus, 2));
         int d = bookingService.expire();
         int g = groupBuyService.expireTeams();
-        return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个，未成团退款 %d 个团", a, b, c, d, g);
+        int p = v25BizService.closeExpiredPayOrders();
+        return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个，未成团退款 %d 个团，超时赛事支付单 %d 笔", a, b, c, d, g, p);
     }
 
     /** 会员卡续费提醒：剩余次数不足、即将到期各提醒一次（站内消息 + 订阅消息） */

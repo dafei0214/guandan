@@ -18,6 +18,13 @@
         </div>
         <video v-show="scanning" ref="video" class="video" playsinline muted />
       </div>
+      <div class="card card-pad">
+        <div class="caption" style="margin-bottom:8px">商家引流套餐核销（输入 8 位 MC 开头核销码，如 MC100001）</div>
+        <div class="inp">
+          <van-field v-model="mcCode" maxlength="10" placeholder="MCxxxxxx" class="cf" style="font-size:17px;letter-spacing:2px" @keyup.enter="verifyMerchant" />
+          <van-button round type="success" :disabled="mcCode.trim().length < 6" :loading="mcBusy" @click="verifyMerchant">核销套餐</van-button>
+        </div>
+      </div>
       <template v-if="info">
         <div class="section-title">{{ info.member.nickname }} <span class="caption">{{ info.member.phone }}</span></div>
         <div v-if="info.bookings?.length" class="card card-pad bk">
@@ -66,6 +73,18 @@ import { useUserStore } from '@/store/user'
 import NavBar from '@/components/NavBar.vue'
 const user = useUserStore()
 const bookingId = ref(null), baseId = ref(null), showBase = ref(false), tab = ref('v'), code = ref(''), info = ref(null), times = reactive({})
+const mcCode = ref(''), mcBusy = ref(false)
+async function verifyMerchant() {
+  const c = mcCode.value.trim().toUpperCase()
+  if (!c) return
+  await showConfirmDialog({ title: '确认核销商家套餐', message: `确定核销订单码【${c}】吗？` })
+  mcBusy.value = true
+  try {
+    const r = await post('/app/v25/owner/merchant-verify', { verifyCode: c })
+    showSuccessToast(`已核销：${r.data?.itemName || c}`)
+    mcCode.value = ''
+  } finally { mcBusy.value = false }
+}
 const baseName = computed(() => user.ownerBases.find(b => b.id === baseId.value)?.name || '—')
 const { list, state, onLoad, onRefresh, reset } = useList('/app/owner/records', () => ({ baseId: baseId.value }), 15)
 async function lookup() {

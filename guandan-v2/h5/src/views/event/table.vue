@@ -83,7 +83,7 @@ const tip = computed(() => ({
   view: t.value?.status === 2 ? `成绩已确认${t.value.confirmName ? '（' + t.value.confirmName + ' 确认）' : ''}。` : t.value?.status === 4 ? '本轮轮空，记场分 1。' : '仅本桌选手可以录分。'
 }[mode.value] || ''))
 async function load() {
-  const r = await get('/app/event-table/' + route.params.id)
+  const r = await get('/app/event-table/' + route.params.id, { sig: route.query.sig || undefined })
   t.value = r.data.table; ev.value = r.data.event
   deals.value = (r.data.deals || []).map(d => ({ w: d.w, t: Number(d.t) }))
 }

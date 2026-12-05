@@ -24,6 +24,10 @@ public class GdCouponTemplate extends BaseEntity {
     @ExcelProperty("抵扣次数") private Integer freeTimes;
     @ExcelProperty("有效天数") private Integer validDays;
     @Dict("gd_issue_scene") @ExcelProperty(value = "发放场景", converter = DictConverter.class) private Integer issueScene;
+    @Dict("gd_coupon_play_type") @ExcelProperty(value = "玩法类型", converter = DictConverter.class) private Integer playType;
+    @ExcelProperty("叠加组") private String stackGroup;
+    @ExcelProperty("集赞目标数") private Integer likeTarget;
+    @ExcelProperty("立减金额(元)") private BigDecimal discountAmount;
     @ExcelProperty("发放总量(-1不限)") private Integer totalCount;
     @ExcelProperty("已发放") private Integer issuedCount;
     @ExcelProperty("适用基地ID(空为通用)") private Long baseId;

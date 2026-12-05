@@ -1,9 +1,9 @@
 <template>
   <div class="page no-tab">
-    <NavBar />
+    <NavBar><template #right><span style="font-size:13px;font-weight:600;color:var(--ios-red)" @click="$router.push('/screen/' + $route.params.id)">投屏大屏</span></template></NavBar>
     <template v-if="d">
       <div class="head">
-        <div class="chips"><span class="chip" :class="EVENT_STATUS[e.status][1]">{{ EVENT_STATUS[e.status][0] }}</span><span class="chip blue">{{ d.individual ? '个人赛' : '队伍赛' }}</span><span class="chip">{{ e.format === 2 ? '随机团团转' : '积分编排赛' }}</span></div>
+        <div class="chips"><span class="chip" :class="EVENT_STATUS[e.status][1]">{{ EVENT_STATUS[e.status][0] }}</span><span class="chip blue">{{ d.individual ? '个人赛' : '队伍赛' }}</span><span class="chip">{{ { 1: '积分编排赛', 2: '随机团团转', 3: '单循环(贝格尔表)', 4: '双循环(贝格尔表)', 5: '单败淘汰赛' }[e.format] || '积分编排赛' }}</span><span v-if="e.scoringRuleVersion" class="chip orange">{{ e.scoringRuleVersion }}</span></div>
         <h2>{{ e.name }}</h2>
         <div class="caption">{{ e.baseName }} · 第 {{ e.currentRound || 0 }} / {{ e.totalRounds || '-' }} 轮 · 每 10 秒自动刷新</div>
       </div>

@@ -11,17 +11,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 赛事编排与现场计分。
+ * 赛事编排与现场计分（支持 5 种赛制 + 手动调桌 + HMAC 防串桌签名）。
  * <ul>
- *   <li>计分：6 分制，每副双上 6:0、头游+三游 5:1、头游+末游 4:2；一轮（一桌）小分合计多者胜，场分 胜 2 / 平 1 / 负 0，轮空记场分 1。</li>
- *   <li>编排：首轮随机派位；积分编排赛之后每轮按“场分 → 小分 → 净胜小分”排序，相邻配对并尽量避免重复相遇；随机团团转每轮重新随机。</li>
- *   <li>个人赛每桌 4 人（排序后 1、4 名搭档对 2、3 名），队伍赛每桌 2 队。</li>
- *   <li>录分：本桌任一选手扫码提交每副结果 → 对方选手确认（双人复核），有异议由裁判在后台改判。</li>
+ *   <li>计分：6 分制，每副双上 6:0、头游+三游 5:1、头游+末游 4:2；场分 胜 2 / 平 1 / 负 0，轮空记场分 1。</li>
+ *   <li>赛制：1=积分编排赛(瑞士制)、2=随机团团转、3=单循环(贝格尔表)、4=双循环(贝格尔表)、5=单败淘汰赛(蛇形种子+轮空)。</li>
+ *   <li>桌码防串桌：HMAC-SHA256 签名绑定 eventId:roundNo:tableId。</li>
  * </ul>
  */
 @Service
@@ -29,6 +31,7 @@ import java.util.stream.Collectors;
 public class EventArrangeService {
     public static final int T_WAIT = 0, T_SUBMITTED = 1, T_CONFIRMED = 2, T_DISPUTE = 3, T_BYE = 4;
     public static final int WIN = 2, DRAW = 1, BYE = 1;
+    public static final int FMT_SWISS = 1, FMT_RANDOM = 2, FMT_ROUND_ROBIN = 3, FMT_DOUBLE_RR = 4, FMT_ELIM = 5;
     private final GdEventMapper eventMapper;
     private final GdEventSignupMapper signupMapper;
     private final GdEventTableMapper tableMapper;
@@ -36,7 +39,33 @@ public class EventArrangeService {
     private final GdMemberMapper memberMapper;
     private final MemberBizService memberBizService;
     private final NotifyService notifyService;
+    private final com.guandan.system.service.ConfigService configService;
     private final ObjectMapper objectMapper;
+
+    /** 生成桌牌二维码 HMAC-SHA256 防串桌签名 */
+    public String signTable(Long eventId, Integer roundNo, Long tableId) {
+        String secret = configService.get("gd.table.hmacSecret", "GuandanTableHmac2026V25Secret");
+        String msg = eventId + ":" + roundNo + ":" + tableId;
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] raw = mac.doFinal(msg.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 8; i++) sb.append(String.format("%02x", raw[i]));
+            return sb.toString();
+        } catch (Exception ex) {
+            return Integer.toHexString(msg.hashCode());
+        }
+    }
+
+    /** 校验桌牌签名（如携带 sig 参数则强制验签防串桌） */
+    public void verifyTableSig(GdEventTable t, String sig) {
+        if (sig == null || sig.isBlank()) return;
+        String expected = signTable(t.getEventId(), t.getRoundNo(), t.getId());
+        if (!expected.equalsIgnoreCase(sig.trim())) {
+            throw new BizException(403, "桌牌二维码签名无效或已跨轮次，请重新扫描本轮桌牌码");
+        }
+    }
 
     public GdEvent event(Long id) {
         GdEvent e = eventMapper.selectById(id);
@@ -160,44 +189,116 @@ public class EventArrangeService {
         List<GdEventSignup> list = entries(eventId);
         int per = ind ? 4 : 2;
         if (list.size() < per) throw new BizException("有效报名不足 " + per + (ind ? " 人" : " 队") + "，无法编排");
-        List<Long> order = new ArrayList<>(list.stream().map(GdEventSignup::getId).toList());
-        Collections.shuffle(order);
-        boolean byScore = cur > 0 && !Integer.valueOf(2).equals(e.getFormat());
-        if (byScore) {
-            Map<Long, Integer> pos = new HashMap<>();
-            List<Map<String, Object>> st = standings(e);
-            for (int i = 0; i < st.size(); i++) pos.put((Long) st.get(i).get("signupId"), i);
-            order.sort(Comparator.comparingInt(id -> pos.getOrDefault(id, Integer.MAX_VALUE)));
-        }
-        Map<Long, Set<Long>> met = new HashMap<>();
-        for (GdEventTable t : tables(eventId, null)) {
-            if (t.getSideB() == null) continue;
-            for (Long a : ids(t.getSideA())) for (Long b : ids(t.getSideB())) {
-                met.computeIfAbsent(a, k -> new HashSet<>()).add(b);
-                met.computeIfAbsent(b, k -> new HashSet<>()).add(a);
-            }
-        }
+        int fmt = e.getFormat() == null ? FMT_SWISS : e.getFormat();
         int round = cur + 1, no = 0;
         List<GdEventTable> created = new ArrayList<>();
-        if (ind) {
-            while (order.size() >= 4) {
-                List<Long> g = new ArrayList<>(order.subList(0, 4));
-                order.subList(0, 4).clear();
-                created.add(newTable(eventId, round, ++no, List.of(g.get(0), g.get(3)), List.of(g.get(1), g.get(2))));
+
+        // 赛制 3/4：贝格尔表单循环 / 双循环（适用于队伍赛）
+        if (!ind && (fmt == FMT_ROUND_ROBIN || fmt == FMT_DOUBLE_RR)) {
+            List<Long> arr = new ArrayList<>(list.stream().map(GdEventSignup::getId).toList());
+            Long BYE_ID = -1L;
+            if (arr.size() % 2 == 1) arr.add(BYE_ID);
+            int n = arr.size();
+            int singleRounds = n - 1;
+            int totalAllowed = fmt == FMT_DOUBLE_RR ? singleRounds * 2 : singleRounds;
+            if (round > totalAllowed) throw new BizException("已完成全部 " + totalAllowed + " 轮" + (fmt == FMT_DOUBLE_RR ? "双循环" : "单循环") + "对阵，请结束赛事");
+            boolean reverseSide = round > singleRounds;
+            int rrIdx = (round - 1) % singleRounds;
+            // 贝格尔表顺时针轮转 rrIdx 次（固定 arr[0]）
+            for (int k = 0; k < rrIdx; k++) {
+                Long last = arr.remove(n - 1);
+                arr.add(1, last);
+            }
+            for (int i = 0; i < n / 2; i++) {
+                Long a = reverseSide ? arr.get(n - 1 - i) : arr.get(i);
+                Long b = reverseSide ? arr.get(i) : arr.get(n - 1 - i);
+                if (BYE_ID.equals(a) || BYE_ID.equals(b)) {
+                    Long real = BYE_ID.equals(a) ? b : a;
+                    GdEventTable bye = newTable(eventId, round, ++no, List.of(real), null);
+                    bye.setStatus(T_BYE); bye.setPointA(BYE); bye.setScoreA(0); bye.setRemark("贝格尔表轮空，记场分 " + BYE);
+                    created.add(bye);
+                } else {
+                    created.add(newTable(eventId, round, ++no, List.of(a), List.of(b)));
+                }
+            }
+        } else if (!ind && fmt == FMT_ELIM) {
+            // 赛制 5：单败淘汰赛（首轮按段位/积分种子蛇形排位+轮空；次轮起取上轮胜者晋级）
+            List<Long> alive = new ArrayList<>();
+            if (cur == 0) {
+                Map<Long, Integer> seedScore = new HashMap<>();
+                Set<Long> mids = list.stream().map(GdEventSignup::getMemberId).collect(Collectors.toSet());
+                Map<Long, GdMember> mm = mids.isEmpty() ? Map.of() : memberMapper.selectBatchIds(mids).stream().collect(Collectors.toMap(GdMember::getId, x -> x));
+                for (GdEventSignup s : list) {
+                    GdMember gm = mm.get(s.getMemberId());
+                    seedScore.put(s.getId(), gm == null ? 0 : nz(gm.getRankLevel()) * 10000 + nz(gm.getPoints()));
+                }
+                alive.addAll(list.stream().map(GdEventSignup::getId)
+                        .sorted(Comparator.comparingInt(id -> -seedScore.getOrDefault(id, 0))).toList());
+            } else {
+                for (GdEventTable prev : tables(eventId, cur)) {
+                    if (prev.getStatus() == T_BYE) {
+                        alive.addAll(ids(prev.getSideA()));
+                    } else {
+                        int sa = nz(prev.getScoreA()), sb = nz(prev.getScoreB());
+                        alive.addAll(ids(sa >= sb ? prev.getSideA() : prev.getSideB()));
+                    }
+                }
+                if (alive.size() < 2) throw new BizException("单败淘汰赛已决出冠军，请点击“结束并发放积分”");
+            }
+            int pow2 = 1;
+            while (pow2 < alive.size()) pow2 <<= 1;
+            int byes = pow2 - alive.size();
+            // 种子高位优先享受首轮轮空
+            for (int i = 0; i < byes && i < alive.size(); i++) {
+                GdEventTable bye = newTable(eventId, round, ++no, List.of(alive.get(i)), null);
+                bye.setStatus(T_BYE); bye.setPointA(WIN); bye.setScoreA(0); bye.setRemark("种子轮空直接晋级");
+                created.add(bye);
+            }
+            List<Long> play = new ArrayList<>(alive.subList(Math.min(byes, alive.size()), alive.size()));
+            // 蛇形配对：强对弱避免强强过早相遇
+            int l = 0, r = play.size() - 1;
+            while (l < r) {
+                created.add(newTable(eventId, round, ++no, List.of(play.get(l++)), List.of(play.get(r--))));
             }
         } else {
-            while (order.size() >= 2) {
-                Long a = order.remove(0);
-                int pick = 0;
-                if (byScore) for (int i = 0; i < order.size(); i++) if (!met.getOrDefault(a, Set.of()).contains(order.get(i))) { pick = i; break; }
-                Long b = order.remove(pick);
-                created.add(newTable(eventId, round, ++no, List.of(a), List.of(b)));
+            // 赛制 1（积分编排/瑞士制）& 赛制 2（随机团团转）& 个人赛
+            List<Long> order = new ArrayList<>(list.stream().map(GdEventSignup::getId).toList());
+            Collections.shuffle(order);
+            boolean byScore = cur > 0 && fmt != FMT_RANDOM;
+            if (byScore) {
+                Map<Long, Integer> pos = new HashMap<>();
+                List<Map<String, Object>> st = standings(e);
+                for (int i = 0; i < st.size(); i++) pos.put((Long) st.get(i).get("signupId"), i);
+                order.sort(Comparator.comparingInt(id -> pos.getOrDefault(id, Integer.MAX_VALUE)));
             }
-        }
-        if (!order.isEmpty()) {
-            GdEventTable bye = newTable(eventId, round, ++no, order, null);
-            bye.setStatus(T_BYE); bye.setPointA(BYE); bye.setScoreA(0); bye.setRemark("轮空，记场分 " + BYE);
-            created.add(bye);
+            Map<Long, Set<Long>> met = new HashMap<>();
+            for (GdEventTable t : tables(eventId, null)) {
+                if (t.getSideB() == null) continue;
+                for (Long a : ids(t.getSideA())) for (Long b : ids(t.getSideB())) {
+                    met.computeIfAbsent(a, k -> new HashSet<>()).add(b);
+                    met.computeIfAbsent(b, k -> new HashSet<>()).add(a);
+                }
+            }
+            if (ind) {
+                while (order.size() >= 4) {
+                    List<Long> g = new ArrayList<>(order.subList(0, 4));
+                    order.subList(0, 4).clear();
+                    created.add(newTable(eventId, round, ++no, List.of(g.get(0), g.get(3)), List.of(g.get(1), g.get(2))));
+                }
+            } else {
+                while (order.size() >= 2) {
+                    Long a = order.remove(0);
+                    int pick = 0;
+                    if (byScore) for (int i = 0; i < order.size(); i++) if (!met.getOrDefault(a, Set.of()).contains(order.get(i))) { pick = i; break; }
+                    Long b = order.remove(pick);
+                    created.add(newTable(eventId, round, ++no, List.of(a), List.of(b)));
+                }
+            }
+            if (!order.isEmpty()) {
+                GdEventTable bye = newTable(eventId, round, ++no, order, null);
+                bye.setStatus(T_BYE); bye.setPointA(BYE); bye.setScoreA(0); bye.setRemark("轮空，记场分 " + BYE);
+                created.add(bye);
+            }
         }
         created.forEach(tableMapper::insert);
         GdEvent u = new GdEvent();
@@ -233,6 +334,28 @@ public class EventArrangeService {
         tableMapper.delete(new LambdaQueryWrapper<GdEventTable>().eq(GdEventTable::getEventId, eventId).eq(GdEventTable::getRoundNo, cur));
         eventMapper.update(null, new LambdaUpdateWrapper<GdEvent>().eq(GdEvent::getId, eventId).set(GdEvent::getCurrentRound, cur - 1));
         return cur - 1;
+    }
+
+    /** 手动调桌：互换两桌的桌号，或互换两桌的对阵 B 方 */
+    @Transactional(rollbackFor = Exception.class)
+    public void swapTables(Long tableIdA, Long tableIdB, String mode, String operator) {
+        if (tableIdA == null || tableIdB == null || tableIdA.equals(tableIdB)) throw new BizException("请选择两张不同的对阵桌");
+        GdEventTable a = table(tableIdA), b = table(tableIdB);
+        if (!a.getEventId().equals(b.getEventId()) || !a.getRoundNo().equals(b.getRoundNo()))
+            throw new BizException("仅支持在同一赛事的同一轮次内调桌");
+        if ("sideB".equalsIgnoreCase(mode)) {
+            if (a.getStatus() == T_CONFIRMED || b.getStatus() == T_CONFIRMED || a.getStatus() == T_BYE || b.getStatus() == T_BYE)
+                throw new BizException("已确认成绩或轮空桌不可交换对手");
+            String tmp = a.getSideB(); a.setSideB(b.getSideB()); b.setSideB(tmp);
+            a.setRemark("手动调桌交换对手（" + operator + "）");
+            b.setRemark("手动调桌交换对手（" + operator + "）");
+        } else {
+            Integer tmpNo = a.getTableNo(); a.setTableNo(b.getTableNo()); b.setTableNo(tmpNo);
+            a.setRemark("手动调整桌号（" + operator + "）");
+            b.setRemark("手动调整桌号（" + operator + "）");
+        }
+        tableMapper.updateById(a);
+        tableMapper.updateById(b);
     }
 
     // ---------------- 计分 ----------------

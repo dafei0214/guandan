@@ -16,6 +16,11 @@
           <span>{{ q.t }}</span>
         </div>
       </div>
+      <div class="v25-strip">
+        <div v-for="s in v25Links" :key="s.t" class="vs-pill" @click="go(s.to)">
+          <van-icon :name="s.i" :color="s.c" size="16" /><span>{{ s.t }}</span>
+        </div>
+      </div>
       <div v-if="data.recruiting" class="card card-pad live" @click="$router.push('/match')">
         <span class="dot" /> <b>{{ data.recruiting }}</b>&nbsp;个约局正在招募搭子 <van-icon name="arrow" class="ml" />
       </div>
@@ -77,6 +82,12 @@ const quicks = [
   { t: '签到领豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
   { t: '合作基地', i: 'location-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/bases' }
 ]
+const v25Links = [
+  { t: '附近发现', i: 'aim', c: '#ff3b30', to: '/nearby' },
+  { t: '俱乐部/门店', i: 'cluster-o', c: '#007aff', to: '/orgs' },
+  { t: '名师裁判', i: 'certificate', c: '#ff9500', to: '/instructors' },
+  { t: '集赞领券', i: 'good-job-o', c: '#34c759', to: '/activity/likes' }
+]
 const go = to => router.push(to)
 function openBanner(b) {
   if (b.linkType === 1) router.push('/event/' + b.linkValue)
@@ -100,6 +111,8 @@ onMounted(load)
 .quick { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 14px; padding: 18px 12px 10px; }
 .q { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
 .qi { width: 52px; height: 52px; border-radius: 14px; color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0,0,0,.12); }
+.v25-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 2px 16px 8px; }
+.vs-pill { background: var(--ios-card); border-radius: 11px; padding: 8px 4px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
 .live { display: flex; align-items: center; font-size: 14px; margin-top: 6px; }
 .live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ios-green); margin-right: 8px; box-shadow: 0 0 0 4px rgba(52,199,89,.2); }
 .live b { color: var(--ios-red); }

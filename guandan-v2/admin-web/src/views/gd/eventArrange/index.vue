@@ -9,7 +9,8 @@
       <template v-if="ev">
         <div class="chips">
           <span class="chip">{{ board.individual ? '个人赛 · 每桌4人' : '队伍赛 · 每桌2队' }}</span>
-          <span class="chip">{{ ev.format === 2 ? '随机团团转' : '积分编排赛' }}</span>
+          <span class="chip">{{ FMT_MAP[ev.format] || '积分编排赛' }}</span>
+          <span v-if="ev.scoringRuleVersion" class="chip">规则 {{ ev.scoringRuleVersion }}</span>
           <span class="chip">第 {{ ev.currentRound || 0 }} / {{ ev.totalRounds || '-' }} 轮</span>
           <span class="chip">有效报名 {{ board.entryCount }}</span>
           <DictTag type="gd_event_status" :value="ev.status" />
@@ -17,8 +18,11 @@
         <div class="spacer" />
         <HelpTip :width="380" content="计分规则（6 分制）：每副双上 6:0、头游+三游 5:1、头游+末游 4:2；本桌小分合计多者胜，场分 胜2/平1/负0，轮空记场分1。排名依次比较 场分 → 小分 → 净胜小分 → 胜轮数。编排：首轮随机派位，积分编排赛之后按排名相邻配对并避免重复相遇。选手扫描桌牌二维码录分，对方选手确认后生效；有异议由裁判在此改判。" />
         <el-button v-if="hasPerm('gd:eventArrange:arrange')" icon="Setting" :disabled="ev.status >= 2" @click="openSetting">赛制设置</el-button>
+        <el-button v-if="hasPerm('gd:eventArrange:arrange')" icon="Switch" :disabled="(board.tables?.length || 0) < 2 || ev.status >= 2" @click="openSwap">手动调桌</el-button>
         <el-button icon="Postcard" :disabled="!board.tables?.length" @click="qrVisible = true">桌牌二维码</el-button>
-        <el-button icon="Monitor" @click="openLive">现场大屏</el-button>
+        <el-button icon="Monitor" @click="openScreen">横屏大屏</el-button>
+        <el-button icon="DataLine" @click="openLive">实时榜</el-button>
+        <el-button v-if="hasPerm('gd:award:add') && ev.status === 2" type="warning" icon="Medal" @click="autoAward">一键颁奖发证</el-button>
         <el-button v-if="hasPerm('gd:eventArrange:arrange')" plain type="warning" icon="RefreshLeft" :disabled="!ev.currentRound || ev.status >= 2" @click="undo">撤销本轮</el-button>
         <el-button v-if="hasPerm('gd:eventArrange:arrange')" type="primary" icon="Operation" :disabled="ev.status >= 2" @click="next">编排第 {{ (ev.currentRound || 0) + 1 }} 轮</el-button>
         <el-button v-if="hasPerm('gd:eventArrange:finish')" type="success" icon="Trophy" :disabled="!ev.currentRound || ev.status >= 2" @click="finish">结束并发放积分</el-button>
@@ -97,7 +101,13 @@
           <el-radio-group v-model="setting.playMode" :disabled="!!ev?.currentRound"><el-radio :value="1">个人赛（每桌4人）</el-radio><el-radio :value="2">队伍赛（每桌2队）</el-radio></el-radio-group>
         </el-form-item>
         <el-form-item label="赛制">
-          <el-radio-group v-model="setting.format"><el-radio :value="1">积分编排赛</el-radio><el-radio :value="2">随机团团转</el-radio></el-radio-group>
+          <el-select v-model="setting.format" style="width:100%">
+            <el-option :value="1" label="积分编排赛（瑞士制）" />
+            <el-option :value="2" label="随机团团转" />
+            <el-option :value="3" label="单循环（贝格尔表 · 队伍赛）" />
+            <el-option :value="4" label="双循环（贝格尔表 · 队伍赛）" />
+            <el-option :value="5" label="单败淘汰赛（蛇形种子+轮空）" />
+          </el-select>
         </el-form-item>
         <el-form-item label="总轮数"><el-input-number v-model="setting.totalRounds" :min="1" :max="20" /></el-form-item>
       </el-form>
@@ -107,8 +117,34 @@
       </template>
     </el-dialog>
 
+    <!-- 手动调桌 -->
+    <el-dialog v-model="swap.visible" title="手动调桌（同轮次）" width="520px" :close-on-click-modal="false">
+      <el-form label-width="92px">
+        <el-form-item label="调桌方式">
+          <el-radio-group v-model="swap.mode">
+            <el-radio value="tableNo">互换两桌桌号</el-radio>
+            <el-radio value="sideB">交换两桌 B 方对手</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="第一张桌">
+          <el-select v-model="swap.tableIdA" style="width:100%">
+            <el-option v-for="t in board.tables || []" :key="t.id" :value="t.id" :label="`${t.tableNo}号桌：${t.namesA} vs ${t.namesB}`" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="第二张桌">
+          <el-select v-model="swap.tableIdB" style="width:100%">
+            <el-option v-for="t in board.tables || []" :key="t.id" :value="t.id" :label="`${t.tableNo}号桌：${t.namesA} vs ${t.namesB}`" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="swap.visible = false">取消</el-button>
+        <el-button type="primary" @click="doSwap">确认调桌</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 桌牌二维码 -->
-    <el-dialog v-model="qrVisible" :title="`第 ${round} 轮桌牌二维码（选手扫码录分）`" width="860px" draggable>
+    <el-dialog v-model="qrVisible" :title="`第 ${round} 轮桌牌二维码（HMAC签名防串桌 · A4打印）`" width="860px" :close-on-click-modal="false" draggable>
       <div class="qrs" id="qr-print">
         <div v-for="t in board.tables?.filter(x => x.status !== 4)" :key="t.id" class="qr">
           <img :src="qrMap[t.id]" alt="" />
@@ -136,7 +172,8 @@ import DictTag from '@/components/DictTag.vue'
 import HelpTip from '@/components/HelpTip.vue'
 
 const TYPES = [{ v: 1, l: '双上（6:0）' }, { v: 2, l: '头游+三游（5:1）' }, { v: 3, l: '头游+末游（4:2）' }]
-const H5 = import.meta.env.VITE_H5_BASE || location.origin + '/h5/'
+const FMT_MAP = { 1: '积分编排赛', 2: '随机团团转', 3: '单循环(贝格尔)', 4: '双循环(贝格尔)', 5: '单败淘汰赛' }
+const H5 = import.meta.env.VITE_H5_BASE || (location.port === '5173' ? location.origin.replace(':5173', ':5174') + '/h5/' : location.origin + '/h5/')
 const route = useRoute()
 const events = ref([]), eventId = ref(null), board = ref({}), round = ref(0), auto = ref(true), qrVisible = ref(false), qrMap = ref({})
 const ev = computed(() => board.value.event)
@@ -178,6 +215,20 @@ async function finish() {
   ElMessage.success(r.msg); load(); loadEvents()
 }
 function openLive() { window.open(`${H5}#/event/${eventId.value}/live`, '_blank') }
+function openScreen() { window.open(`${H5}#/screen/${eventId.value}`, '_blank') }
+async function autoAward() {
+  const r = await post(`/admin/gd/award/auto/${eventId.value}`)
+  ElMessage.success(r.msg || '发奖完成')
+}
+const swap = reactive({ visible: false, mode: 'tableNo', tableIdA: null, tableIdB: null })
+function openSwap() {
+  const ts = board.value.tables || []
+  Object.assign(swap, { visible: true, mode: 'tableNo', tableIdA: ts[0]?.id || null, tableIdB: ts[1]?.id || null })
+}
+async function doSwap() {
+  const r = await put('/admin/gd/eventArrange/swap', { tableIdA: swap.tableIdA, tableIdB: swap.tableIdB, mode: swap.mode })
+  ElMessage.success(r.msg); swap.visible = false; load()
+}
 
 const judge = reactive({ visible: false, t: null, mode: 'deals', deals: [], scoreA: 0, scoreB: 0, remark: '', saving: false })
 const calc = computed(() => {
@@ -212,7 +263,10 @@ async function saveSetting() {
 watch(qrVisible, async v => {
   if (!v) return
   const m = {}
-  for (const t of board.value.tables || []) m[t.id] = await QRCode.toDataURL(`${H5}#/event/table/${t.id}`, { width: 220, margin: 1 })
+  for (const t of board.value.tables || []) {
+    const sig = board.value.tableSigs?.[t.id] || ''
+    m[t.id] = await QRCode.toDataURL(`${H5}#/event/table/${t.id}${sig ? '?sig=' + sig : ''}`, { width: 220, margin: 1 })
+  }
   qrMap.value = m
 })
 function printQr() {

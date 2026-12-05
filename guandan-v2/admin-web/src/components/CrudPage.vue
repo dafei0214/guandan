@@ -176,7 +176,7 @@ import RemoteSelect from './RemoteSelect.vue'
 
 const props = defineProps({ config: { type: Object, required: true } })
 const config = props.config
-const remoteKinds = ['member', 'base', 'event', 'course', 'match', 'cardType', 'couponTemplate', 'role']
+const remoteKinds = ['member', 'base', 'event', 'course', 'match', 'cardType', 'couponTemplate', 'org', 'instructor', 'role']
 const foldCount = config.foldCount || 4
 
 const allDict = [...(config.columns || []), ...(config.search || []), ...(config.form || []), ...(config.detail || [])].map(f => f.dict).filter(Boolean)

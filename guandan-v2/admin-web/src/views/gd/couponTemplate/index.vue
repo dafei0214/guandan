@@ -30,7 +30,10 @@ const config = {
   search: [{ prop: 'name', label: '券名称' }, { prop: 'issueScene', label: '发放场景', type: 'dict', dict: 'gd_issue_scene' }, { prop: 'status', label: '状态', type: 'dict', dict: 'sys_normal_disable' }],
   columns: [
     { prop: 'id', label: 'ID', link: true, minWidth: 60 }, { prop: 'name', label: '券名称', link: true, minWidth: 150 }, { prop: 'couponType', label: '类型', dict: 'gd_coupon_type' },
-    { prop: 'freeTimes', label: '抵扣次数', minWidth: 90 }, { prop: 'validDays', label: '有效天数', minWidth: 90 }, { prop: 'issueScene', label: '发放场景', dict: 'gd_issue_scene', minWidth: 140 },
+    { prop: 'freeTimes', label: '抵扣次数', minWidth: 90 }, { prop: 'validDays', label: '有效天数', minWidth: 90 }, { prop: 'issueScene', label: '发放场景', dict: 'gd_issue_scene', minWidth: 130 },
+    { prop: 'playType', label: '玩法', dict: 'gd_coupon_play_type', minWidth: 92 },
+    { prop: 'stackGroup', label: '叠加组', minWidth: 100 },
+    { prop: 'discountAmount', label: '报名立减', minWidth: 88, formatter: r => (Number(r.discountAmount) > 0 ? `¥${r.discountAmount}` : '-') },
     { prop: 'totalCount', label: '发放/总量', formatter: r => `${r.issuedCount}/${r.totalCount < 0 ? '不限' : r.totalCount}`, minWidth: 100 },
     { prop: 'beanPrice', label: '掼豆兑换价', minWidth: 100, formatter: r => (r.beanPrice > 0 ? r.beanPrice + ' 豆' : '-') },
     { prop: 'baseName', label: '适用基地', sortable: false, minWidth: 150 }, { prop: 'status', label: '状态', dict: 'sys_normal_disable', minWidth: 80 }, { prop: 'createTime', label: '创建时间', minWidth: 160 }
@@ -38,12 +41,16 @@ const config = {
   form: [
     { prop: 'name', label: '券名称', required: true }, { prop: 'couponType', label: '券类型', type: 'dict', dict: 'gd_coupon_type' },
     { prop: 'freeTimes', label: '抵扣次数', type: 'number', min: 1 }, { prop: 'validDays', label: '有效天数', type: 'number', min: 1 },
-    { prop: 'issueScene', label: '发放场景', type: 'dict', dict: 'gd_issue_scene', required: true }, { prop: 'totalCount', label: '发放总量', type: 'number', min: -1, help: '-1 表示不限量' },
+    { prop: 'issueScene', label: '发放场景', type: 'dict', dict: 'gd_issue_scene', required: true }, { prop: 'playType', label: '玩法类型', type: 'dict', dict: 'gd_coupon_play_type', help: '集赞解锁券会展示在 H5 集赞领券专区' },
+    { prop: 'stackGroup', label: '叠加组', placeholder: '如 LIKE_GROUP / INVITE_GROUP', help: '同组互斥，不同组可在赛事报名时叠加抵扣' },
+    { prop: 'likeTarget', label: '集赞目标数', type: 'number', min: 0, max: 100, help: '仅玩法为“集赞解锁”时生效' },
+    { prop: 'discountAmount', label: '报名立减(元)', type: 'number', min: 0, precision: 2, help: '用于收费赛事报名费抵扣' },
+    { prop: 'totalCount', label: '发放总量', type: 'number', min: -1, help: '-1 表示不限量' },
     { prop: 'baseId', label: '适用基地', type: 'base', help: '不选表示全部合作基地通用' },
     { prop: 'beanPrice', label: '掼豆兑换价', type: 'number', min: 0, help: '大于 0 时上架到 H5“掼豆兑换”，会员用掼豆兑换；0 表示不可兑换' }, { prop: 'status', label: '状态', type: 'radio', dict: 'sys_normal_disable' },
     { prop: 'description', label: '使用说明', type: 'textarea' }
   ],
-  defaults: { beanPrice: 0, couponType: 1, freeTimes: 1, validDays: 30, issueScene: 4, totalCount: -1, status: 0 },
+  defaults: { beanPrice: 0, couponType: 1, freeTimes: 1, validDays: 30, issueScene: 4, playType: 0, stackGroup: 'DEFAULT', likeTarget: 0, discountAmount: 0, totalCount: -1, status: 0 },
   actions: [{ label: '发放', perm: 'gd:couponTemplate:issue', show: r => r.status === 0, click: r => { issue.templateId = r.id; issue.name = r.name; issue.memberIds = []; issueVisible.value = true } }]
 }
 </script>
