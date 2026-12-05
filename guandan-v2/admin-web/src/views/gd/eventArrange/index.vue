@@ -35,6 +35,8 @@
               <el-dropdown-item command="paper" :disabled="!board.tables?.length">打印纸质记录表 (A4)</el-dropdown-item>
               <el-dropdown-item command="qr" :disabled="!board.tables?.length">桌牌二维码 (A4)</el-dropdown-item>
               <el-dropdown-item command="dualQr">双二维码（选手+裁判）</el-dropdown-item>
+              <el-dropdown-item command="exportInd" :disabled="!board.standings?.length" divided>导出 6 因子总榜 (CSV)</el-dropdown-item>
+              <el-dropdown-item command="exportTeam" :disabled="!board.teamStandings?.length">导出团体榜 (CSV)</el-dropdown-item>
               <el-dropdown-item command="live" divided>打开 H5 实时榜</el-dropdown-item>
               <el-dropdown-item v-if="hasPerm('gd:award:add') && ev.status === 2" command="award">一键颁奖发证</el-dropdown-item>
             </el-dropdown-menu>
@@ -577,6 +579,8 @@ async function onMore(cmd) {
   } else if (cmd === 'paper') printPaperSheet()
   else if (cmd === 'qr') qrVisible.value = true
   else if (cmd === 'dualQr') openDualQr()
+  else if (cmd === 'exportInd') exportCsv('ind')
+  else if (cmd === 'exportTeam') exportCsv('team')
   else if (cmd === 'live') window.open(`${H5}#/event/${eventId.value}/live`, '_blank')
   else if (cmd === 'award') {
     const r = await post(`/admin/gd/award/auto/${eventId.value}`)
@@ -779,6 +783,27 @@ async function openDualQr() {
   dualQr.visible = true
 }
 function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
+function exportCsv(kind) {
+  const csvCell = v => `"${String(v ?? '').replace(/"/g, '""')}"`
+  let headers, rows, suffix
+  if (kind === 'team') {
+    headers = ['名次', '单位/俱乐部', '计入/总对数', '总场分', '总级差', '总升级数', '总对手分', '计入选手明细']
+    rows = (board.value.teamStandings || []).map(r => [r.rank, r.unitName, `${r.counted}/${r.pairCount}`, r.point, r.net, r.score, r.opponent, r.detail])
+    suffix = '团体榜'
+  } else {
+    headers = ['名次', '编号', '选手/搭档', '所属单位', '场分', '级差分', '升级数', '对手分', '累计分', '胜轮', '已赛轮', '场分微调', '级差微调']
+    rows = (board.value.standings || []).map(r => [r.rank, r.fixedNo, r.name, r.unitName, r.point, r.net, r.score, r.opponent, r.cumul, r.wins, r.played, r.adjPoint, r.adjNet])
+    suffix = '6因子总榜'
+  }
+  const content = '\uFEFF' + [headers, ...rows].map(line => line.map(csvCell).join(',')).join('\r\n')
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `${ev.value?.name || '赛事'}_${suffix}_第${round.value || 0}轮.csv`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  ElMessage.success(`已导出${suffix} CSV`)
+}
 function printPaperSheet() {
   const deals = Math.min(18, Math.max(4, Number(ev.value?.dealsPerRound || 9)))
   const cols = Array.from({ length: deals }, (_, i) => `<th>第${i + 1}副</th>`).join('')

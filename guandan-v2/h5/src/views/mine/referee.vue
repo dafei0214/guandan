@@ -2,7 +2,10 @@
   <div class="page no-tab ref-page">
     <NavBar title="裁判工作台">
       <template #right>
-        <van-icon v-if="curId" name="tv-o" size="20" color="var(--ios-red)" @click="openScreen('board')" />
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="font-size:12px;font-weight:700;color:#4338ca" @click="$router.push('/ai?scene=referee')">AI查判罚</span>
+          <van-icon v-if="curId" name="tv-o" size="20" color="var(--ios-red)" @click="openScreen('board')" />
+        </div>
       </template>
     </NavBar>
 
@@ -142,6 +145,8 @@
               <van-cell icon="clock-o" title="赛场倒计时大屏" :label="`默认 ${board.event?.roundMinutes || 50} 分钟 · 可调字体与配色`" is-link @click="openScreen('timer')" />
               <van-cell icon="gift-o" title="现场抽奖大屏" label="自动同步已签到选手与工作人员池" is-link @click="openScreen('lottery')" />
               <van-cell icon="flag-o" title="开幕式资源投屏" label="国旗 / 国歌 / 宣誓词 / 规则 / 承诺书" is-link @click="openScreen('ceremony')" />
+              <van-cell icon="warning-o" title="查本轮同单位对战冲突" label="检测同俱乐部/单位是否同桌相碰" is-link @click="checkConflicts" />
+              <van-cell icon="chat-o" title="AI 裁判判罚秒查" label="国标试行 vs 国际版 39 条双口径实时对照" is-link to="/ai?scene=referee" />
               <van-cell icon="share-o" title="复制实时战报链接" label="发送至微信群供选手实时查桌查分" is-link @click="copyLiveUrl" />
             </van-cell-group>
           </div>
@@ -174,7 +179,8 @@
       </div>
 
       <div class="segment" style="margin:10px 0">
-        <div :class="{ on: jg.mode === 'level' }" @click="jg.mode = 'level'">级数快选 (2~A+)</div>
+        <div :class="{ on: jg.mode === 'level' }" @click="jg.mode = 'level'">级数 (2~A+)</div>
+        <div :class="{ on: jg.mode === 'deals' }" @click="jg.mode = 'deals'">逐副 (6分制)</div>
         <div :class="{ on: jg.mode === 'total' }" @click="jg.mode = 'total'">直接小分</div>
       </div>
 
@@ -183,6 +189,18 @@
         <div class="lv-grid"><button v-for="lv in LEVELS" :key="'a' + lv" type="button" :class="{ on: jg.levelA === lv }" @click="jg.levelA = lv">{{ lv }}</button></div>
         <div class="lbl">B 方级数（打过A选A+）</div>
         <div class="lv-grid"><button v-for="lv in LEVELS" :key="'b' + lv" type="button" :class="{ on: jg.levelB === lv }" @click="jg.levelB = lv">{{ lv }}</button></div>
+      </template>
+      <template v-else-if="jg.mode === 'deals'">
+        <div v-for="(d, i) in jg.deals" :key="i" style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:12px">
+          <span style="width:42px;color:var(--ios-text-2)">第{{ i + 1 }}副</span>
+          <button type="button" class="mini-tg" :class="{ on: d.w === 'A' }" @click="d.w = 'A'">A胜</button>
+          <button type="button" class="mini-tg" :class="{ on: d.w === 'B' }" @click="d.w = 'B'">B胜</button>
+          <select v-model.number="d.t" style="flex:1;height:28px;border-radius:6px;border:1px solid var(--ios-sep);background:var(--ios-card);color:var(--ios-text);padding:0 6px">
+            <option :value="1">双上 (6:0)</option><option :value="2">头+三 (5:1)</option><option :value="3">头+末 (4:2)</option>
+          </select>
+          <van-icon name="delete-o" color="#dc2626" size="16" @click="jg.deals.splice(i, 1)" />
+        </div>
+        <van-button size="mini" plain type="primary" icon="plus" @click="jg.deals.push({ w: 'A', t: 1 })">添加一副</van-button>
       </template>
       <div v-else class="sc-inputs">
         <div><span>A 方小分</span><van-stepper v-model="jg.scoreA" min="0" max="999" /></div>
@@ -269,24 +287,39 @@ async function copyLiveUrl() {
   const url = `${location.origin}${location.pathname}#/event/${curId.value}/live`
   try { await navigator.clipboard.writeText(url); showSuccessToast('已复制实时榜链接') } catch { showToast(url) }
 }
+async function checkConflicts() {
+  if (!round.value) return showToast('尚未编排轮次')
+  const r = await get(`/app/referee/events/${curId.value}/conflicts`, { round: round.value })
+  const hits = r.data || []
+  if (!hits.length) showSuccessToast(`第 ${round.value} 轮无同单位对战冲突`)
+  else showConfirmDialog({ title: `发现 ${hits.length} 桌同单位对战`, message: hits.map(h => `${h.tableNo}号桌(${h.unit})：${h.namesA} vs ${h.namesB}`).join('\n'), showCancelButton: false })
+}
 async function unlockTable(t) {
   const r = await post(`/app/referee/tables/${t.id}/unlock`)
   showSuccessToast(r.msg); loadBoard()
 }
 
 const jg = reactive({
-  show: false, t: null, mode: 'level', levelA: '6', levelB: '2', scoreA: 0, scoreB: 0,
+  show: false, t: null, mode: 'level', deals: [{ w: 'A', t: 1 }], levelA: '6', levelB: '2', scoreA: 0, scoreB: 0,
   penaltyA: 0, penaltyB: 0, adjPointA: 0, adjPointB: 0, adjNetA: 0, adjNetB: 0,
   lock: true, remark: '', saving: false
 })
 const previewScore = computed(() => {
   if ([1, 2, 6].includes(jg.penaltyA) && jg.penaltyB === 0) return [2, 6]
   if ([1, 2, 6].includes(jg.penaltyB) && jg.penaltyA === 0) return [6, 2]
+  if (jg.mode === 'deals') {
+    let a = 0, b = 0
+    for (const d of jg.deals) { const w = 7 - d.t, l = d.t - 1; if (d.w === 'A') { a += w; b += l } else { b += w; a += l } }
+    return [a, b]
+  }
   return jg.mode === 'level' ? [lvScore(jg.levelA), lvScore(jg.levelB)] : [jg.scoreA || 0, jg.scoreB || 0]
 })
 function openJudge(t) {
+  let ds = []
+  try { ds = t.deals ? JSON.parse(t.deals) : [] } catch { ds = [] }
   Object.assign(jg, {
-    show: true, t, mode: t.levelA || t.levelB || t.scoreA == null ? 'level' : 'total',
+    show: true, t, mode: t.levelA || t.levelB ? 'level' : (ds.length ? 'deals' : (t.scoreA == null ? 'level' : 'total')),
+    deals: ds.length ? ds.map(d => ({ w: d.w, t: Number(d.t) })) : [{ w: 'A', t: 1 }],
     levelA: t.levelA || '6', levelB: t.levelB || '2', scoreA: t.scoreA || 0, scoreB: t.scoreB || 0,
     penaltyA: t.penaltyA || 0, penaltyB: t.penaltyB || 0,
     adjPointA: Number(t.adjPointA || 0), adjPointB: Number(t.adjPointB || 0),
@@ -309,6 +342,7 @@ async function submitJudge() {
     const autoForfeit = ([1, 2, 6].includes(jg.penaltyA) && jg.penaltyB === 0) || ([1, 2, 6].includes(jg.penaltyB) && jg.penaltyA === 0)
     if (!autoForfeit) {
       if (jg.mode === 'level') { body.levelA = jg.levelA; body.levelB = jg.levelB }
+      else if (jg.mode === 'deals') { body.deals = jg.deals }
       else { body.scoreA = jg.scoreA; body.scoreB = jg.scoreB }
     }
     const r = await post(`/app/referee/tables/${jg.t.id}/judge`, body)
@@ -384,4 +418,6 @@ onMounted(loadEvents)
 .adj-row label { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: var(--ios-fill); padding: 5px 8px; border-radius: 8px; }
 .adj-row input { width: 58px; border: none; background: var(--ios-card); border-radius: 5px; padding: 3px 6px; text-align: right; color: var(--ios-text); }
 .empty-box { padding-top: 40px; }
+.mini-tg { height: 28px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--ios-sep); background: var(--ios-card); color: var(--ios-text-2); font-size: 12px; font-weight: 600; }
+.mini-tg.on { background: #c81e1e; color: #fff; border-color: #c81e1e; }
 </style>

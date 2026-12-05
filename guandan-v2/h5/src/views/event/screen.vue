@@ -39,8 +39,12 @@
         <div v-if="pageTables.length" class="table-grid">
           <div v-for="t in pageTables" :key="t.id" class="t-card" :class="'st-' + t.status">
             <div class="t-top">
-              <span class="t-no">{{ t.tableNo }} 号桌</span>
-              <span class="t-st">{{ TS[t.status] || '待录分' }}</span>
+              <span class="t-no">{{ t.tableNo }} 号桌 <em v-if="t.locked === 1" class="lk-ic">🔒</em></span>
+              <span class="t-badges">
+                <em v-if="t.penaltyA > 0" class="pen-b">A:{{ PEN_MAP[t.penaltyA] }}</em>
+                <em v-if="t.penaltyB > 0" class="pen-b">B:{{ PEN_MAP[t.penaltyB] }}</em>
+                <span class="t-st">{{ TS[t.status] || '待录分' }}</span>
+              </span>
             </div>
             <div class="t-row" :class="{ win: t.status === 2 && t.scoreA > t.scoreB }">
               <span class="side-tag">A</span>
@@ -162,6 +166,10 @@
         <label>配色
           <select v-model="tm.theme"><option value="gold">流金</option><option value="emerald">翠绿</option><option value="crimson">绯红</option><option value="ice">冰蓝</option></select>
         </label>
+        <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer">
+          <input v-model="tm.sound" type="checkbox" style="margin:0" /> 提示音(5分/终了)
+        </label>
+        <span style="opacity:.65">快捷键: 1-5切屏 · 空格启停 · F全屏</span>
       </div>
     </main>
 
@@ -187,9 +195,12 @@
           <div class="slot-name">{{ slotText }}</div>
           <div v-if="slotSub" class="slot-sub">{{ slotSub }}</div>
         </div>
-        <div class="tm-btns">
+        <div class="tm-btns" style="align-items:center">
+          <select v-model.number="lotCount" class="cnt-sel" :disabled="lotRolling">
+            <option :value="1">每次抽 1 人</option><option :value="2">每次抽 2 人</option><option :value="3">每次抽 3 人</option><option :value="5">每次抽 5 人</option>
+          </select>
           <button type="button" class="big-btn primary" :disabled="!curPrize || lotBusy" @click="toggleLottery">
-            {{ lotRolling ? '立即停止开奖！' : '开始滚动抽奖' }}
+            {{ lotRolling ? '立即停止开奖！' : `开始滚动抽奖 (${lotCount}人)` }}
           </button>
         </div>
         <div v-if="lotNote" class="lot-note">{{ lotNote }}</div>
@@ -270,6 +281,7 @@ const MODES = [
 ]
 const FORMAT_MAP = { 1: '积分编排赛', 2: '随机团团转', 3: '单循环(贝格尔)', 4: '双循环(贝格尔)', 5: '单败淘汰赛' }
 const TS = { 0: '进行中 / 待录分', 1: '待对手确认', 2: '已确认完赛', 3: '成绩异议核验', 4: '本轮轮空' }
+const PEN_MAP = { 1: '判负', 2: '弃权', 3: '犯规', 4: '轮空', 5: '违例', 6: '取消资格', 7: '警告' }
 const PAGE_SIZE = 6
 
 const route = useRoute(), router = useRouter()
@@ -279,8 +291,24 @@ const d = ref(null), pro = ref({}), ck = ref({}), lot = ref({}), resources = ref
 const page = ref(0), autoPage = ref(true), nowText = ref(dayjs().format('HH:mm:ss')), isFull = ref(false)
 const eventQr = ref(''), curRes = ref(null), resQr = ref('')
 
-// 倒计时状态
-const tm = reactive({ title: '', minutes: 50, remain: 3000, running: false, size: 'md', theme: 'gold', inited: false })
+// 倒计时状态（含 Web Audio 温和提示音）
+const tm = reactive({ title: '', minutes: 50, remain: 3000, running: false, size: 'md', theme: 'gold', sound: true, inited: false })
+function playChime(times = 1, freq = 880) {
+  if (!tm.sound) return
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext
+    if (!AC) return
+    const ctx = new AC()
+    for (let i = 0; i < times; i++) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain()
+      osc.type = 'sine'; osc.frequency.value = freq
+      gain.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.28)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.28 + 0.24)
+      osc.connect(gain); gain.connect(ctx.destination)
+      osc.start(ctx.currentTime + i * 0.28); osc.stop(ctx.currentTime + i * 0.28 + 0.25)
+    }
+  } catch { /* ignore autoplay restriction */ }
+}
 const fmtClock = sec => {
   const s = Math.max(0, Math.floor(sec))
   const m = Math.floor(s / 60), r = s % 60
@@ -290,7 +318,7 @@ function resetTimer() { tm.running = false; tm.remain = Math.max(1, Number(tm.mi
 function toggleTimer() { if (tm.remain <= 0) resetTimer(); tm.running = !tm.running }
 
 // 抽奖状态
-const lotItemId = ref(null), lotRolling = ref(false), lotBusy = ref(false)
+const lotItemId = ref(null), lotCount = ref(1), lotRolling = ref(false), lotBusy = ref(false)
 const slotText = ref('等待开奖'), slotSub = ref(''), lotNote = ref('')
 const curPrize = computed(() => (lot.value.items || []).find(x => x.id === lotItemId.value) || (lot.value.items || [])[0] || null)
 let rollTimer = null
@@ -378,12 +406,13 @@ async function toggleLottery() {
   if (getToken()) {
     lotBusy.value = true
     try {
-      const r = await post(`/app/referee/events/${route.params.id}/lottery/draw?itemId=${curPrize.value.id}&count=1`, null, { silent: true })
-      const w = (r.data || [])[0]
-      if (w) {
-        slotText.value = w.winnerName
-        slotSub.value = `${w.winnerRole} · ${w.winnerPhone} · 已落库`
-        lotNote.value = `恭喜 ${w.winnerName} 获得「${w.itemTitle} - ${w.prizeName}」！`
+      const r = await post(`/app/referee/events/${route.params.id}/lottery/draw?itemId=${curPrize.value.id}&count=${lotCount.value}`, null, { silent: true })
+      const ws = r.data || []
+      if (ws.length) {
+        slotText.value = ws.map(w => w.winnerName).join(' · ')
+        slotSub.value = ws.length === 1 ? `${ws[0].winnerRole} · ${ws[0].winnerPhone} · 已落库` : `共 ${ws.length} 位中奖者 · 已落库`
+        lotNote.value = `恭喜 ${ws.map(w => w.winnerName).join('、')} 获得「${ws[0].itemTitle} - ${ws[0].prizeName}」！`
+        playChime(2, 1046)
       }
       await loadLottery()
       return
@@ -404,6 +433,15 @@ function exit() {
   history.state?.back ? router.back() : router.replace(`/event/${route.params.id}`)
 }
 const onFsChange = () => { isFull.value = !!document.fullscreenElement }
+const onKeyDown = e => {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return
+  if (e.key >= '1' && e.key <= '5') switchMode(MODES[Number(e.key) - 1].k)
+  else if (e.key === 'f' || e.key === 'F') toggleFull()
+  else if (e.code === 'Space') {
+    if (mode.value === 'timer') { e.preventDefault(); toggleTimer() }
+    else if (mode.value === 'lottery' && curPrize.value && !lotBusy.value) { e.preventDefault(); toggleLottery() }
+  }
+}
 let pollTimer, ckTimer, clockTimer, pageTimer
 
 onMounted(() => {
@@ -415,15 +453,20 @@ onMounted(() => {
   ckTimer = setInterval(() => { if (mode.value === 'checkin') loadCheckin(); if (mode.value === 'lottery' && !lotRolling.value) loadLottery() }, 10000)
   clockTimer = setInterval(() => {
     nowText.value = dayjs().format('HH:mm:ss')
-    if (tm.running && tm.remain > 0) tm.remain--
-    if (tm.running && tm.remain === 0) tm.running = false
+    if (tm.running && tm.remain > 0) {
+      tm.remain--
+      if (tm.remain === 300) playChime(2, 784)
+      if (tm.remain === 0) { tm.running = false; playChime(3, 1046) }
+    }
   }, 1000)
   pageTimer = setInterval(() => { if (mode.value === 'board' && autoPage.value && totalPages.value > 1) nextPage() }, 8000)
   document.addEventListener('fullscreenchange', onFsChange)
+  window.addEventListener('keydown', onKeyDown)
 })
 onUnmounted(() => {
   clearInterval(pollTimer); clearInterval(ckTimer); clearInterval(clockTimer); clearInterval(pageTimer); clearInterval(rollTimer)
   document.removeEventListener('fullscreenchange', onFsChange)
+  window.removeEventListener('keydown', onKeyDown)
 })
 </script>
 
@@ -449,7 +492,11 @@ onUnmounted(() => {
 .badge-live.done { background: rgba(212, 168, 83, .18); border-color: rgba(245, 217, 168, .5); color: #f5d9a8; }
 .badge-live .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 .scr-title { margin: 0; font-size: clamp(16px, 1.7vw, 24px); font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
-.mode-tabs { display: flex; gap: 4px; background: rgba(255, 255, 255, .06); padding: 3px; border-radius: 10px; border: 1px solid rgba(245, 217, 168, .18); }
+.mode-tabs { display: flex; gap: 4px; background: rgba(255, 255, 255, .06); padding: 3px; border-radius: 10px; border: 1px solid rgba(245, 217, 168, .18); overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.t-badges { display: inline-flex; align-items: center; gap: 5px; }
+.pen-b { font-style: normal; font-size: 10.5px; font-weight: 700; color: #fecaca; background: rgba(220,38,38,.55); padding: 1px 6px; border-radius: 5px; }
+.lk-ic { font-style: normal; font-size: 12px; opacity: .8; }
+.cnt-sel { height: 46px; border-radius: 999px; border: 1px solid rgba(245,217,168,.45); background: rgba(0,0,0,.45); color: #fde68a; font-size: 14px; font-weight: 700; padding: 0 16px; }
 .mode-tabs button {
   border: none; background: transparent; color: #cbd5e1; font-size: 13px; font-weight: 600;
   padding: 5px 13px; border-radius: 7px; cursor: pointer; transition: all .15s; white-space: nowrap;

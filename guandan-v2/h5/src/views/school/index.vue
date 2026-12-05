@@ -6,6 +6,10 @@
       <van-tab title="全部" :name="0" />
       <van-tab v-for="c in dict.gd_article_category || []" :key="c.value" :title="c.text" :name="c.value" />
     </van-tabs>
+    <div class="card card-pad tip" style="justify-content:space-between;background:linear-gradient(135deg,rgba(185,28,28,.08),rgba(79,70,229,.08));color:#1e293b">
+      <span style="font-weight:700;color:#991b1b" @click="$router.push('/kb')">📚 权威知识库 & 答题</span>
+      <span style="color:#4338ca;font-weight:700" @click="$router.push('/ai')">🤖 AI 问答助手 ›</span>
+    </div>
     <div class="card card-pad tip" @click="$router.push('/mine/tasks')"><van-icon name="gold-coin-o" /> 读完一篇文章可得掼豆，每天最多 3 篇<van-icon name="arrow" class="ml" /></div>
     <van-list v-model:loading="state.loading" :finished="state.finished" finished-text="没有更多了" @load="onLoad">
       <div v-for="x in list" :key="x.id" class="card card-pad art" @click="$router.push('/school/' + x.id)">

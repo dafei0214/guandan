@@ -42,7 +42,7 @@
           <span>lv.{{ vipLv + 1 }}</span>
         </div>
         <div class="vip-bar"><i :style="{ width: expPct + '%' }" /></div>
-        <div class="vip-exp">{{ curExp }}/{{ nextExp }}成长值</div>
+        <div class="vip-exp">{{ curExp }}/{{ nextExp }}成长值 · 再获 {{ Math.max(0, nextExp - curExp) }} 升级</div>
         <div class="vip-metrics">
           <div @click.stop="go('/mine/tasks')">
             <span>掼豆</span>
@@ -103,6 +103,9 @@
       <van-cell-group inset style="margin-top:12px">
         <van-cell v-if="user.ownerBases?.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
         <van-cell v-if="user.agent" icon="share-o" title="代理工作台" is-link to="/mine/agent" :value="user.agent.city" />
+        <van-cell icon="chat-o" title="掼蛋 AI 知识助手" is-link to="/ai" value="规则 · 判罚 · 算分" />
+        <van-cell icon="notes-o" title="权威知识库与每日一题" is-link to="/kb" value="答题赚掼豆" />
+        <van-cell icon="medal-o" title="关于山城约掼（平台简介）" is-link to="/about" value="沙坪坝区掼牌协会" />
         <van-cell icon="gold-coin-o" title="每日签到与掼豆任务" is-link :to="authTo('/mine/tasks')" :value="`${m ? m.beans || 0 : 0} 豆`" />
         <van-cell icon="bag-o" title="山城约掼周边商城" is-link to="/shop" value="牌具 · 门票 · 电子券" />
         <van-cell icon="logistics" title="商城物流订单" is-link :to="authTo('/shop/orders')" />
@@ -115,7 +118,7 @@
         <van-cell icon="location-o" title="合作基地" is-link to="/bases" />
         <van-cell icon="add-square" title="入驻与合作中心" label="代理 · 基地 · 俱乐部 · 商家 · 陪打" is-link :to="authTo('/mine/join')" />
       </van-cell-group>
-      <p class="footnote" style="text-align:center;margin:18px 0">山城约掼 · 倡导健康竞技 · 纯积分段位服务</p>
+      <p class="footnote" style="text-align:center;margin:18px 0" @click="go('/about')">重庆市沙坪坝区掼牌运动协会 · 山城约掼俱乐部 ›</p>
     </van-pull-refresh>
     <TabBar />
   </div>

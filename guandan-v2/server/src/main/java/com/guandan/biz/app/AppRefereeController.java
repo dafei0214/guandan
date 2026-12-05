@@ -100,7 +100,15 @@ public class AppRefereeController {
             GdEventWorker w = wMap.get(e.getId());
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("event", e);
-            row.put("role", w == null ? "主办负责人" : (Integer.valueOf(2).equals(w.getWorkType()) ? "编排员" : "执裁裁判"));
+            String roleName = w == null ? "主办负责人" : switch (w.getWorkType() == null ? 2 : w.getWorkType()) {
+                case 1 -> "裁判长";
+                case 2 -> "执裁裁判";
+                case 3 -> "编排员";
+                case 4 -> "检录员";
+                case 5 -> "志愿者";
+                default -> "执裁裁判";
+            };
+            row.put("role", roleName);
             row.put("startTable", w == null ? 1 : w.getStartTable());
             row.put("endTable", w == null ? 99 : w.getEndTable());
             out.add(row);
@@ -156,6 +164,13 @@ public class AppRefereeController {
         assertAccess(eventId, SecurityUtils.userId());
         int r = arrangeService.arrangeNext(eventId);
         return R.ok("第 " + r + " 轮编排完成", r);
+    }
+
+    /** 手机端查同单位对战冲突 */
+    @GetMapping("/referee/events/{eventId}/conflicts")
+    public R<List<Map<String, Object>>> conflicts(@PathVariable Long eventId, @RequestParam int round) {
+        assertAccess(eventId, SecurityUtils.userId());
+        return R.ok(proService.sameUnitConflicts(eventId, round));
     }
 
     /** 手机端单桌专业录分/判罚 */

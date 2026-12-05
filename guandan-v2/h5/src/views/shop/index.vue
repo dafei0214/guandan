@@ -24,7 +24,7 @@
       </div>
       <div class="bn-search">
         <van-icon name="search" size="15" color="#64748b" />
-        <input v-model.trim="keyword" type="search" placeholder="搜索赛事门票、掼蛋牌具、美食套餐、IP周边..." @keyup.enter="loadGoods" />
+        <input v-model.trim="keyword" type="search" placeholder="搜索赛事门票、掼蛋牌具、美食套餐、IP周边..." @input="onSearchInput" @keyup.enter="loadGoods" />
         <van-icon v-if="keyword" name="clear" size="15" color="#94a3b8" @click="keyword = ''; loadGoods()" />
       </div>
     </div>
@@ -61,7 +61,7 @@
               <div class="g-name line2">{{ g.name }}</div>
               <div class="g-sub ellipsis">{{ g.subtitle || (g.fulfillType === 3 ? '凭核销码入场参赛' : g.fulfillType === 2 ? '下单即发电子核销券' : '平台自营 · 品质保障') }}</div>
               <div class="g-tags">
-                <span v-if="g.beanPrice > 0" class="bean-tag">可抵 {{ g.beanPrice }} 豆</span>
+                <span v-if="g.beanPrice > 0" class="bean-tag">可抵 {{ g.beanPrice }} 豆≈¥{{ fmtPrice(g.beanPrice / (home.beanRate || 10)) }}</span>
                 <span class="sold-tag">已售 {{ g.soldCount || 0 }}</span>
               </div>
               <div class="g-foot">
@@ -119,6 +119,11 @@ function selectNav(k) {
 function setSort(s) {
   sort.value = s
   loadGoods()
+}
+let kwTimer = null
+function onSearchInput() {
+  clearTimeout(kwTimer)
+  kwTimer = setTimeout(loadGoods, 320)
 }
 
 async function loadGoods() {

@@ -1,6 +1,13 @@
 <template>
   <div class="page no-tab">
-    <NavBar><template #right><van-icon name="share-o" size="20" @click="share" /></template></NavBar>
+    <NavBar>
+      <template #right>
+        <div style="display:flex;align-items:center;gap:14px">
+          <van-icon name="photo-o" size="20" color="#c81e1e" @click="makeEventPoster" />
+          <van-icon name="share-o" size="20" @click="share" />
+        </div>
+      </template>
+    </NavBar>
     <template v-if="e">
       <img :src="e.cover" class="hero" />
       <div class="head">
@@ -153,12 +160,23 @@
         </div>
       </div>
     </van-action-sheet>
+
+    <van-popup v-model:show="evPoster.show" round style="width:86vw;max-width:360px;padding:14px;text-align:center">
+      <div style="font-weight:700;margin-bottom:8px">赛事品牌邀请海报</div>
+      <img v-if="evPoster.url" :src="evPoster.url" alt="赛事海报" style="width:100%;border-radius:10px;display:block" />
+      <div class="footnote" style="margin:8px 0">长按保存或发送至微信群邀请牌友参赛</div>
+      <div style="display:flex;gap:8px">
+        <van-button block round size="small" plain @click="evPoster.show = false">关闭</van-button>
+        <van-button block round size="small" type="primary" color="#c81e1e" @click="dlEventPoster">保存 PNG</van-button>
+      </div>
+    </van-popup>
   </div>
 </template>
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
+import QRCode from 'qrcode'
 import { get, post } from '@/api/request'
 import { getToken } from '@/utils/auth'
 import { fmt, friendlyTime, EVENT_STATUS, RANKS, useDict, dictLabel } from '@/utils'
@@ -270,6 +288,58 @@ async function share() {
   if (navigator.share) { try { await navigator.share({ title: e.value.name, url }) } catch { /* cancel */ } return }
   try { await navigator.clipboard.writeText(e.value.name + ' ' + url) } catch { /* ignore */ }
   showToast('链接已复制')
+}
+const evPoster = reactive({ show: false, url: '' })
+async function makeEventPoster() {
+  if (!e.value) return
+  try {
+    const W = 720, H = 1020
+    const cvs = document.createElement('canvas')
+    cvs.width = W; cvs.height = H
+    const ctx = cvs.getContext('2d')
+    const g = ctx.createLinearGradient(0, 0, W, H)
+    g.addColorStop(0, '#991b1b'); g.addColorStop(0.55, '#4c0f15'); g.addColorStop(1, '#151218')
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
+    ctx.strokeStyle = 'rgba(253,230,138,.55)'; ctx.lineWidth = 3; ctx.strokeRect(26, 26, W - 52, H - 52)
+    const logo = await new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i); i.onerror = () => r(null); i.src = import.meta.env.BASE_URL + 'logo.png' })
+    if (logo) ctx.drawImage(logo, 54, 54, 72, 72)
+    ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 28px "PingFang SC",sans-serif'
+    ctx.fillText('山城约掼 · 官方认证赛事', 142, 88)
+    ctx.fillStyle = '#fde68a'; ctx.font = '18px "PingFang SC",sans-serif'
+    ctx.fillText('重庆市沙坪坝区掼牌运动协会 · 文明竞技', 142, 118)
+    ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(48, 162, W - 96, 560)
+    const tagTxt = ({ 1: '新手场', 2: '精英赛', 3: '主题赛', 4: '联谊赛', 5: '企业定制' })[e.value.eventTag] || '积分赛'
+    ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 22px "PingFang SC",sans-serif'
+    ctx.fillText(`【${tagTxt} · ${FORMAT_MAP[e.value.format] || '积分编排赛'}】`, 80, 224)
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 38px "PingFang SC",sans-serif'
+    const nm = String(e.value.name || '')
+    ctx.fillText(nm.slice(0, 15), 80, 290)
+    if (nm.length > 15) ctx.fillText(nm.slice(15, 30) + (nm.length > 30 ? '…' : ''), 80, 342)
+    ctx.fillStyle = '#e5e7eb'; ctx.font = '24px "PingFang SC",sans-serif'
+    const rows = [
+      `🕒 比赛时间：${fmt(e.value.startTime, 'YYYY年M月D日 HH:mm')}`,
+      `📍 举办基地：${e.value.baseName || '合作基地'}`,
+      `🃏 赛制参数：${e.value.totalRounds || 3} 轮 · 每轮 ${e.value.dealsPerRound || 9} 副 / ${e.value.roundMinutes || 50} 分`,
+      `🏆 冠军积分：+${e.value.championPoints || 100} 积分`,
+      `🎫 报名费用：${isPaid.value ? '¥' + feeNum.value.toFixed(2) + '（支持叠加券）' : '免费积分赛'}`,
+      `👥 报名进度：${e.value.signupCount || 0} / ${e.value.maxPlayers || 64} 人`
+    ]
+    rows.forEach((txt, i) => ctx.fillText(txt, 80, 424 + i * 48))
+    const url = `${location.origin}${location.pathname}#/event/${e.value.id}`
+    const qr = await QRCode.toDataURL(url, { width: 164, margin: 1 })
+    const qImg = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = qr })
+    ctx.fillStyle = '#fff'; ctx.fillRect(58, 768, 168, 168); ctx.drawImage(qImg, 62, 772, 160, 160)
+    ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 28px "PingFang SC",sans-serif'
+    ctx.fillText('微信扫码 · 立即报名参赛', 252, 836)
+    ctx.fillStyle = '#d1d5db'; ctx.font = '20px "PingFang SC",sans-serif'
+    ctx.fillText('支持实时查桌 · 扫码录分 · 电子荣誉证书', 252, 878)
+    ctx.fillStyle = '#fde68a'; ctx.font = '17px "PingFang SC",sans-serif'
+    ctx.fillText('以牌会友 · 竞技修身 · 链接圈层 · 赋能社交', 252, 918)
+    evPoster.url = cvs.toDataURL('image/png'); evPoster.show = true
+  } catch { showToast('生成海报失败') }
+}
+function dlEventPoster() {
+  const a = document.createElement('a'); a.href = evPoster.url; a.download = `${e.value?.name || '赛事邀请海报'}.png`; a.click()
 }
 onMounted(load)
 </script>

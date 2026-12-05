@@ -53,10 +53,14 @@
       </div>
 
       <!-- 借鉴截图1：俱乐部成员三维战绩榜（积分 · 级差分 · 升级数） -->
-      <div class="section-title">成员战绩榜 <span class="sec-sub">积分 · 级差分 · 升级数</span></div>
+      <div class="section-title">
+        成员战绩榜 ({{ ranking.length }})
+        <span v-if="ranking.length > 10" class="sec-sub" style="color:#c81e1e;cursor:pointer" @click="showAllRank = !showAllRank">{{ showAllRank ? '收起前10' : '展开全部 ›' }}</span>
+        <span v-else class="sec-sub">积分 · 级差分 · 升级数</span>
+      </div>
       <div v-if="ranking.length" class="card card-pad rk-wrap">
-        <div v-for="r in ranking" :key="r.memberId" class="rk-card" :class="r.rank <= 3 ? 'top' + r.rank : ''" @click="$router.push('/member/' + r.memberId)">
-          <span class="rk-no" :class="'no' + r.rank">{{ r.rank }}</span>
+        <div v-for="r in displayRanking" :key="r.memberId" class="rk-card" :class="r.rank <= 3 ? 'top' + r.rank : ''" @click="$router.push('/member/' + r.memberId)">
+          <span class="rk-no" :class="'no' + r.rank">{{ r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : r.rank }}</span>
           <div class="rk-av" :style="{ background: RANK_COLORS[r.rankLevel || 1] }">
             <img v-if="r.avatar" :src="r.avatar" alt="" />
             <template v-else>{{ (r.nickname || '牌').slice(0, 1) }}</template>
@@ -126,7 +130,8 @@ import { EVENT_STATUS, friendlyTime, RANK_COLORS } from '@/utils'
 import NavBar from '@/components/NavBar.vue'
 
 const route = useRoute(), router = useRouter()
-const org = ref(null), bases = ref([]), events = ref([]), ranking = ref([]), packages = ref([]), busy = ref(false)
+const org = ref(null), bases = ref([]), events = ref([]), ranking = ref([]), packages = ref([]), busy = ref(false), showAllRank = ref(false)
+const displayRanking = computed(() => showAllRank.value ? ranking.value : ranking.value.slice(0, 10))
 const fmtPrice = v => { const n = Number(v || 0); return Number.isInteger(n) ? n : n.toFixed(2).replace(/0$/, '') }
 
 const benefits = computed(() => {

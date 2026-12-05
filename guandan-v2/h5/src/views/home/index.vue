@@ -24,6 +24,21 @@
           <van-icon :name="s.i" :color="s.c" size="16" /><span>{{ s.t }}</span>
         </div>
       </div>
+      <!-- v3.0 平台简介 / 权威知识库 / AI 助手快捷矩阵 -->
+      <div class="v30-bar">
+        <div class="v30-card intro" @click="go('/about')">
+          <div class="v30-t"><van-icon name="medal" /> <span>平台简介</span></div>
+          <small>沙坪坝区掼牌协会</small>
+        </div>
+        <div class="v30-card kb" @click="go('/kb')">
+          <div class="v30-t"><van-icon name="notes-o" /> <span>权威知识库</span></div>
+          <small>规则·判罚·答题赚豆</small>
+        </div>
+        <div class="v30-card ai" @click="go('/ai')">
+          <div class="v30-t"><van-icon name="chat" /> <span>AI 助手</span></div>
+          <small>秒查条款与判罚</small>
+        </div>
+      </div>
       <div v-if="data.recruiting" class="card card-pad live" @click="$router.push('/match')">
         <span class="dot" /> <b>{{ data.recruiting }}</b>&nbsp;个约局正在招募搭子 <van-icon name="arrow" class="ml" />
       </div>
@@ -118,6 +133,13 @@ onMounted(load)
 .quick { display: grid; grid-template-columns: repeat(5, 1fr); row-gap: 14px; padding: 18px 8px 10px; }
 .q { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
 .qi { width: 48px; height: 48px; border-radius: 14px; color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0,0,0,.12); }
+.v30-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px 12px; }
+.v30-card { border-radius: 12px; padding: 9px 10px; color: #fff; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 4px 12px rgba(15,23,42,.1); cursor: pointer; }
+.v30-card.intro { background: linear-gradient(135deg, #b91c1c, #7f1d1d); }
+.v30-card.kb { background: linear-gradient(135deg, #d97706, #b45309); }
+.v30-card.ai { background: linear-gradient(135deg, #4f46e5, #2563eb); }
+.v30-t { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; }
+.v30-card small { font-size: 10px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v25-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 2px 16px 8px; }
 .vs-pill { background: var(--ios-card); border-radius: 11px; padding: 8px 4px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
 .live { display: flex; align-items: center; font-size: 14px; margin-top: 6px; }
