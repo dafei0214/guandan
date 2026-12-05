@@ -117,11 +117,19 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
         return R.ok(t);
     }
 
+    /** 只读账本开关：返回 true 时禁止通用增删改与导入（仅允许专用业务接口操作） */
+    protected boolean readOnly() { return false; }
+
+    private void assertWritable() {
+        if (readOnly()) throw new BizException(403, moduleName() + "为只读账本，禁止直接增删改或导入");
+    }
+
     @PostMapping
     @Perm("@:add")
     @Transactional(rollbackFor = Exception.class)
     @Log(type = Log.BizType.INSERT)
     public R<T> add(@RequestBody T entity) {
+        assertWritable();
         entity.setId(null);
         beforeSave(entity, true);
         service.save(entity);
@@ -134,6 +142,7 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     @Transactional(rollbackFor = Exception.class)
     @Log(type = Log.BizType.UPDATE)
     public R<Void> edit(@RequestBody T entity) {
+        assertWritable();
         if (entity.getId() == null) throw new BizException("缺少主键");
         checkScope(service.getById(entity.getId()));
         beforeSave(entity, false);
@@ -147,6 +156,7 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     @Log(type = Log.BizType.DELETE)
     @Transactional(rollbackFor = Exception.class)
     public R<Void> remove(@PathVariable List<Long> ids) {
+        assertWritable();
         service.listByIds(ids).forEach(this::checkScope);
         beforeDelete(ids);
         service.removeByIds(ids);
@@ -175,6 +185,7 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     @Log(type = Log.BizType.IMPORT, saveParam = false)
     @Transactional(rollbackFor = Exception.class)
     public R<Void> importData(@RequestParam("file") MultipartFile file) {
+        assertWritable();
         List<T> rows = ExcelUtils.read(file, entityClass);
         if (rows.isEmpty()) throw new BizException("导入文件中没有数据");
         int line = 1;

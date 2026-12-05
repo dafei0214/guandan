@@ -102,14 +102,15 @@ public class PaymentCenterService {
             eventPublisher.publishEvent(new OrderRefundedEvent(orderNo, null, 0, 0L, BigDecimal.ZERO, reason));
             return;
         }
-        if (!Integer.valueOf(3).equals(exist.getPayStatus())) {
-            payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>()
-                    .eq(GdPaymentOrder::getId, exist.getId())
-                    .set(GdPaymentOrder::getPayStatus, 3)
-                    .set(GdPaymentOrder::getRefundTime, LocalDateTime.now())
-                    .set(GdPaymentOrder::getRefundReason, reason == null ? "已退款" : (reason.length() > 250 ? reason.substring(0, 250) : reason)));
+        int updated = payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>()
+                .eq(GdPaymentOrder::getId, exist.getId())
+                .ne(GdPaymentOrder::getPayStatus, 3)
+                .set(GdPaymentOrder::getPayStatus, 3)
+                .set(GdPaymentOrder::getRefundTime, LocalDateTime.now())
+                .set(GdPaymentOrder::getRefundReason, reason == null ? "已退款" : (reason.length() > 250 ? reason.substring(0, 250) : reason)));
+        if (updated > 0) {
+            publishRefunded(exist.getOrderNo(), exist.getMemberId(), exist.getBizType(), exist.getBizId(), exist.getPayAmount(), reason);
         }
-        publishRefunded(exist.getOrderNo(), exist.getMemberId(), exist.getBizType(), exist.getBizId(), exist.getPayAmount(), reason);
     }
 
     /** 仅发布退款事件（适用于已自行更新 gd_payment_order 的赛事退款） */

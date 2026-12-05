@@ -48,6 +48,7 @@ public class V25BizService {
     private final CouponBizService couponBizService;
     private final NotifyService notifyService;
     private final ConfigService configService;
+    private final PaymentGuard paymentGuard;
     private final BeanService beanService;
     private final PaymentCenterService paymentCenter;
 
@@ -175,7 +176,7 @@ public class V25BizService {
         ord.setFeeAmount(fee);
         ord.setDiscountAmount(discount);
         ord.setPayAmount(payAmount);
-        ord.setCouponIds(couponIds == null || couponIds.isEmpty() ? null : couponIds.stream().map(String::valueOf).collect(Collectors.joining(",")));
+        ord.setCouponIds(couponIds == null || couponIds.isEmpty() ? null : couponIds.stream().distinct().map(String::valueOf).collect(Collectors.joining(",")));
         ord.setPayStatus(0);
         ord.setPayChannel(1);
         ord.setExpireTime(LocalDateTime.now().plusMinutes(expireMin));
@@ -189,7 +190,7 @@ public class V25BizService {
         return ord;
     }
 
-    /** 幂等模拟支付确认（transaction_id 唯一防重） */
+    /** 幂等模拟支付确认（条件更新防并发双付 + 开关与过期校验 + transaction_id 唯一防重） */
     @Transactional(rollbackFor = Exception.class)
     public GdPaymentOrder mockPayOrder(String orderNo, Long operatorMemberId, boolean isAdmin) {
         GdPaymentOrder ord = payOrderMapper.selectOne(new LambdaQueryWrapper<GdPaymentOrder>().eq(GdPaymentOrder::getOrderNo, orderNo));
@@ -198,22 +199,46 @@ public class V25BizService {
             throw new BizException(403, "无权操作他人订单");
         if (ord.getPayStatus() == 1) return ord; // 幂等返回
         if (ord.getPayStatus() != 0) throw new BizException("订单状态不可支付（已关闭或已退款）");
+        boolean needMoney = ord.getPayAmount() != null && ord.getPayAmount().compareTo(BigDecimal.ZERO) > 0;
+        if (!isAdmin && needMoney) {
+            paymentGuard.assertMockEnabled();
+            if (ord.getExpireTime() != null && ord.getExpireTime().isBefore(LocalDateTime.now())) {
+                throw new BizException("订单已超时关闭，请重新下单");
+            }
+        }
 
-        // 核销抵扣券
+        int channel = isAdmin ? 2 : 1;
+        String txId = (isAdmin ? "ADM_" : "SIM_WX_") + orderNo;
+        LocalDateTime now = LocalDateTime.now();
+        int locked = payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>()
+                .eq(GdPaymentOrder::getId, ord.getId())
+                .eq(GdPaymentOrder::getPayStatus, 0)
+                .set(GdPaymentOrder::getPayStatus, 1)
+                .set(GdPaymentOrder::getPayChannel, channel)
+                .set(GdPaymentOrder::getTransactionId, txId)
+                .set(GdPaymentOrder::getPayTime, now));
+        if (locked == 0) {
+            GdPaymentOrder latest = payOrderMapper.selectById(ord.getId());
+            if (latest != null && Integer.valueOf(1).equals(latest.getPayStatus())) return latest;
+            throw new BizException("订单状态已变更，无法支付");
+        }
+
+        // 核销抵扣券（去重 + 状态条件更新，失败触发事务回滚）
         if (ord.getCouponIds() != null && !ord.getCouponIds().isBlank()) {
-            for (String s : ord.getCouponIds().split(",")) {
-                Long cid = Long.valueOf(s.trim());
+            Set<Long> cids = Arrays.stream(ord.getCouponIds().split(","))
+                    .map(String::trim).filter(s -> !s.isEmpty()).map(Long::valueOf)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            for (Long cid : cids) {
                 int updated = couponMapper.update(null, new LambdaUpdateWrapper<GdMemberCoupon>()
                         .eq(GdMemberCoupon::getId, cid).eq(GdMemberCoupon::getStatus, 0)
-                        .set(GdMemberCoupon::getStatus, 1).set(GdMemberCoupon::getUseTime, LocalDateTime.now()));
+                        .set(GdMemberCoupon::getStatus, 1).set(GdMemberCoupon::getUseTime, now));
                 if (updated == 0) throw new BizException("所选优惠券已被使用，请重新下单");
             }
         }
         ord.setPayStatus(1);
-        ord.setPayChannel(isAdmin ? 2 : 1);
-        ord.setTransactionId((isAdmin ? "ADM_" : "SIM_WX_") + orderNo);
-        ord.setPayTime(LocalDateTime.now());
-        payOrderMapper.updateById(ord);
+        ord.setPayChannel(channel);
+        ord.setTransactionId(txId);
+        ord.setPayTime(now);
 
         if (ord.getBizType() == 1) {
             signupMapper.update(null, new LambdaUpdateWrapper<GdEventSignup>()
@@ -228,63 +253,85 @@ public class V25BizService {
         return ord;
     }
 
-    /** 会员赛前申请退款 */
+    /** 会员赛前申请退款（仅限赛事报名 bizType=1 + 条件更新防并发） */
     @Transactional(rollbackFor = Exception.class)
     public void requestRefund(String orderNo, Long memberId, String reason) {
         GdPaymentOrder ord = payOrderMapper.selectOne(new LambdaQueryWrapper<GdPaymentOrder>().eq(GdPaymentOrder::getOrderNo, orderNo));
         if (ord == null || !ord.getMemberId().equals(memberId)) throw new BizException("订单不存在");
+        if (!Integer.valueOf(1).equals(ord.getBizType())) throw new BizException("该业务订单请在对应订单详情页申请退款");
         if (ord.getPayStatus() != 1) throw new BizException("当前状态不可申请退款");
-        if (ord.getBizType() == 1) {
-            GdEvent ev = eventMapper.selectById(ord.getBizId());
-            if (ev != null && ev.getStatus() != 0) throw new BizException("赛事已开赛或已结束，不支持自助退费");
-            signupMapper.update(null, new LambdaUpdateWrapper<GdEventSignup>()
-                    .eq(GdEventSignup::getPaymentOrderNo, orderNo).set(GdEventSignup::getPayStatus, 2));
-        }
-        ord.setPayStatus(2);
-        ord.setRefundReason(reason == null || reason.isBlank() ? "赛前个人行程变更申请退款" : reason);
-        payOrderMapper.updateById(ord);
+        GdEvent ev = eventMapper.selectById(ord.getBizId());
+        if (ev != null && ev.getStatus() != 0) throw new BizException("赛事已开赛或已结束，不支持自助退费");
+        String safeReason = reason == null || reason.isBlank() ? "赛前个人行程变更申请退款" : reason;
+        if (safeReason.length() > 250) safeReason = safeReason.substring(0, 250);
+        int updated = payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>()
+                .eq(GdPaymentOrder::getId, ord.getId())
+                .eq(GdPaymentOrder::getPayStatus, 1)
+                .set(GdPaymentOrder::getPayStatus, 2)
+                .set(GdPaymentOrder::getRefundReason, safeReason));
+        if (updated == 0) throw new BizException("订单状态已变更，请勿重复申请退款");
+        signupMapper.update(null, new LambdaUpdateWrapper<GdEventSignup>()
+                .eq(GdEventSignup::getPaymentOrderNo, orderNo).set(GdEventSignup::getPayStatus, 2));
     }
 
-    /** 管理员审核退款（同意/驳回） */
+    /** 管理员审核退款（同意/驳回；仅限赛事报名 bizType=1 + 条件更新防并发双退） */
     @Transactional(rollbackFor = Exception.class)
     public void auditRefund(Long id, boolean approve, String remark) {
         GdPaymentOrder ord = payOrderMapper.selectById(id);
         if (ord == null) throw new BizException("订单不存在");
+        if (!Integer.valueOf(1).equals(ord.getBizType())) {
+            throw new BizException("仅赛事报名流水支持在此审核退款，其他业务请前往对应订单管理页操作");
+        }
         if (ord.getPayStatus() != 2 && !(approve && ord.getPayStatus() == 1))
             throw new BizException("当前订单状态不支持退款审核");
         if (approve) {
+            LocalDateTime now = LocalDateTime.now();
+            String finalReason = (ord.getRefundReason() == null ? "" : ord.getRefundReason() + " | ")
+                    + "审核通过：" + (remark == null ? "原路模拟退回" : remark);
+            if (finalReason.length() > 250) finalReason = finalReason.substring(0, 250);
+            int updated = payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>()
+                    .eq(GdPaymentOrder::getId, ord.getId())
+                    .in(GdPaymentOrder::getPayStatus, 1, 2)
+                    .set(GdPaymentOrder::getPayStatus, 3)
+                    .set(GdPaymentOrder::getRefundTime, now)
+                    .set(GdPaymentOrder::getRefundReason, finalReason));
+            if (updated == 0) throw new BizException("订单已退款或状态已变更，请勿重复操作");
             ord.setPayStatus(3);
-            ord.setRefundTime(LocalDateTime.now());
-            ord.setRefundReason((ord.getRefundReason() == null ? "" : ord.getRefundReason() + " | ") + "审核通过：" + (remark == null ? "原路模拟退回" : remark));
-            payOrderMapper.updateById(ord);
-            // 退回使用的优惠券
+            ord.setRefundTime(now);
+            ord.setRefundReason(finalReason);
+            // 退回未过期的优惠券（防止复活已过期券）
             if (ord.getCouponIds() != null && !ord.getCouponIds().isBlank()) {
                 for (String s : ord.getCouponIds().split(",")) {
+                    if (s.trim().isEmpty()) continue;
                     couponMapper.update(null, new LambdaUpdateWrapper<GdMemberCoupon>()
-                            .eq(GdMemberCoupon::getId, Long.valueOf(s.trim())).set(GdMemberCoupon::getStatus, 0).set(GdMemberCoupon::getUseTime, null));
+                            .eq(GdMemberCoupon::getId, Long.valueOf(s.trim()))
+                            .eq(GdMemberCoupon::getStatus, 1)
+                            .and(w -> w.isNull(GdMemberCoupon::getExpireTime).or().gt(GdMemberCoupon::getExpireTime, now))
+                            .set(GdMemberCoupon::getStatus, 0).set(GdMemberCoupon::getUseTime, null));
                 }
             }
-            if (ord.getBizType() == 1) {
-                int n = signupMapper.update(null, new LambdaUpdateWrapper<GdEventSignup>()
-                        .eq(GdEventSignup::getPaymentOrderNo, ord.getOrderNo()).eq(GdEventSignup::getStatus, 0)
-                        .set(GdEventSignup::getStatus, 1).set(GdEventSignup::getPayStatus, 3));
-                if (n > 0) {
-                    eventMapper.update(null, new LambdaUpdateWrapper<GdEvent>().eq(GdEvent::getId, ord.getBizId())
-                            .setSql("signup_count = GREATEST(signup_count - 1, 0)"));
-                }
+            int n = signupMapper.update(null, new LambdaUpdateWrapper<GdEventSignup>()
+                    .eq(GdEventSignup::getPaymentOrderNo, ord.getOrderNo()).eq(GdEventSignup::getStatus, 0)
+                    .set(GdEventSignup::getStatus, 1).set(GdEventSignup::getPayStatus, 3));
+            if (n > 0) {
+                eventMapper.update(null, new LambdaUpdateWrapper<GdEvent>().eq(GdEvent::getId, ord.getBizId())
+                        .setSql("signup_count = GREATEST(signup_count - 1, 0)"));
             }
             paymentCenter.refundGatewayStub(ord, remark);
             paymentCenter.publishRefunded(ord.getOrderNo(), ord.getMemberId(), ord.getBizType(), ord.getBizId(), ord.getPayAmount(), remark);
             notifyService.send(ord.getMemberId(), NotifyService.TYPE_SYSTEM, "退款已原路退回",
                     "订单【" + ord.getOrderNo() + "】退款 ¥" + ord.getPayAmount() + " 已审核通过并模拟退回。", ord.getId(), false);
         } else {
-            ord.setPayStatus(1);
-            ord.setRefundReason("退款驳回：" + (remark == null ? "不符合退费条件" : remark));
-            payOrderMapper.updateById(ord);
-            if (ord.getBizType() == 1) {
-                signupMapper.update(null, new LambdaUpdateWrapper<GdEventSignup>()
-                        .eq(GdEventSignup::getPaymentOrderNo, ord.getOrderNo()).set(GdEventSignup::getPayStatus, 1));
-            }
+            String rej = "退款驳回：" + (remark == null ? "不符合退费条件" : remark);
+            if (rej.length() > 250) rej = rej.substring(0, 250);
+            int updated = payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>()
+                    .eq(GdPaymentOrder::getId, ord.getId())
+                    .eq(GdPaymentOrder::getPayStatus, 2)
+                    .set(GdPaymentOrder::getPayStatus, 1)
+                    .set(GdPaymentOrder::getRefundReason, rej));
+            if (updated == 0) throw new BizException("当前订单状态不支持驳回退款");
+            signupMapper.update(null, new LambdaUpdateWrapper<GdEventSignup>()
+                    .eq(GdEventSignup::getPaymentOrderNo, ord.getOrderNo()).set(GdEventSignup::getPayStatus, 1));
         }
     }
 

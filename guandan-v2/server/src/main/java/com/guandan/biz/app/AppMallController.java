@@ -26,6 +26,7 @@ public class AppMallController {
     private final GdGoodsOrderService orderService;
     private final GdMerchantService gdMerchantService;
     private final com.guandan.biz.service.NameHelper nameHelper;
+    private final PaymentGuard paymentGuard;
 
     @Data public static class OrderBody { private Long goodsId; private Integer quantity; private String reason; private List<Long> couponIds; private String remark; }
 
@@ -43,7 +44,7 @@ public class AppMallController {
     /** channel：1 模拟支付 / 4 余额 */
     @PostMapping("/orders/{orderNo}/pay")
     public R<GdGoodsOrder> pay(@PathVariable String orderNo, @RequestParam(defaultValue = "1") int channel) {
-        if (channel != BalanceService.CH_MOCK && channel != BalanceService.CH_BALANCE) throw new BizException("支付方式有误");
+        paymentGuard.assertChannelAllowed(channel);
         return R.ok("支付成功", merchantService.pay(orderNo, SecurityUtils.userId(), channel));
     }
 

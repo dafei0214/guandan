@@ -27,6 +27,7 @@ public class AppCoachController {
     private final GdCoachBookingService bookingService;
     private final GdMemberService memberService;
     private final PrivacyService privacyService;
+    private final PaymentGuard paymentGuard;
 
     @Data public static class BookBody { private Long coachId; private LocalDate date; private String startTime; private Integer hours; private String area; private String address; private String phone; private String remark; }
     @Data public static class ReasonBody { private String reason; }
@@ -107,7 +108,7 @@ public class AppCoachController {
     /** channel：1 模拟支付 / 4 余额 */
     @PostMapping("/bookings/{bookingNo}/pay")
     public R<GdCoachBooking> pay(@PathVariable String bookingNo, @RequestParam(defaultValue = "1") int channel) {
-        if (channel != BalanceService.CH_MOCK && channel != BalanceService.CH_BALANCE) throw new BizException("支付方式有误");
+        paymentGuard.assertChannelAllowed(channel);
         return R.ok("支付成功，等待陪打师确认", coachService.pay(bookingNo, SecurityUtils.userId(), channel));
     }
 

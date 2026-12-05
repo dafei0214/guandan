@@ -110,12 +110,21 @@ public class AuthController {
         return R.ok();
     }
 
-    @GetMapping("/info")
-    public R<Map<String, Object>> info() {
+    private LoginUser requireAdmin() {
         LoginUser lu = SecurityUtils.required();
         if (!LoginUser.TYPE_ADMIN.equals(lu.getUserType())) throw new BizException(401, "请使用管理员账号登录");
+        return lu;
+    }
+
+    @GetMapping("/info")
+    public R<Map<String, Object>> info() {
+        LoginUser lu = requireAdmin();
         SysUser u = userService.getById(lu.getUserId());
         if (u == null) throw new BizException(401, "用户不存在");
+        if (u.getStatus() != null && u.getStatus() == 1) {
+            tokenService.removeByUser(LoginUser.TYPE_ADMIN, u.getId());
+            throw new BizException(401, "账号已停用，请重新登录");
+        }
         // 权限变更后实时刷新
         lu.setRoles(permissionService.roleKeys(u.getId()));
         lu.setPerms(permissionService.perms(u.getId()));
@@ -129,30 +138,36 @@ public class AuthController {
 
     @GetMapping("/menus")
     public R<Object> menus() {
-        return R.ok(permissionService.routerTree(SecurityUtils.userId()));
+        LoginUser lu = requireAdmin();
+        return R.ok(permissionService.routerTree(lu.getUserId()));
     }
 
     @PutMapping("/password")
     @Log(title = "个人中心", type = Log.BizType.UPDATE, saveParam = false)
     public R<Void> password(@RequestBody PwdBody body) {
-        LoginUser lu = SecurityUtils.required();
+        LoginUser lu = requireAdmin();
         SysUser u = userService.getById(lu.getUserId());
-        if (!ENCODER.matches(body.getOldPassword(), u.getPassword())) throw new BizException("原密码错误");
+        if (u == null) throw new BizException(401, "用户不存在");
+        if (body == null || body.getOldPassword() == null || !ENCODER.matches(body.getOldPassword(), u.getPassword()))
+            throw new BizException("原密码错误");
         checkPassword(body.getNewPassword());
         if (body.getOldPassword().equals(body.getNewPassword())) throw new BizException("新密码不能与原密码相同");
         SysUser upd = new SysUser();
         upd.setId(u.getId());
         upd.setPassword(ENCODER.encode(body.getNewPassword()));
         userService.updateById(upd);
-        tokenService.remove(lu.getToken());
+        tokenService.removeByUser(LoginUser.TYPE_ADMIN, u.getId());
         return R.okMsg("密码修改成功，请重新登录");
     }
 
     @PutMapping("/profile")
     @Log(title = "个人中心", type = Log.BizType.UPDATE)
     public R<Void> profile(@RequestBody SysUser body) {
+        LoginUser lu = requireAdmin();
+        SysUser exist = userService.getById(lu.getUserId());
+        if (exist == null) throw new BizException(401, "用户不存在");
         SysUser upd = new SysUser();
-        upd.setId(SecurityUtils.userId());
+        upd.setId(exist.getId());
         upd.setNickname(body.getNickname());
         upd.setPhone(body.getPhone());
         upd.setEmail(body.getEmail());

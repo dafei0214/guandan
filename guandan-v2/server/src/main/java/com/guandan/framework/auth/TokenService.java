@@ -7,6 +7,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -54,6 +57,56 @@ public class TokenService {
     }
 
     public void remove(String token) { if (token != null) redisCache.delete(KEY_PREFIX + token); }
+
+    /** 生成不可逆的在线会话标识（SHA-256 前 32 位十六进制），避免向前端暴露明文 Bearer Token */
+    public String sessionId(String token) {
+        if (token == null || token.isBlank()) return "";
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(32);
+            for (int i = 0; i < 16; i++) sb.append(String.format("%02x", d[i]));
+            return sb.toString();
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    /** 脱敏展示 Token（仅留前缀与末 4 位） */
+    public String maskToken(String token) {
+        if (token == null || token.length() <= 10) return "****";
+        return token.substring(0, 6) + "****" + token.substring(token.length() - 4);
+    }
+
+    /** 按不可逆 sessionId 强制注销会话 */
+    public boolean removeBySessionId(String sid) {
+        if (sid == null || sid.isBlank()) return false;
+        Set<String> keys = redisCache.keys(KEY_PREFIX + "*");
+        if (keys == null) return false;
+        for (String k : keys) {
+            String raw = k.substring(KEY_PREFIX.length());
+            if (sid.equals(sessionId(raw))) {
+                redisCache.delete(k);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 注销指定用户的全部活跃会话（用于停用、重置密码、删除、角色变更） */
+    public int removeByUser(String userType, Long userId) {
+        if (userType == null || userId == null) return 0;
+        Set<String> keys = redisCache.keys(KEY_PREFIX + userType + "_*");
+        if (keys == null) return 0;
+        int n = 0;
+        for (String k : keys) {
+            LoginUser u = redisCache.get(k, LoginUser.class);
+            if (u != null && userType.equals(u.getUserType()) && userId.equals(u.getUserId())) {
+                redisCache.delete(k);
+                n++;
+            }
+        }
+        return n;
+    }
 
     public String resolve(HttpServletRequest req) {
         String h = req.getHeader(HEADER);

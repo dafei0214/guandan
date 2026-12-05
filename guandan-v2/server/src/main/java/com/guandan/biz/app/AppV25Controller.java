@@ -41,6 +41,7 @@ public class AppV25Controller {
     private final GdCourseService courseService;
     private final GdMemberService memberService;
     private final NameHelper nameHelper;
+    private final PaymentGuard paymentGuard;
 
     private Long meOrNull() {
         LoginUser u = SecurityUtils.get();
@@ -118,6 +119,7 @@ public class AppV25Controller {
 
     @PostMapping("/pay/{orderNo}/mock")
     public R<GdPaymentOrder> mockPay(@PathVariable String orderNo) {
+        paymentGuard.assertMockEnabled();
         return R.ok("模拟支付成功，报名已生效", v25.mockPayOrder(orderNo, SecurityUtils.userId(), false));
     }
 

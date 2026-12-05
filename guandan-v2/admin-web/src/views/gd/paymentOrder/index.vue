@@ -74,6 +74,7 @@ const config = {
   nameField: 'orderNo',
   noAdd: true,
   noEdit: true,
+  noDelete: true,
   help: '统一归集 7 类业务（赛事报名/商家商品/会员开卡/陪打预约/供应商城/牌桌台费/储值充值）的支付与退款流水，并驱动推广掼豆计算与退款自动冲回。储值充值本身不计入推广奖励（消费余额时计入）。',
   search: [
     { prop: 'orderNo', label: '订单号' },

@@ -21,6 +21,7 @@ import java.util.List;
 public class PromoRelationController extends BaseCrudController<GdPromoRelationService, GdPromoRelation> {
     @Override public String permPrefix() { return "gd:promoRelation"; }
     @Override public String moduleName() { return "推广关系"; }
+    @Override protected boolean readOnly() { return true; }
 
     private final NameHelper nameHelper;
     private final PromoBizService promoBizService;

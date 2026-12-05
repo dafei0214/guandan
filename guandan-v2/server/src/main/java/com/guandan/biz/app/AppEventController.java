@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -93,6 +94,9 @@ public class AppEventController {
         GdEvent e = eventService.getById(id);
         if (e == null || e.getStatus() != 0) throw new BizException("赛事当前不可报名");
         if (e.getSignupEndTime() != null && e.getSignupEndTime().isBefore(LocalDateTime.now())) throw new BizException("报名已截止");
+        if (e.getFeeAmount() != null && e.getFeeAmount().compareTo(BigDecimal.ZERO) > 0) {
+            throw new BizException("该赛事为收费赛事（¥" + e.getFeeAmount().stripTrailingZeros().toPlainString() + "），请先下单缴费报名");
+        }
         if (mySignup(id, uid) != null) throw new BizException("您已报名该赛事（或已被邀请为搭档）");
         Long partner = body == null ? null : body.getPartnerId();
         if (partner != null) {
@@ -131,6 +135,12 @@ public class AppEventController {
         GdEventSignup s = mySignup(id, uid);
         if (s == null) throw new BizException("您未报名该赛事");
         if (!s.getMemberId().equals(uid)) throw new BizException("您是搭档，请使用“退出组队”");
+        if (Integer.valueOf(1).equals(s.getPayStatus())) {
+            throw new BizException("您已缴纳报名费，请在赛事页或“我的订单”提交退款申请");
+        }
+        if (Integer.valueOf(2).equals(s.getPayStatus())) {
+            throw new BizException("您的退费申请正在审核中，请耐心等待");
+        }
         boolean ok = signupService.update(new LambdaUpdateWrapper<GdEventSignup>().eq(GdEventSignup::getId, s.getId())
                 .eq(GdEventSignup::getStatus, 0).set(GdEventSignup::getStatus, 1));
         if (!ok) throw new BizException("您未报名该赛事");

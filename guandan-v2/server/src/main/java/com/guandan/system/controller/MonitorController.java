@@ -117,7 +117,8 @@ public class MonitorController {
             if (u == null) continue;
             if (username != null && !username.isBlank() && !u.getUsername().contains(username)) continue;
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("token", u.getToken());
+            m.put("sessionId", tokenService.sessionId(u.getToken()));
+            m.put("tokenMask", tokenService.maskToken(u.getToken()));
             m.put("username", u.getUsername());
             m.put("nickname", u.getNickname());
             m.put("userType", u.getUserType());
@@ -133,10 +134,13 @@ public class MonitorController {
         return R.ok(list);
     }
 
-    @DeleteMapping("/online/{token}")
+    @DeleteMapping("/online/{sessionId}")
     @Perm("monitor:online:forceLogout")
     @Log(title = "在线用户", type = Log.BizType.FORCE)
-    public R<Void> forceLogout(@PathVariable String token) { tokenService.remove(token); return R.okMsg("已强制下线"); }
+    public R<Void> forceLogout(@PathVariable String sessionId) {
+        tokenService.removeBySessionId(sessionId);
+        return R.okMsg("已强制下线");
+    }
 
     private static double round(double d) { return Math.round(d * 100) / 100.0; }
     private static double gb(long b) { return round(b / 1073741824.0); }

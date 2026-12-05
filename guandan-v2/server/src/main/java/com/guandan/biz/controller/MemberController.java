@@ -8,6 +8,8 @@ import com.guandan.common.annotation.Log;
 import com.guandan.common.annotation.Perm;
 import com.guandan.common.core.R;
 import com.guandan.common.exception.BizException;
+import com.guandan.framework.auth.LoginUser;
+import com.guandan.framework.auth.TokenService;
 import com.guandan.framework.crud.BaseCrudController;
 import com.guandan.system.controller.AuthController;
 import com.guandan.system.service.ConfigService;
@@ -27,6 +29,7 @@ public class MemberController extends BaseCrudController<GdMemberService, GdMemb
     private final MemberBizService memberBizService;
     private final GdMemberCardMapper cardMapper;
     private final ConfigService configService;
+    private final TokenService tokenService;
     private final com.guandan.system.service.DictService dictService;
 
     @Override public String permPrefix() { return "gd:member"; }
@@ -68,13 +71,27 @@ public class MemberController extends BaseCrudController<GdMemberService, GdMemb
             if (m.getStatus() == null) m.setStatus(0);
             if (m.getRegisterType() == null) m.setRegisterType(4);
             if (m.getPrivacyFlags() == null) m.setPrivacyFlags(PrivacyService.DEFAULT_FLAGS);
+            m.setBalance(java.math.BigDecimal.ZERO);
+            m.setBeans(0);
+            m.setInviterId(null);
+            m.setWxOpenid(null);
         } else {
             m.setPassword(null);
             m.setPoints(null);
             m.setInviteCode(null);
+            m.setBalance(null);
+            m.setBeans(null);
+            m.setCreditScore(null);
+            m.setInviterId(null);
+            m.setWxOpenid(null);
+            m.setRegisterType(null);
+            m.setMatchCount(null);
             if (m.getRankLevel() != null) {
                 memberBizService.changeRank(m.getId(), m.getRankLevel(), "后台编辑资料修改段位");
                 m.setRankLevel(null);
+            }
+            if (Integer.valueOf(1).equals(m.getStatus())) {
+                tokenService.removeByUser(LoginUser.TYPE_APP, m.getId());
             }
         }
     }
@@ -105,7 +122,8 @@ public class MemberController extends BaseCrudController<GdMemberService, GdMemb
         u.setId(b.getId());
         u.setPassword(AuthController.ENCODER.encode(pwd));
         service.updateById(u);
-        return R.okMsg("密码已重置为：" + pwd);
+        tokenService.removeByUser(LoginUser.TYPE_APP, b.getId());
+        return R.okMsg("密码已重置，已强制目标会员重新登录");
     }
 
     /** 排行榜行（导出用） */

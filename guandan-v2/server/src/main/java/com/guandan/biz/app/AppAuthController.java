@@ -7,6 +7,7 @@ import com.guandan.common.annotation.Anonymous;
 import com.guandan.common.core.R;
 import com.guandan.common.exception.BizException;
 import com.guandan.common.utils.RedisCache;
+import com.guandan.common.utils.ServletUtils;
 import com.guandan.framework.auth.*;
 import com.guandan.system.controller.AuthController;
 import com.guandan.system.service.AsyncLogService;
@@ -30,6 +31,9 @@ public class AppAuthController {
     private static final SecureRandom RND = new SecureRandom();
     private static final String SMS_CODE_KEY = "sms:code:";
     private static final String SMS_CD_KEY = "sms:cd:";
+    private static final String SMS_FAIL_KEY = "sms:fail:";
+    private static final String SMS_IP_KEY = "sms:ip:";
+    private static final long SMS_MAX_RETRY = 5L;
 
     private final CaptchaService captchaService;
     private final TokenService tokenService;
@@ -115,17 +119,31 @@ public class AppAuthController {
         return R.ok(issue(m, b.isRememberMe(), "密码注册并登录"));
     }
 
-    /** 发送 6 位短信验证码（演示环境 gd.sms.mock=true 直接返回 demoCode） */
+    /** 发送 6 位短信验证码（代码默认关闭 mock，仅 gd.sms.mock=true 演示模式返回 demoCode） */
     @Anonymous
     @PostMapping("/sms/send")
     public R<Map<String, Object>> sendSms(@RequestBody LoginBody b) {
         String phone = Optional.ofNullable(b.getPhone()).orElse("").trim();
         if (!phone.matches("^1\\d{10}$")) throw new BizException("请输入正确的手机号");
         if (redisCache.getStr(SMS_CD_KEY + phone) != null) throw new BizException("发送过于频繁，请 60 秒后再试");
+        HttpServletRequest req = ServletUtils.request();
+        if (req != null) {
+            String ip = ServletUtils.ip(req);
+            if (ip != null && !ip.isBlank()) {
+                long ipLimit = configService.getLong("gd.sms.ipHourLimit", 20L);
+                String ipKey = SMS_IP_KEY + ip;
+                String used = redisCache.getStr(ipKey);
+                if (used != null && Long.parseLong(used) >= ipLimit) {
+                    throw new BizException("当前网络发送验证码过于频繁，请 1 小时后再试");
+                }
+                redisCache.increment(ipKey, 1, TimeUnit.HOURS);
+            }
+        }
         String code = String.format("%06d", RND.nextInt(1_000_000));
         redisCache.set(SMS_CODE_KEY + phone, code, 5, TimeUnit.MINUTES);
         redisCache.set(SMS_CD_KEY + phone, "1", 60, TimeUnit.SECONDS);
-        boolean mock = configService.getBool("gd.sms.mock", true);
+        redisCache.delete(SMS_FAIL_KEY + phone);
+        boolean mock = configService.getBool("gd.sms.mock", false);
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("mock", mock);
         res.put("expireSeconds", 300);
@@ -163,7 +181,7 @@ public class AppAuthController {
     @PostMapping("/wx-phone")
     @Transactional(rollbackFor = Exception.class)
     public R<Map<String, Object>> wxPhoneLogin(@RequestBody LoginBody b, HttpServletRequest req) {
-        boolean mock = configService.getBool("gd.wx.login.mock", true);
+        boolean mock = configService.getBool("gd.wx.login.mock", false);
         if (!mock) {
             throw new BizException("当前为正式模式，请在微信小程序内完成手机号授权");
         }
@@ -199,8 +217,17 @@ public class AppAuthController {
         if (sms == null || !sms.matches("^\\d{6}$")) throw new BizException("请输入 6 位数字短信验证码");
         String cached = redisCache.getStr(SMS_CODE_KEY + phone);
         if (cached == null) throw new BizException("验证码已过期，请重新获取");
-        if (!cached.equals(sms)) throw new BizException("短信验证码不正确");
+        if (!cached.equals(sms)) {
+            long fails = redisCache.increment(SMS_FAIL_KEY + phone, 5, TimeUnit.MINUTES);
+            if (fails >= SMS_MAX_RETRY) {
+                redisCache.delete(SMS_CODE_KEY + phone);
+                redisCache.delete(SMS_FAIL_KEY + phone);
+                throw new BizException("短信验证码错误次数过多，已失效，请重新获取");
+            }
+            throw new BizException("短信验证码不正确，还可尝试 " + (SMS_MAX_RETRY - fails) + " 次");
+        }
         redisCache.delete(SMS_CODE_KEY + phone);
+        redisCache.delete(SMS_FAIL_KEY + phone);
     }
 
     private GdMember createMember(String phone, String encodedPwd, String nickname, int registerType, String wxOpenid,
@@ -262,6 +289,7 @@ public class AppAuthController {
     public R<Void> password(@RequestBody PwdChangeBody b) {
         LoginUser lu = SecurityUtils.required();
         GdMember m = memberService.getById(lu.getUserId());
+        if (m == null) throw new BizException(401, "会员不存在");
         if (b.getSmsCode() != null && !b.getSmsCode().isBlank()) {
             verifySmsCode(m.getPhone(), b.getSmsCode().trim());
         } else {
@@ -273,7 +301,7 @@ public class AppAuthController {
         u.setId(m.getId());
         u.setPassword(AuthController.ENCODER.encode(b.getNewPassword()));
         memberService.updateById(u);
-        tokenService.remove(lu.getToken());
+        tokenService.removeByUser(LoginUser.TYPE_APP, m.getId());
         return R.okMsg("密码修改成功，请重新登录");
     }
 }

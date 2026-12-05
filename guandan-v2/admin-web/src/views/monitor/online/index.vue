@@ -43,7 +43,7 @@ const pageRows = computed(() => filtered.value.slice((page.value - 1) * size.val
 async function load() { loading.value = true; try { list.value = (await get('/admin/monitor/online', { username: q.value })).data; page.value = 1 } finally { loading.value = false } }
 async function kick(row) {
   await ElMessageBox.confirm(`确定强制【${row.username}】下线吗？`, '提示', { type: 'warning', closeOnClickModal: false })
-  await del('/admin/monitor/online/' + row.token); ElMessage.success('已强制下线'); load()
+  await del('/admin/monitor/online/' + row.sessionId); ElMessage.success('已强制下线'); load()
 }
 onMounted(load)
 </script>

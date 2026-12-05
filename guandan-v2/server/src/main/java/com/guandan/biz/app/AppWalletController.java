@@ -25,6 +25,7 @@ public class AppWalletController {
     private final BalanceService balanceService;
     private final GdBalanceLogService logService;
     private final GdRechargeOrderService rechargeService;
+    private final PaymentGuard paymentGuard;
 
     @Data public static class RechargeBody { private Long planId; private BigDecimal amount; }
 
@@ -47,6 +48,7 @@ public class AppWalletController {
     /** 模拟支付充值订单 */
     @PostMapping("/recharge/{orderNo}/pay")
     public R<Map<String, Object>> pay(@PathVariable String orderNo) {
+        paymentGuard.assertMockEnabled();
         BigDecimal after = balanceService.rechargePaid(orderNo, SecurityUtils.userId(), BalanceService.CH_MOCK, "MOCK" + System.currentTimeMillis());
         return R.ok("充值成功，当前余额 ¥" + BalanceService.money(after), Map.of("balance", after));
     }

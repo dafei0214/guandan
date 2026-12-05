@@ -19,6 +19,7 @@ import java.util.Map;
 public class PromoRewardController extends BaseCrudController<GdPromoRewardService, GdPromoReward> {
     @Override public String permPrefix() { return "gd:promoReward"; }
     @Override public String moduleName() { return "推广奖励记录"; }
+    @Override protected boolean readOnly() { return true; }
 
     private final NameHelper nameHelper;
     private final PromoBizService promoBizService;

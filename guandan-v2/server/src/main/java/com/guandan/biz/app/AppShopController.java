@@ -25,6 +25,7 @@ public class AppShopController {
     private final GdShopGoodsService goodsService;
     private final GdShopOrderService orderService;
     private final com.guandan.system.service.ConfigService configService;
+    private final PaymentGuard paymentGuard;
 
     @Data public static class CartBody { private Long skuId; private Integer quantity; private Integer checked; }
     @Data public static class OrderBody { private List<Long> cartIds; private List<ShopService.Line> items; private Long addressId; private String remark; private String reason; }
@@ -104,7 +105,7 @@ public class AppShopController {
     /** channel：1 模拟支付 / 4 余额 */
     @PostMapping("/orders/{orderNo}/pay")
     public R<GdShopOrder> pay(@PathVariable String orderNo, @RequestParam(defaultValue = "1") int channel) {
-        if (channel != BalanceService.CH_MOCK && channel != BalanceService.CH_BALANCE) throw new BizException("支付方式有误");
+        paymentGuard.assertChannelAllowed(channel);
         return R.ok("支付成功", shopService.pay(orderNo, SecurityUtils.userId(), channel));
     }
 

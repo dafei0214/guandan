@@ -44,6 +44,7 @@ public class AppMineController {
     private final NameHelper nameHelper;
     private final RedisCache redisCache;
     private final PromoBizService promoBizService;
+    private final PaymentGuard paymentGuard;
 
     @GetMapping("/info")
     public R<Map<String, Object>> info() {
@@ -168,7 +169,7 @@ public class AppMineController {
     public R<GdMemberCard> pay(@PathVariable String orderNo) {
         GdCardOrder o = orderService.getOne(new LambdaQueryWrapper<GdCardOrder>().eq(GdCardOrder::getOrderNo, orderNo));
         if (o == null || !o.getMemberId().equals(SecurityUtils.userId())) throw new BizException("订单不存在");
-        if (!configService.getBool("gd.pay.mock", true)) throw new BizException("请在微信小程序内完成支付");
+        paymentGuard.assertMockEnabled();
         return R.ok(cardBizService.paySuccess(orderNo, 1, "MOCK" + System.currentTimeMillis()));
     }
 

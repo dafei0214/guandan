@@ -31,7 +31,8 @@ public class AuthInterceptor implements HandlerInterceptor {
         if (anonymous) return true;
         String uri = req.getRequestURI();
         if (user == null) return write(resp, 401, "登录状态已过期，请重新登录");
-        if (uri.startsWith("/api/admin/") && !LoginUser.TYPE_ADMIN.equals(user.getUserType())) return write(resp, 401, "请使用管理员账号登录");
+        if ((uri.startsWith("/api/admin/") || uri.startsWith("/api/auth/")) && !LoginUser.TYPE_ADMIN.equals(user.getUserType()))
+            return write(resp, 401, "请使用管理员账号登录");
         if (uri.startsWith("/api/app/") && !LoginUser.TYPE_APP.equals(user.getUserType())) return write(resp, 401, "请使用会员账号登录");
 
         Perm perm = hm.getMethodAnnotation(Perm.class);

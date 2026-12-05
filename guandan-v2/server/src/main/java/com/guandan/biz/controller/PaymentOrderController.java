@@ -21,6 +21,7 @@ import java.util.Map;
 public class PaymentOrderController extends BaseCrudController<GdPaymentOrderService, GdPaymentOrder> {
     @Override public String permPrefix() { return "gd:paymentOrder"; }
     @Override public String moduleName() { return "支付与退款流水"; }
+    @Override protected boolean readOnly() { return true; }
     private final NameHelper nameHelper;
     private final V25BizService v25;
     private final PaymentCenterService paymentCenter;
