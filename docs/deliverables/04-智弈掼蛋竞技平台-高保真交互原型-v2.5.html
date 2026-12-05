@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>智弈掼蛋竞技平台 v2.5 — 双端高保真交互原型</title>
+<style>
+:root {
+  --bg: #f1f3f7;
+  --surface: #ffffff;
+  --surface-2: #f7f8fb;
+  --text: #111827;
+  --text-2: #6b7280;
+  --text-3: #9ca3af;
+  --border: #e5e7eb;
+  --red: #d93025;
+  --red-soft: rgba(217,48,37,.1);
+  --ios-red: #ff3b30;
+  --ios-bg: #f2f2f7;
+  --ios-card: #ffffff;
+  --ios-fill: rgba(118,118,128,.12);
+  --ios-sep: rgba(60,60,67,.12);
+  --ios-bar: rgba(249,249,249,.86);
+  --blue: #007aff;
+  --green: #34c759;
+  --orange: #ff9500;
+  --purple: #af52de;
+  --gold: #d4a35a;
+  --sidebar: #141923;
+  --sidebar-hover: rgba(255,255,255,.07);
+  --shadow: 0 10px 30px rgba(15,23,42,.08);
+}
+html.dark {
+  --bg: #0b0e14;
+  --surface: #161b24;
+  --surface-2: #1e2430;
+  --text: #f3f4f6;
+  --text-2: #9ca3af;
+  --text-3: #6b7280;
+  --border: #2a3241;
+  --ios-bg: #000000;
+  --ios-card: #1c1c1e;
+  --ios-fill: rgba(118,118,128,.24);
+  --ios-sep: rgba(84,84,88,.6);
+  --ios-bar: rgba(22,22,24,.86);
+  --ios-red: #ff453a;
+  --blue: #0a84ff;
+  --green: #30d158;
+  --orange: #ff9f0a;
+  --shadow: 0 14px 36px rgba(0,0,0,.45);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 13px; }
+button, input, select { font-family: inherit; }
+
+/* ====== TOP PROTOTYPE SHOWCASE BAR ====== */
+.proto-bar {
+  height: 46px; background: #0f131c; color: #f5f5f7; display: flex; align-items: center;
+  padding: 0 16px; gap: 12px; border-bottom: 1px solid rgba(245,217,168,.22); user-select: none;
+}
+.proto-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+.proto-brand .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 8px #ff453a; }
+.proto-brand small { color: #f5d9a8; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: rgba(212,163,90,.18); border: 1px solid rgba(245,217,168,.35); }
+.mode-tabs { display: flex; background: rgba(255,255,255,.08); padding: 3px; border-radius: 9px; gap: 2px; margin: 0 auto; }
+.mode-tab {
+  border: none; background: transparent; color: #cbd5e1; padding: 5px 14px; border-radius: 7px;
+  font-size: 12px; font-weight: 600; cursor: pointer; transition: .18s; white-space: nowrap;
+}
+.mode-tab.active { background: linear-gradient(135deg, #d93025, #ff5e4d); color: #fff; box-shadow: 0 2px 8px rgba(217,48,37,.4); }
+.mode-tab:hover:not(.active) { color: #fff; background: rgba(255,255,255,.08); }
+.proto-right { display: flex; align-items: center; gap: 8px; }
+.pbtn {
+  border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #e5e7eb;
+  border-radius: 7px; padding: 4px 10px; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+}
+.pbtn:hover { background: rgba(255,255,255,.14); }
+.pbtn.gold { border-color: rgba(245,217,168,.45); color: #f5d9a8; }
+
+.stage { height: calc(100vh - 46px); position: relative; overflow: hidden; }
+.view { display: none; width: 100%; height: 100%; }
+.view.active { display: flex; }
+
+/* ====== 1. LOGIN VIEW ====== */
+.login-view {
+  align-items: center; justify-content: center;
+  background: radial-gradient(circle at 20% 20%, rgba(217,48,37,.16), transparent 45%),
+              radial-gradient(circle at 80% 80%, rgba(212,163,90,.16), transparent 45%), var(--bg);
+}
+.login-shell {
+  width: 820px; max-width: 94vw; height: 490px; background: var(--surface); border-radius: 20px;
+  box-shadow: var(--shadow); display: grid; grid-template-columns: 1.05fr 1fr; overflow: hidden; border: 1px solid var(--border);
+}
+.login-left {
+  background: linear-gradient(145deg, #131824, #1e1518); color: #fff; padding: 38px 34px;
+  display: flex; flex-direction: column; justify-content: space-between; position: relative;
+}
+.login-left h1 { font-size: 26px; margin: 14px 0 8px; line-height: 1.3; }
+.login-left p { color: #cbd5e1; font-size: 12.5px; line-height: 1.7; margin: 0; }
+.login-feats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
+.lfeat { background: rgba(255,255,255,.06); border: 1px solid rgba(245,217,168,.2); border-radius: 10px; padding: 9px 10px; font-size: 11.5px; }
+.lfeat b { color: #f5d9a8; display: block; font-size: 12px; }
+.login-right { padding: 34px 36px; display: flex; flex-direction: column; justify-content: center; }
+.login-right h2 { margin: 0 0 4px; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+.qmark {
+  display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px;
+  border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+  font-size: 11px; font-weight: 700; cursor: pointer; position: relative;
+}
+.fgroup { margin-top: 13px; }
+.fgroup label { display: block; font-size: 11.5px; color: var(--text-2); margin-bottom: 5px; font-weight: 600; }
+.inp-wrap { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 9px; padding: 0 11px; height: 38px; background: var(--surface-2); }
+.inp-wrap input { flex: 1; border: none; background: transparent; color: var(--text); outline: none; font-size: 13px; }
+.eye-btn { border: none; background: transparent; cursor: pointer; color: var(--text-2); font-size: 14px; }
+.cap-row { display: flex; gap: 8px; align-items: center; }
+#capCanvas { border-radius: 8px; border: 1px solid var(--border); cursor: pointer; flex-shrink: 0; }
+.chk-row { display: flex; justify-content: space-between; margin: 13px 0 16px; font-size: 11.5px; color: var(--text-2); }
+.chk-row label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.btn-primary {
+  border: none; background: linear-gradient(135deg, #d93025, #ff4d42); color: #fff;
+  height: 40px; border-radius: 9px; font-size: 14px; font-weight: 700; cursor: pointer; width: 100%;
+}
+.btn-primary:hover { filter: brightness(1.06); }
+.quick-accts { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.qa-chip { border: 1px dashed var(--border); background: var(--surface-2); color: var(--text-2); font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer; }
+.qa-chip:hover { border-color: var(--red); color: var(--red); }
+
+/* ====== 2. PC ADMIN VIEW (ZERO-SCROLL SINGLE SCREEN) ====== */
+.pc-view { width: 100%; height: 100%; }
+.pc-side {
+  width: 212px; background: var(--sidebar); color: #cbd5e1; display: flex; flex-direction: column;
+  flex-shrink: 0; border-right: 1px solid rgba(255,255,255,.06); overflow-y: auto;
+}
+.pc-logo { height: 50px; display: flex; align-items: center; gap: 9px; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,.07); font-weight: 700; color: #fff; font-size: 14px; flex-shrink: 0; }
+.pc-logo .mark { width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(135deg,#d93025,#ff6b5e); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; }
+.menu-dir { padding: 9px 14px; font-size: 12px; font-weight: 700; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+.menu-dir:hover { color: #e2e8f0; background: var(--sidebar-hover); }
+.menu-dir .tag-l1 { font-size: 9px; opacity: .5; font-weight: 400; }
+.menu-sub { display: flex; flex-direction: column; padding: 0 8px 4px; }
+.menu-sub.collapsed { display: none; }
+.menu-item {
+  padding: 7px 12px 7px 22px; border-radius: 7px; font-size: 12px; color: #cbd5e1;
+  cursor: pointer; display: flex; align-items: center; justify-content: space-between; margin: 1px 0;
+}
+.menu-item:hover { background: var(--sidebar-hover); color: #fff; }
+.menu-item.active { background: linear-gradient(90deg, #d93025, #e6493f); color: #fff; font-weight: 600; }
+.menu-item .nb { font-size: 9px; padding: 1px 4px; border-radius: 4px; background: rgba(245,217,168,.24); color: #f5d9a8; }
+
+.pc-main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; overflow: hidden; }
+.pc-header {
+  height: 50px; background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0 18px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+}
+.crumb { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.crumb b { color: var(--text); }
+.hdr-right { display: flex; align-items: center; gap: 10px; position: relative; }
+.hdr-icon { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 7px; padding: 4px 9px; font-size: 11.5px; cursor: pointer; }
+.user-trigger { display: flex; align-items: center; gap: 7px; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
+.user-trigger:hover { background: var(--surface-2); }
+.u-av { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg,#d93025,#d4a35a); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.user-menu {
+  position: absolute; right: 0; top: 44px; width: 146px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); padding: 5px; display: none; z-index: 40;
+}
+.user-menu.open { display: block; }
+.um-item { padding: 8px 11px; border-radius: 7px; cursor: pointer; font-size: 12px; }
+.um-item:hover { background: var(--surface-2); }
+.um-item.danger { color: var(--red); }
+
+.pc-body { flex: 1; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; min-height: 0; }
+.kpi-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; flex-shrink: 0; }
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 11px 13px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.kpi-card small { font-size: 11px; color: var(--text-2); }
+.kpi-card b { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kpi-card .up { font-size: 10.5px; color: var(--green); }
+.dash-grid { flex: 1; display: grid; grid-template-columns: 1.5fr 1fr; gap: 10px; min-height: 0; }
+.dash-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.panel {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+  padding: 12px 14px; display: flex; flex-direction: column; min-height: 0;
+}
+.panel-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-shrink: 0; }
+.panel-hd h3 { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+.svc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.svc-tile { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 11.5px; }
+.svc-tile .st { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 3px; }
+.sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+.sdot.warn { background: var(--orange); }
+
+/* PC CrudPage */
+.filter-bar {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 9px 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+}
+.f-in, .f-sel {
+  height: 30px; border: 1px solid var(--border); border-radius: 6px; padding: 0 9px;
+  background: var(--surface-2); color: var(--text); font-size: 12px; outline: none;
+}
+.sbtn {
+  height: 30px; border-radius: 6px; padding: 0 11px; font-size: 12px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 500;
+}
+.sbtn.pri { background: var(--red); border-color: var(--red); color: #fff; }
+.sbtn.suc { background: var(--green); border-color: var(--green); color: #fff; }
+.sbtn.gold { background: var(--gold); border-color: var(--gold); color: #1f1400; font-weight: 700; }
+.sbtn.xs { height: 23px; padding: 0 7px; font-size: 11px; }
+.tbl-wrap { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.tbl-toolbar { padding: 8px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.tbl-scroll { flex: 1; overflow: hidden; }
+.ctbl { width: 100%; border-collapse: collapse; font-size: 11.8px; table-layout: fixed; }
+.ctbl th { background: var(--surface-2); color: var(--text-2); font-weight: 600; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ctbl td { padding: 7px 10px; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctbl tr:hover td { background: var(--surface-2); }
+.link-id { color: var(--blue); cursor: pointer; font-weight: 600; text-decoration: none; }
+.link-id:hover { text-decoration: underline; }
+.pill { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 10.5px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
+.pill.green { background: rgba(52,199,89,.15); color: #15803d; }
+.pill.orange { background: rgba(255,149,0,.16); color: #b45309; }
+.pill.red { background: rgba(217,48,37,.14); color: var(--red); }
+.pill.blue { background: rgba(0,122,255,.14); color: var(--blue); }
+html.dark .pill.green { color: #4ade80; } html.dark .pill.orange { color: #fbbf24; }
+.pager {
+  padding: 7px 12px; border-top: 1px solid var(--border); display: flex; align-items: center;
+  justify-content: space-between; font-size: 11.5px; color: var(--text-2); flex-shrink: 0;
+}
+.pnums { display: flex; gap: 3px; align-items: center; }
+.pnum {
+  min-width: 25px; height: 25px; border: 1px solid var(--border); background: var(--surface-2);
+  color: var(--text); border-radius: 5px; font-size: 11px; cursor: pointer;
+}
+.pnum.on { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; }
+
+/* Arrange board grid */
+.arr-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 10px; }
+.at-card { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.at-card.ok { border-color: var(--green); } .at-card.pend { border-color: var(--orange); } .at-card.bad { border-color: var(--red); }
+.at-side { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 6px; background: var(--surface); margin-top: 5px; font-size: 12px; }
+
+/* ====== 3. H5 MOBILE VIEW (iPHONE 16 PRO FRAME) ====== */
+.h5-view {
+  align-items: center; justify-content: center; gap: 24px; padding: 12px 24px;
+  background: radial-gradient(circle at 30% 20%, rgba(0,122,255,.09), transparent 45%),
+              radial-gradient(circle at 75% 80%, rgba(255,59,48,.1), transparent 45%), var(--bg);
+}
+.h5-side-nav {
+  width: 248px; max-height: calc(100vh - 82px); overflow-y: auto; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 16px; padding: 14px; box-shadow: var(--shadow);
+}
+.h5-side-nav h4 { margin: 0 0 8px; font-size: 13px; color: var(--text); display: flex; justify-content: space-between; }
+.h5-grp { font-size: 10.5px; color: var(--text-3); font-weight: 700; margin: 10px 0 4px; text-transform: uppercase; }
+.h5-nav-btn {
+  width: 100%; text-align: left; border: 1px solid transparent; background: var(--surface-2);
+  color: var(--text); border-radius: 8px; padding: 6.5px 10px; font-size: 11.8px; cursor: pointer;
+  margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;
+}
+.h5-nav-btn:hover { border-color: var(--ios-red); }
+.h5-nav-btn.on { background: var(--ios-red); color: #fff; font-weight: 600; }
+.h5-nav-btn span.tg { font-size: 9.5px; opacity: .85; }
+
+.iphone {
+  width: 372px; height: min(760px, calc(100vh - 70px)); border-radius: 48px; padding: 11px;
+  background: linear-gradient(145deg, #2c2c30, #161618); box-shadow: 0 28px 65px rgba(0,0,0,.38), inset 0 0 0 1.5px rgba(255,255,255,.16);
+  position: relative; flex-shrink: 0;
+}
+.iphone-screen {
+  width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--ios-bg);
+  color: var(--text); display: flex; flex-direction: column; position: relative;
+}
+.ios-status {
+  height: 36px; padding: 0 22px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; font-weight: 700; background: var(--ios-bar); backdrop-filter: blur(16px); flex-shrink: 0; z-index: 5;
+}
+.island { width: 92px; height: 22px; border-radius: 14px; background: #000; position: absolute; left: 50%; transform: translateX(-50%); top: 7px; }
+.ios-scroll { flex: 1; overflow-y: auto; padding-bottom: 16px; scrollbar-width: none; }
+.ios-scroll::-webkit-scrollbar { display: none; }
+.ios-tabbar {
+  height: 58px; background: var(--ios-bar); backdrop-filter: blur(20px); border-top: .5px solid var(--ios-sep);
+  display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: 6px; flex-shrink: 0;
+}
+.itb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; color: var(--text-2); cursor: pointer; }
+.itb.on { color: var(--ios-red); font-weight: 700; }
+.itb .ic { font-size: 18px; line-height: 1; }
+.ios-nav {
+  height: 40px; padding: 0 12px; background: var(--ios-bar); backdrop-filter: blur(18px);
+  border-bottom: .5px solid var(--ios-sep); display: flex; align-items: center; justify-content: space-between;
+  font-weight: 700; font-size: 15px; flex-shrink: 0;
+}
+.ios-back { color: var(--ios-red); font-size: 13px; cursor: pointer; font-weight: 500; }
+.ios-card { background: var(--ios-card); border-radius: 14px; margin: 0 14px 10px; padding: 12px 14px; }
+.ios-banner {
+  margin: 6px 14px 10px; border-radius: 16px; padding: 16px; color: #fff;
+  background: linear-gradient(135deg, #d93025, #ff7b54 60%, #d4a35a);
+}
+.ios-qgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 4px; padding: 4px 12px 10px; text-align: center; font-size: 11px; }
+.ios-qi { width: 42px; height: 42px; border-radius: 12px; margin: 0 auto 4px; color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+.ios-v25 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 14px 10px; }
+.ios-vp { background: var(--ios-card); border-radius: 10px; padding: 7px 2px; text-align: center; font-size: 10.5px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.05); }
+.ios-sec { padding: 8px 18px 6px; font-size: 16px; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+.ios-sec span { font-size: 12px; font-weight: 500; color: var(--ios-red); cursor: pointer; }
+.ios-btn { border: none; border-radius: 999px; background: var(--ios-red); color: #fff; padding: 9px 14px; font-size: 13px; font-weight: 700; width: 100%; cursor: pointer; }
+.ios-btn.plain { background: transparent; border: 1.2px solid var(--ios-red); color: var(--ios-red); }
+.ios-btn.sm { padding: 5px 11px; font-size: 11.5px; width: auto; }
+.ios-seg { display: flex; background: var(--ios-fill); border-radius: 8px; padding: 2px; margin: 8px 14px 10px; }
+.ios-seg > div { flex: 1; text-align: center; padding: 5px 0; font-size: 11.5px; font-weight: 600; border-radius: 6px; cursor: pointer; }
+.ios-seg > div.on { background: var(--ios-card); box-shadow: 0 2px 6px rgba(0,0,0,.1); }
+.ios-cell { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: .5px solid var(--ios-sep); font-size: 13px; cursor: pointer; }
+.ios-cell:last-child { border-bottom: none; }
+.h5-notes { width: 256px; max-height: calc(100vh - 82px); overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); font-size: 12px; line-height: 1.65; }
+.h5-notes h4 { margin: 0 0 8px; font-size: 13px; color: var(--red); }
+@media (max-width: 1020px) { .h5-notes { display: none; } }
+
+/* ====== 4. BIG SCREEN 16:9 VIEW ====== */
+.scr-view {
+  flex-direction: column; width: 100%; height: 100%;
+  background: radial-gradient(circle at 15% 15%, #1f2436, #0c0e15 55%, #06070a); color: #f5f5f7;
+}
+.scr-hd { display: flex; justify-content: space-between; align-items: center; padding: 14px 26px; background: rgba(255,255,255,.04); border-bottom: 1px solid rgba(245,217,168,.24); }
+.scr-bd { flex: 1; display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; padding: 18px 26px; min-height: 0; }
+.scr-pnl { background: rgba(28,30,40,.82); border: 1px solid rgba(245,217,168,.2); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; min-height: 0; }
+.scr-tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.scr-tc { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 12px 14px; }
+.scr-tc.win { border-color: rgba(48,209,88,.5); } .scr-tc.pend { border-color: rgba(255,159,10,.55); }
+.scr-tr { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; background: rgba(0,0,0,.28); border-radius: 8px; margin-top: 6px; font-size: 14px; }
+.scr-tr.w { background: rgba(48,209,88,.18); } .scr-tr.w b { color: #30d158; }
+.scr-rk { display: flex; align-items: center; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.06); font-variant-numeric: tabular-nums; font-size: 14px; }
+.scr-ft { padding: 10px 26px; background: rgba(0,0,0,.45); border-top: 1px solid rgba(245,217,168,.2); display: flex; align-items: center; gap: 14px; font-size: 13px; overflow: hidden; }
+.ticker { white-space: nowrap; animation: mq 22s linear infinite; color: #e5e7eb; }
+@keyframes mq { 0%{transform:translateX(35%)} 100%{transform:translateX(-100%)} }
+
+/* ====== MODAL (NEVER CLOSE ON OVERLAY CLICK!) ====== */
+.modal-mask {
+  position: fixed; inset: 0; background: rgba(0,0,0,.48); display: none;
+  align-items: center; justify-content: center; z-index: 120; backdrop-filter: blur(3px);
+}
+.modal-mask.open { display: flex; }
+.modal-box {
+  width: 680px; max-width: 92vw; max-height: 84vh; background: var(--surface); color: var(--text);
+  border-radius: 14px; border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.modal-hd { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; }
+.modal-bd { padding: 16px 18px; overflow-y: auto; line-height: 1.65; }
+.modal-ft { padding: 11px 18px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; font-size: 12.5px; }
+.ditem { background: var(--surface-2); padding: 8px 11px; border-radius: 8px; border: 1px solid var(--border); }
+.ditem small { display: block; color: var(--text-3); font-size: 10.5px; }
+.toast {
+  position: fixed; top: 58px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff;
+  padding: 8px 18px; border-radius: 999px; font-size: 12.5px; font-weight: 600; z-index: 200;
+  box-shadow: 0 10px 28px rgba(0,0,0,.28); display: none; border: 1px solid rgba(245,217,168,.4);
+}
+.toast.show { display: block; }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <div class="proto-brand"><span class="dot"></span>智弈掼蛋竞技平台 <small>v2.5 高保真交互原型</small></div>
+  <div class="mode-tabs">
+    <button class="mode-tab" data-mode="login" onclick="setMode('login')">🔐 安全登录页</button>
+    <button class="mode-tab active" data-mode="pc" onclick="setMode('pc')">🖥 PC 管理后台 (56页)</button>
+    <button class="mode-tab" data-mode="h5" onclick="setMode('h5')">📱 移动端 H5 · Apple (49页)</button>
+    <button class="mode-tab" data-mode="screen" onclick="setMode('screen')">📺 横屏现场大屏 (16:9)</button>
+  </div>
+  <div class="proto-right">
+    <button class="pbtn" id="themeBtn" onclick="toggleTheme()">🌙 深色模式</button>
+    <button class="pbtn gold" onclick="showHelp('线上真实地址与账号','PC 后台：http://111.10.244.139:8089/admin/<br/>移动端 H5：http://111.10.244.139:8089/h5/<br/>超管账号：<code>admin / admin123</code><br/>H5 账号：<code>13800000001 / Gd123456</code><br/><br/>提示：本原型中所有宽弹窗均遵循统一约束——<b>点击弹窗外部遮罩不会关闭</b>。')">？ 线上体验</button>
+  </div>
+</div>
+
+<div class="stage">
+  <!-- 1. LOGIN VIEW -->
+  <section id="view-login" class="view login-view">
+    <div class="login-shell">
+      <div class="login-left">
+        <div>
+          <span style="font-size:11px;letter-spacing:2px;color:#f5d9a8;font-weight:700">ZHIYI GUANDAN · V2.5</span>
+          <h1>智弈掼蛋竞技<br/>运营管理平台</h1>
+          <p>纯绿色智力竞技积分与段位服务平台 · 覆盖约搭子、多赛制编排、HMAC 防串桌录分、横屏投屏、电子证书、俱乐部、商家核销与高可用自愈监控。</p>
+          <div class="login-feats">
+            <div class="lfeat"><b>56 表 / 313 权限</b>RBAC + 基地馆长隔离</div>
+            <div class="lfeat"><b>5 种标准赛制</b>瑞士/团团转/贝格尔/淘汰</div>
+            <div class="lfeat"><b>Apple 风格 H5</b>49 页无分页无限滚动</div>
+            <div class="lfeat"><b>服务自动恢复</b>每分钟 6 维健康巡检</div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#86efac">✔ 倡导健康竞技 · 零现金提现 / 零筹码 / 零涉赌</div>
+      </div>
+      <div class="login-right">
+        <h2>管理员登录 <span class="qmark" onclick="showHelp('演示账号说明','超级管理员：<code>admin / admin123</code><br/>运营人员：<code>yunying / Gd123456</code><br/>客服审核：<code>kefu / Gd123456</code><br/>基地馆长（基地1隔离）：<code>baseowner / Gd123456</code><br/>连续输错 5 次将锁定 10 分钟。')">?</span></h2>
+        <div style="font-size:12px;color:var(--text-2)">支持 4 位数字图形验证码 · 30 天免登缓存</div>
+        <div class="fgroup">
+          <label>登录账号</label>
+          <div class="inp-wrap"><span>👤</span><input id="lgUser" value="admin" placeholder="请输入账号" /></div>
+        </div>
+        <div class="fgroup">
+          <label>登录密码</label>
+          <div class="inp-wrap"><span>🔑</span><input id="lgPass" type="password" value="admin123" placeholder="请输入密码" /><button class="eye-btn" onclick="togglePwd()">👁</button></div>
+        </div>
+        <div class="fgroup">
+          <label>图形验证码（4位数字，点击图片刷新）</label>
+          <div class="cap-row">
+            <div class="inp-wrap" style="flex:1"><span>🛡</span><input id="lgCap" maxlength="4" placeholder="输入右侧4位数字" /></div>
+            <canvas id="capCanvas" width="108" height="38" onclick="drawCaptcha()" title="点击刷新验证码"></canvas>
+          </div>
+        </div>
+        <div class="chk-row">
+          <label><input type="checkbox" checked /> 保存密码 30 天</label>
+          <label><input type="checkbox" checked /> 缓存登录状态 30 天</label>
+        </div>
+        <button class="btn-primary" onclick="doLogin()">立即登录 → 进入工作台</button>
+        <div class="quick-accts">
+          <span class="qa-chip" onclick="fillAcct('admin','admin123')">填入超管</span>
+          <span class="qa-chip" onclick="fillAcct('yunying','Gd123456')">填入运营</span>
+          <span class="qa-chip" onclick="fillAcct('baseowner','Gd123456')">填入基地馆长</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. PC ADMIN VIEW -->
+  <section id="view-pc" class="view pc-view active">
+    <aside class="pc-side">
+      <div class="pc-logo"><span class="mark">智</span>智弈掼蛋后台</div>
+      <div class="menu-dir" onclick="toggleDir(this)"><span>📊 工作台 <span class="tag-l1">(目录)</span></span><span>▾</span></div>
+      <div class="menu-sub">
+        <div class="menu-item active" data-pc="dash" onclick="openPc('dash',this)">数据概览</div>
+      </div>
+      <div class="menu-dir" onclick="toggleDir(this)"><span>🏆 赛事课程 <span class="tag-l1">(目录)</span></span><span>▾</span></div>
+      <div class="menu-sub">
+        <div class="menu-item" data-pc="arrange" onclick="openPc('arrange',this)">编排计分(裁判台)<span class="nb">增强</span></div>
+        <div class="menu-item" data-pc="award" onclick="openPc('award',this)">赛事颁奖证书<span class="nb">v2.5</span></div>
+        <div class="menu-item" data-pc="instructor" onclick="openPc('instructor',this)">讲师与裁判IP<span class="nb">v2.5</span></div>
+      </div>
+      <div class="menu-dir" onclick="toggleDir(this)"><span>💳 会员与订单 <span class="tag-l1">(目录)</span></span><span>▾</span></div>
+      <div class="menu-sub">
+        <div class="menu-item" data-pc="payment" onclick="openPc('payment',this)">支付与退款流水<span class="nb">v2.5</span></div>
+      </div>
+      <div class="menu-dir" onclick="toggleDir(this)"><span>🏠 基地管理 <span class="tag-l1">(目录)</span></span><span>▾</span></div>
+      <div class="menu-sub">
+        <div class="menu-item" data-pc="org" onclick="openPc('org',this)">俱乐部与门店<span class="nb">v2.5</span></div>
+        <div class="menu-item" data-pc="merchant" onclick="openPc('merchant',this)">引流核销订单<span class="nb">隔离</span></div>
+      </div>
+      <div class="menu-dir" onclick="toggleDir(this)"><span>⚙ 系统监控 <span class="tag-l1">(目录)</span></span><span>▾</span></div>
+      <div class="menu-sub">
+        <div class="menu-item" data-pc="monitor" onclick="openPc('monitor',this)">服务运行监控</div>
+      </div>
+      <div style="margin-top:auto;padding:12px 14px;font-size:10.5px;color:#64748b;border-top:1px solid rgba(255,255,255,.06)">
+        严格二级菜单规范<br/>一级目录不可选中 · 共 56 个二级页
+      </div>
+    </aside>
+    <div class="pc-main">
+      <header class="pc-header">
+        <div class="crumb" id="pcCrumb">工作台 / <b>数据概览</b> <span class="qmark" onclick="showHelp('PC 单屏规范','本后台全部 56 个页面遵循单屏零滚动规范：默认每页 10 条、至少 10 页快捷分页（pager-count=11）、按提交时间倒序、点击 ID/名称弹宽详情页、点击遮罩不关闭。')">?</span></div>
+        <div class="hdr-right">
+          <button class="hdr-icon" onclick="setMode('screen')">📺 投屏大屏</button>
+          <button class="hdr-icon" onclick="toggleTheme()">🌓 主题</button>
+          <div class="user-trigger" onclick="document.getElementById('userMenu').classList.toggle('open')">
+            <div class="u-av">A</div><span style="font-weight:600;font-size:12.5px">超级管理员 ▾</span>
+          </div>
+          <div id="userMenu" class="user-menu">
+            <div class="um-item" onclick="openPwdModal()">🔑 修改密码</div>
+            <div class="um-item danger" onclick="document.getElementById('userMenu').classList.remove('open');setMode('login');toast('已安全退出登录')">🚪 退出登录</div>
+          </div>
+        </div>
+      </header>
+      <div class="pc-body" id="pcBody"></div>
+    </div>
+  </section>
+
+  <!-- 3. H5 MOBILE VIEW -->
+  <section id="view-h5" class="view h5-view">
+    <div class="h5-side-nav">
+      <h4>H5 页面导航 <span class="pill blue">49 页</span></h4>
+      <div class="h5-grp">底部 4 大 Tab</div>
+      <button class="h5-nav-btn on" data-h5="home" onclick="openH5('home',this)">🏠 首页 /home <span class="tg">Tab</span></button>
+      <button class="h5-nav-btn" data-h5="match" onclick="openH5('match',this)">🤝 约搭子 /match <span class="tg">Tab</span></button>
+      <button class="h5-nav-btn" data-h5="event" onclick="openH5('event',this)">🏆 赛事详情 /event/1 <span class="tg">叠加券</span></button>
+      <button class="h5-nav-btn" data-h5="mine" onclick="openH5('mine',this)">👤 我的 /mine <span class="tg">Tab</span></button>
+      <div class="h5-grp">v2.5 重点新增页面</div>
+      <button class="h5-nav-btn" data-h5="nearby" onclick="openH5('nearby',this)">📍 附近发现 /nearby <span class="tg">LBS</span></button>
+      <button class="h5-nav-btn" data-h5="cert" onclick="openH5('cert',this)">🥇 电子荣誉证书 <span class="tg">PNG</span></button>
+      <button class="h5-nav-btn" data-h5="growth" onclick="openH5('growth',this)">📈 成长档案&amp;战报 <span class="tg">SVG</span></button>
+      <button class="h5-nav-btn" data-h5="likes" onclick="openH5('likes',this)">👍 集赞领券 <span class="tg">可助力</span></button>
+      <button class="h5-nav-btn" data-h5="orgs" onclick="openH5('orgs',this)">🏛 俱乐部与门店 <span class="tg">v2.5</span></button>
+      <button class="h5-nav-btn" data-h5="orders" onclick="openH5('orders',this)">🛍 订单与核销码 <span class="tg">MC码</span></button>
+      <button class="h5-nav-btn" data-h5="instructor" onclick="openH5('instructor',this)">🎓 认证讲师蓝V <span class="tg">v2.5</span></button>
+      <div style="margin-top:10px;padding:8px;border-radius:8px;background:var(--surface-2);font-size:10.5px;color:var(--text-2)">
+        ✔ 严禁分页组件<br/>✔ 下拉刷新 + 触底无限加载<br/>✔ 支持浅色 / 深色模式
+      </div>
+    </div>
+
+    <div class="iphone">
+      <div class="iphone-screen">
+        <div class="island"></div>
+        <div class="ios-status"><span>16:08</span><span>5G 🔋96%</span></div>
+        <div id="h5Header"></div>
+        <div class="ios-scroll" id="h5Scroll"></div>
+        <div class="ios-tabbar" id="h5Tabbar">
+          <div class="itb on" onclick="openH5('home')"><span class="ic">🏠</span>掼蛋</div>
+          <div class="itb" onclick="openH5('match')"><span class="ic">🤝</span>约搭子</div>
+          <div class="itb" onclick="openH5('event')"><span class="ic">🏆</span>赛事</div>
+          <div class="itb" onclick="openH5('mine')"><span class="ic">👤</span>我的</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="h5-notes" id="h5Notes"></div>
+  </section>
+
+  <!-- 4. BIG SCREEN 16:9 VIEW -->
+  <section id="view-screen" class="view scr-view">
+    <div class="scr-hd">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="padding:4px 12px;border-radius:999px;background:rgba(255,59,48,.2);border:1px solid #ff453a;color:#ff6961;font-size:12px;font-weight:700">● LIVE 实时投屏</span>
+        <span style="font-size:22px;font-weight:800">2026 太湖杯团体邀请赛 · 现场大屏</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="padding:4px 10px;border-radius:7px;background:rgba(255,255,255,.08);font-size:12px">积分编排赛</span>
+        <span style="padding:4px 10px;border-radius:7px;background:rgba(212,163,90,.2);border:1px solid rgba(245,217,168,.4);color:#f5d9a8;font-size:12px">规则 V2026.1</span>
+        <span style="padding:4px 10px;border-radius:7px;background:rgba(255,255,255,.08);font-size:12px">第 <b style="color:#f5d9a8">1</b> / 4 轮</span>
+        <span id="scrClock" style="font-size:18px;font-weight:800;color:#f5d9a8;font-variant-numeric:tabular-nums">--:--:--</span>
+        <button class="pbtn gold" onclick="scrPage=(scrPage+1)%2;renderScreen()">翻页 ›</button>
+      </div>
+    </div>
+    <div class="scr-bd">
+      <div class="scr-pnl">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:17px;font-weight:700;color:#f5d9a8">本轮对阵桌牌 <small style="color:#9ca3af;font-weight:400;font-size:12px">无锡太湖新城馆 · 共 4 桌 · 自动轮播</small></span>
+          <span id="scrPgLbl" style="font-size:12px;color:#cbd5e1">1 / 2</span>
+        </div>
+        <div class="scr-tgrid" id="scrTables"></div>
+      </div>
+      <div class="scr-pnl">
+        <div style="font-size:17px;font-weight:700;color:#f5d9a8;margin-bottom:8px">实时积分榜 TOP 8 <small style="color:#9ca3af;font-weight:400;font-size:12px">5 秒自动同步</small></div>
+        <div id="scrStandings"></div>
+      </div>
+    </div>
+    <div class="scr-ft">
+      <span style="padding:3px 10px;border-radius:6px;background:linear-gradient(135deg,#d4a35a,#f5d9a8);color:#2a1b04;font-weight:800;flex-shrink:0">成绩播报</span>
+      <div style="flex:1;overflow:hidden"><div class="ticker">1 号桌完赛：金陵先锋队 24 : 12 秦淮雅弈队 &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; 2 号桌完赛：姑苏园林队 20 : 16 锡城精英队 &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; 3 号桌待确认：玄武纵横队 19 : 17 梁溪双杰队 &nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp; 倡导绿色健康智力竞技 · 扫码桌牌二维码录入成绩</div></div>
+      <span style="color:#9ca3af;flex-shrink:0">HTTP 轮询: 5s</span>
+    </div>
+  </section>
+</div>
+
+<!-- WIDE MODAL (STRICT: close-on-click-modal = false) -->
+<div id="modalMask" class="modal-mask" onclick="if(event.target===this)toast('统一约束：点击弹窗外部遮罩不会关闭，请点击右上角 × 或按钮')">
+  <div class="modal-box">
+    <div class="modal-hd"><span id="modalTitle">详情</span><button class="sbtn xs" onclick="closeModal()">✕ 关闭</button></div>
+    <div class="modal-bd" id="modalBody"></div>
+    <div class="modal-ft">
+      <span style="font-size:11px;color:var(--text-3)">提示：宽弹窗防误触关闭（close-on-click-modal=false）</span>
+      <div id="modalBtns" style="display:flex;gap:8px"><button class="sbtn pri" onclick="closeModal()">确定</button></div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+let captchaVal = '4829', pcPage = 'dash', h5Page = 'home', scrPage = 0, likeCnt = 2, h5SelectedCoupons = [7], lbsMode = 'list';
+let payOrders = [
+  { id:1, no:'PAY202612050001', biz:'赛事报名', title:'2026 江苏掼蛋公开赛（南京站）', member:'掼蛋王老张', fee:38, disc:10, pay:28, status:1, tx:'SIM_WX_202612050001', time:'2026-12-04 15:10' },
+  { id:2, no:'PAY202612050002', biz:'赛事报名', title:'苏州观前双人搭档赛报名费', member:'姑苏雅雅', fee:28, disc:0, pay:28, status:2, tx:'SIM_WX_202612050002', time:'2026-12-05 03:20' },
+  { id:3, no:'PAY202612050003', biz:'商家套餐', title:'雨花茶双人竞技畅饮套餐 ×1', member:'掼蛋王老张', fee:39.9, disc:0, pay:39.9, status:1, tx:'SIM_WX_202612050003', time:'2026-12-05 10:05' },
+  { id:4, no:'PAY202612050004', biz:'赛事报名', title:'2026 江苏掼蛋公开赛（南京站）', member:'秦淮老王', fee:38, disc:30, pay:8, status:1, tx:'SIM_WX_202612050004', time:'2026-12-05 11:42' },
+  { id:5, no:'PAY202612050005', biz:'商家套餐', title:'晚间四人标准包间4小时体验券', member:'苏城小李', fee:99, disc:0, pay:99, status:1, tx:'SIM_WX_202612050005', time:'2026-12-04 18:15' },
+  { id:6, no:'PAY202612050006', biz:'赛事报名', title:'苏州观前双人搭档赛报名费', member:'玄武阿强', fee:28, disc:0, pay:28, status:0, tx:'-', time:'2026-12-05 15:52' }
+];
+let orgs = [
+  { id:1, name:'金陵智弈掼蛋俱乐部', type:'竞技俱乐部', city:'南京', contact:'张馆长', phone:'13800000001', members:18, bases:2, audit:1 },
+  { id:2, name:'姑苏雅弈连锁茶社', type:'连锁门店', city:'苏州', contact:'林主理', phone:'13800000005', members:12, bases:1, audit:1 },
+  { id:3, name:'太湖高校校友掼蛋联盟', type:'竞技俱乐部', city:'无锡', contact:'周会长', phone:'13800000007', members:9, bases:1, audit:1 },
+  { id:4, name:'扬州瘦西湖非遗掼蛋社', type:'竞技俱乐部', city:'扬州', contact:'吴社长', phone:'13800000012', members:1, bases:0, audit:0 }
+];
+let mOrders = [
+  { id:1, no:'MO202612050001', item:'雨花茶双人竞技畅饮套餐', base:'南京新街口竞技馆', member:'掼蛋王老张', pay:39.9, code:'MC884210', status:1 },
+  { id:2, no:'MO202612040002', item:'晚间四人标准包间4小时体验券', base:'南京新街口竞技馆', member:'苏城小李', pay:99, code:'MC884211', status:2 },
+  { id:3, no:'MO202612030003', item:'碧螺春苏式茶点四人雅席', base:'苏州观前雅弈馆', member:'姑苏雅雅', pay:78, code:'MC884212', status:1 }
+];
+let svcs = [
+  { k:'MySQL 8', v:'正常 · 4ms', rec:0, ok:true },
+  { k:'Redis 7', v:'正常 · 1ms', rec:0, ok:true },
+  { k:'MinIO 存储', v:'正常 · 6ms', rec:0, ok:true },
+  { k:'任务调度器', v:'6/6 运行中', rec:1, ok:true },
+  { k:'磁盘空间', v:'剩余 686GB', rec:0, ok:true },
+  { k:'JVM 内存', v:'312 / 1024MB', rec:0, ok:true }
+];
+
+function toast(msg){
+  const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(window._tt); window._tt=setTimeout(()=>el.classList.remove('show'),2400);
+}
+function openModal(title, html, btns='<button class="sbtn pri" onclick="closeModal()">确定</button>'){
+  document.getElementById('modalTitle').innerHTML=title;
+  document.getElementById('modalBody').innerHTML=html;
+  document.getElementById('modalBtns').innerHTML=btns;
+  document.getElementById('modalMask').classList.add('open');
+}
+function closeModal(){ document.getElementById('modalMask').classList.remove('open'); }
+function showHelp(t,h){ openModal('💡 '+t, `<div style="font-size:13px;line-height:1.8">${h}</div>`); }
+function setMode(m){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+m).classList.add('active');
+  document.querySelectorAll('.mode-tab').forEach(b=>b.classList.toggle('active', b.dataset.mode===m));
+  if(m==='login') drawCaptcha();
+  if(m==='screen') renderScreen();
+}
+function toggleTheme(){
+  const d=document.documentElement.classList.toggle('dark');
+  document.getElementById('themeBtn').textContent=d?'☀️ 浅色模式':'🌙 深色模式';
+}
+function toggleDir(el){ el.nextElementSibling.classList.toggle('collapsed'); }
+function togglePwd(){ const i=document.getElementById('lgPass'); i.type=i.type==='password'?'text':'password'; }
+function fillAcct(u,p){ document.getElementById('lgUser').value=u; document.getElementById('lgPass').value=p; document.getElementById('lgCap').value=captchaVal; toast('已填入演示账号与当前验证码'); }
+function drawCaptcha(){
+  captchaVal = String(Math.floor(1000+Math.random()*9000));
+  const c=document.getElementById('capCanvas'), ctx=c.getContext('2d');
+  ctx.fillStyle='#f1f5f9'; ctx.fillRect(0,0,108,38);
+  for(let i=0;i<6;i++){ ctx.strokeStyle=`rgba(${80+i*25},100,140,.35)`; ctx.beginPath(); ctx.moveTo(Math.random()*108,Math.random()*38); ctx.lineTo(Math.random()*108,Math.random()*38); ctx.stroke(); }
+  for(let i=0;i<4;i++){
+    ctx.save(); ctx.translate(18+i*23,26); ctx.rotate((Math.random()-.5)*.35);
+    ctx.fillStyle=['#d93025','#1d4ed8','#047857','#7c3aed'][i]; ctx.font='800 22px Consolas,monospace';
+    ctx.fillText(captchaVal[i],-6,0); ctx.restore();
+  }
+  document.getElementById('lgCap').value=captchaVal;
+}
+function doLogin(){
+  const c=document.getElementById('lgCap').value.trim();
+  if(c!==captchaVal){ toast('验证码错误，请重试'); drawCaptcha(); return; }
+  toast('登录成功，欢迎回来！'); setMode('pc');
+}
+function openPwdModal(){
+  document.getElementById('userMenu').classList.remove('open');
+  openModal('修改登录密码',`
+    <div class="fgroup"><label>当前密码</label><div class="inp-wrap"><input type="password" value="admin123"/></div></div>
+    <div class="fgroup"><label>新密码（≥6位，含字母与数字）</label><div class="inp-wrap"><input type="password" placeholder="请输入新密码"/></div></div>
+    <div class="fgroup"><label>确认新密码</label><div class="inp-wrap"><input type="password" placeholder="请再次输入新密码"/></div></div>
+  `, '<button class="sbtn" onclick="closeModal()">取消</button><button class="sbtn pri" onclick="closeModal();toast(\'密码已模拟修改成功\')">保存新密码</button>');
+}
+
+/* ====== PC PAGES ====== */
+const PC_CRUMBS = {
+  dash:'工作台 / <b>数据概览</b>', arrange:'赛事课程 / <b>编排计分（裁判台）</b>',
+  award:'赛事课程 / <b>赛事颁奖证书</b>', instructor:'赛事课程 / <b>讲师与裁判IP</b>',
+  payment:'会员与订单 / <b>支付与退款流水</b>', org:'基地管理 / <b>俱乐部与门店</b>',
+  merchant:'基地管理 / <b>引流核销订单</b>', monitor:'系统监控 / <b>服务运行监控</b>'
+};
+function pagerHtml(total){
+  let nums=''; for(let i=1;i<=11;i++) nums+=`<button class="pnum ${i===1?'on':''}" onclick="this.parentNode.querySelectorAll('.pnum').forEach(x=>x.classList.remove('on'));this.classList.add('on');toast('切换至第 ${i} 页（演示）')">${i}</button>`;
+  return `<div class="pager"><span>共 <b>${total}</b> 条 · 默认每页 <b>10</b> 条 · 默认按提交时间倒序</span><div class="pnums"><button class="pnum">‹</button>${nums}<button class="pnum">›</button></div></div>`;
+}
+function openPc(key, btn){
+  pcPage=key;
+  document.querySelectorAll('.menu-item').forEach(x=>x.classList.toggle('active', x.dataset.pc===key));
+  document.getElementById('pcCrumb').innerHTML = PC_CRUMBS[key]+' <span class="qmark" onclick="showHelp(\'页面交互提示\',\'点击蓝色 ID/单号弹出宽详情页；点击遮罩不关闭；操作列按钮过多自动收起至「…」。\')">?</span>';
+  const el=document.getElementById('pcBody');
+  if(key==='dash'){
+    el.innerHTML=`
+      <div class="kpi-row">
+        <div class="kpi-card"><small>认证合作基地</small><b>5</b><span class="up">↑ 含 3 家认证组织</span></div>
+        <div class="kpi-card"><small>注册竞技会员</small><b>30</b><span class="up">↑ 实名信用均值 95.4</span></div>
+        <div class="kpi-card"><small>在办 / 完赛赛事</small><b>5</b><span class="up">支持 5 种标准赛制</span></div>
+        <div class="kpi-card"><small>有效电子证书</small><b style="color:var(--gold)">4</b><span class="up">CERT 唯一防伪号</span></div>
+        <div class="kpi-card"><small>待审退款 / 组织</small><b style="color:var(--red)">2</b><span style="font-size:10.5px;color:var(--orange)">退款 1 · 组织 1</span></div>
+        <div class="kpi-card"><small>数据表 / 权限项</small><b>56 / 313</b><span class="up">v2.5 全量上线</span></div>
+      </div>
+      <div class="dash-grid">
+        <div class="dash-col">
+          <div class="panel" style="flex:1.2">
+            <div class="panel-hd"><h3>📈 近 7 日约局 / 赛事 / 核销趋势</h3><span class="pill blue">单屏零滚动</span></div>
+            <svg viewBox="0 0 600 175" style="width:100%;flex:1">
+              <defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d93025" stop-opacity=".26"/><stop offset="100%" stop-color="#d93025" stop-opacity=".01"/></linearGradient></defs>
+              <line x1="35" y1="30" x2="575" y2="30" stroke="var(--border)" stroke-dasharray="3 3"/>
+              <line x1="35" y1="80" x2="575" y2="80" stroke="var(--border)" stroke-dasharray="3 3"/>
+              <line x1="35" y1="130" x2="575" y2="130" stroke="var(--border)"/>
+              <path d="M55,112 L138,94 L221,98 L304,68 L387,74 L470,46 L553,36 L553,130 L55,130 Z" fill="url(#dg)"/>
+              <path d="M55,112 L138,94 L221,98 L304,68 L387,74 L470,46 L553,36" fill="none" stroke="#d93025" stroke-width="3" stroke-linecap="round"/>
+              <path d="M55,122 L138,116 L221,105 L304,96 L387,88 L470,79 L553,66" fill="none" stroke="#007aff" stroke-width="2.4" stroke-dasharray="5 3"/>
+              ${['11/29','11/30','12/01','12/02','12/03','12/04','12/05'].map((d,i)=>`<circle cx="${55+i*83}" cy="${[112,94,98,68,74,46,36][i]}" r="4.5" fill="var(--surface)" stroke="#d93025" stroke-width="2.5"/><text x="${55+i*83}" y="150" text-anchor="middle" fill="var(--text-3)" font-size="11">${d}</text>`).join('')}
+            </svg>
+          </div>
+          <div class="panel" style="flex:.9">
+            <div class="panel-hd"><h3>⚡ 快捷待办审核</h3><span style="font-size:11px;color:var(--text-2)">点击直达处理</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="svc-tile" style="cursor:pointer" onclick="openPc('payment')"><div class="st"><span>赛事退费审核</span><span class="pill orange">1 待办</span></div><small style="color:var(--text-2)">PAY202612050002 · ¥28.00</small></div>
+              <div class="svc-tile" style="cursor:pointer" onclick="openPc('org')"><div class="st"><span>俱乐部入驻申请</span><span class="pill orange">1 待办</span></div><small style="color:var(--text-2)">扬州瘦西湖非遗掼蛋社</small></div>
+              <div class="svc-tile" style="cursor:pointer" onclick="openPc('arrange')"><div class="st"><span>太湖杯第 1 轮</span><span class="pill green">进行中</span></div><small style="color:var(--text-2)">2 桌完赛 · 1 待确认 · 1 进行中</small></div>
+              <div class="svc-tile" style="cursor:pointer" onclick="openPc('merchant')"><div class="st"><span>商家待核销套餐</span><span class="pill blue">2 单</span></div><small style="color:var(--text-2)">MC884210 / MC884212</small></div>
+            </div>
+          </div>
+        </div>
+        <div class="dash-col">
+          <div class="panel" style="flex:1">
+            <div class="panel-hd"><h3>🛡 服务守护与自动恢复 (6/6 正常)</h3><button class="sbtn xs" onclick="openPc('monitor')">监控详情 ›</button></div>
+            <div class="svc-grid">${svcs.map(s=>`<div class="svc-tile"><div class="st"><span>${s.k}</span><span class="sdot ${s.ok?'':'warn'}"></span></div><div style="color:var(--text-2);font-size:10.5px">${s.v}</div></div>`).join('')}</div>
+          </div>
+          <div class="panel" style="flex:1">
+            <div class="panel-hd"><h3>🏅 8 级段位分布</h3><span class="pill">自动晋级</span></div>
+            ${[['宗师/大师',18,'#d93025'],['钻石/铂金',32,'#007aff'],['黄金/白银',35,'#ff9500'],['青铜/新手',15,'#8e8e93']].map(([l,p,c])=>`
+              <div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px"><span>${l}</span><b>${p}%</b></div>
+              <div style="height:7px;background:var(--surface-2);border-radius:99px;overflow:hidden"><div style="width:${p}%;height:100%;background:${c};border-radius:99px"></div></div></div>
+            `).join('')}
+          </div>
+        </div>
+      </div>`;
+  } else if(key==='arrange'){
+    el.innerHTML=`
+      <div class="filter-bar">
+        <select class="f-sel"><option>太湖杯团体邀请赛（进行中 · 第1/4轮）</option><option>2026 江苏掼蛋公开赛（报名中 · ¥38）</option><option>奥体基地十一月冠军赛（已结束）</option></select>
+        <select class="f-sel" onchange="toast('已切换赛制预览：'+this.value)">
+          <option>1 积分编排赛 (瑞士制)</option><option>2 随机团团转</option><option>3 单循环 (贝格尔表)</option><option>4 双循环 (贝格尔表)</option><option>5 单败淘汰赛 (含轮空)</option>
+        </select>
+        <span class="pill blue">规则 V2026.1</span>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <button class="sbtn" onclick="openSwapModal()">⇄ 手动调桌</button>
+          <button class="sbtn" onclick="openQrModal()">🖨 HMAC 桌牌码</button>
+          <button class="sbtn gold" onclick="setMode('screen')">📺 横屏大屏</button>
+          <button class="sbtn suc" onclick="toast('一键幂等颁奖：前八强电子荣誉证书已生成（CERT-）')">🏆 一键颁奖发证</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <div class="tbl-toolbar"><b>第 1 轮现场对阵（4 桌 · 扫码双人确认防作弊）</b><button class="sbtn pri xs" onclick="toast('第 2 轮编排需等待 3/4 号桌成绩确认')">编排下一轮</button></div>
+        <div class="arr-grid">
+          ${[
+            {n:1,st:'已确认',cls:'ok',a:'金陵先锋队',sa:24,b:'秦淮雅弈队',sb:12,sig:'9a4f1c8e2b70d315'},
+            {n:2,st:'已确认',cls:'ok',a:'姑苏园林队',sa:20,b:'锡城精英队',sb:16,sig:'3e8b7d1a5c90f422'},
+            {n:3,st:'待对方确认',cls:'pend',a:'玄武纵横队',sa:19,b:'梁溪双杰队',sb:17,sig:'7c2d9f4b1a60e833'},
+            {n:4,st:'待录分',cls:'bad',a:'鼓楼战队(王老张)',sa:'-',b:'雨花台战队',sb:'-',sig:'5f1e8c3d4b20a944'}
+          ].map(t=>`<div class="at-card ${t.cls}">
+            <div style="display:flex;justify-content:space-between;align-items:center"><b>${t.n} 号桌</b><span class="pill ${t.cls==='ok'?'green':t.cls==='pend'?'orange':'red'}">${t.st}</span></div>
+            <div class="at-side"><span>A ${t.a}</span><b>${t.sa}</b></div>
+            <div class="at-side"><span>B ${t.b}</span><b>${t.sb}</b></div>
+            <div style="margin-top:8px;display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-3)">
+              <code>sig:${t.sig.slice(0,8)}</code>
+              <a class="link-id" onclick="openModal('${t.n} 号桌 HMAC 防串桌二维码','<div style=text-align:center><div style=font-size:13px;margin-bottom:8px><code>/h5/#/event/table/${t.n}?sig=${t.sig}</code></div><div style=width:140px;height:140px;margin:0 auto;background:#111;color:#f5d9a8;display:flex;align-items:center;justify-content:center;border-radius:10px;font-family:monospace>QR #${t.n}<br/>HMAC OK</div><p style=font-size:12px;color:var(--text-2);margin-top:10px>任意篡改 tableId 或 sig 参数，后端均返回 <b>403 签名无效</b>，彻底杜绝串桌录分。</p></div>')">查看桌码</a>
+            </div>
+          </div>`).join('')}
+        </div>
+        <div style="padding:10px 14px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-2)">
+          记分规则（<b>V2026.1</b>）：单副 6 分制（双上 6:0 / 头游+三游 5:1 / 头游+末游 4:2）；场分胜 2 平 1 负 0 轮空 1；依次比较场分 → 小分 → 净胜小分。
+        </div>
+      </div>`;
+  } else if(key==='payment'){
+    const stMap={0:['待支付','orange'],1:['已支付','green'],2:['退款审核中','red'],3:['已退款',''],4:['超时关闭','']};
+    el.innerHTML=`
+      <div class="filter-bar">
+        <input class="f-in" id="pfQ" placeholder="订单号 / 会员昵称" oninput="openPc('payment')"/>
+        <select class="f-sel"><option>全部业务类型</option><option>赛事报名</option><option>商家套餐</option></select>
+        <select class="f-sel"><option>全部支付状态</option><option>待支付</option><option>已支付</option><option>退款审核中</option><option>已退款</option></select>
+        <button class="sbtn pri" onclick="toast('已按条件筛选')">查询</button>
+        <button class="sbtn" onclick="toast('已导出 Excel 文件')">导出 Excel</button>
+      </div>
+      <div class="tbl-wrap">
+        <div class="tbl-toolbar"><b>统一支付与退款流水（合规模拟支付 · 幂等 SIM_WX_）</b><span class="pill green">15 分钟超时自动关单</span></div>
+        <div class="tbl-scroll"><table class="ctbl">
+          <thead><tr><th style="width:15%">订单号</th><th style="width:8%">类型</th><th style="width:20%">业务标题</th><th style="width:10%">会员</th><th style="width:7%">原价</th><th style="width:7%">券抵扣</th><th style="width:7%">实付</th><th style="width:9%">状态</th><th style="width:17%">操作</th></tr></thead>
+          <tbody>${payOrders.map(o=>`<tr>
+            <td><a class="link-id" onclick="openModal('支付订单详情 · ${o.no}','<div class=dgrid><div class=ditem><small>订单号</small><b>${o.no}</b></div><div class=ditem><small>交易流水号 (幂等)</small><code>${o.tx}</code></div><div class=ditem><small>业务标题</small>${o.title}</div><div class=ditem><small>会员昵称</small>${o.member}</div><div class=ditem><small>应付 / 券抵扣 / 实付</small>¥${o.fee} / -¥${o.disc} / <b style=color:var(--red)>¥${o.pay}</b></div><div class=ditem><small>提交时间</small>${o.time}</div></div>')">${o.no}</a></td>
+            <td><span class="pill blue">${o.biz}</span></td><td title="${o.title}">${o.title}</td><td>${o.member}</td>
+            <td>¥${o.fee}</td><td style="color:var(--green)">-¥${o.disc}</td><td><b>¥${o.pay}</b></td>
+            <td><span class="pill ${stMap[o.status][1]}">${stMap[o.status][0]}</span></td>
+            <td>${o.status===2?`<button class="sbtn suc xs" onclick="payOrders.find(x=>x.id===${o.id}).status=3;openPc('payment');toast('退款审核通过：款项模拟原路退回，优惠券已恢复')">同意退款</button> <button class="sbtn xs" onclick="payOrders.find(x=>x.id===${o.id}).status=1;openPc('payment');toast('已驳回退款申请')">驳回</button>`:o.status===0?`<button class="sbtn pri xs" onclick="payOrders.find(x=>x.id===${o.id}).status=1;openPc('payment');toast('管理员确认收款成功')">确认收款</button>`:'<span style="color:var(--text-3)">详情 · …</span>'}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>
+        ${pagerHtml(106)}
+      </div>`;
+  } else if(key==='org'){
+    const am={0:['待审核','orange'],1:['已通过','green'],2:['已驳回','red']};
+    el.innerHTML=`
+      <div class="filter-bar"><input class="f-in" placeholder="组织名称 / 城市"/><select class="f-sel"><option>全部类型</option><option>竞技俱乐部</option><option>连锁门店</option></select><button class="sbtn pri" onclick="toast('查询完成')">查询</button><button class="sbtn" onclick="toast('已导出组织名单 Excel')">导出</button></div>
+      <div class="tbl-wrap"><div class="tbl-toolbar"><b>俱乐部与连锁门店管理</b><button class="sbtn pri xs" onclick="toast('打开新增组织宽弹窗')">+ 新增组织</button></div>
+      <div class="tbl-scroll"><table class="ctbl">
+        <thead><tr><th style="width:6%">ID</th><th style="width:22%">组织名称</th><th style="width:11%">类型</th><th style="width:8%">城市</th><th style="width:10%">负责人</th><th style="width:12%">电话</th><th style="width:7%">成员</th><th style="width:9%">状态</th><th style="width:15%">操作</th></tr></thead>
+        <tbody>${orgs.map(o=>`<tr><td>${o.id}</td><td><a class="link-id" onclick="openModal('组织详情 · ${o.name}','<div class=dgrid><div class=ditem><small>组织名称</small><b>${o.name}</b></div><div class=ditem><small>类型/城市</small>${o.type} · ${o.city}</div><div class=ditem><small>负责人</small>${o.contact} (${o.phone})</div><div class=ditem><small>规模</small>${o.members} 位成员 · ${o.bases} 家基地</div></div>')">${o.name}</a></td><td><span class="pill blue">${o.type}</span></td><td>${o.city}</td><td>${o.contact}</td><td>${o.phone}</td><td>${o.members}</td><td><span class="pill ${am[o.audit][1]}">${am[o.audit][0]}</span></td><td>${o.audit===0?`<button class="sbtn suc xs" onclick="orgs.find(x=>x.id===${o.id}).audit=1;openPc('org');toast('审核通过，已自动将申请人设为负责人')">通过</button> <button class="sbtn xs" onclick="orgs.find(x=>x.id===${o.id}).audit=2;openPc('org');toast('已驳回入驻申请')">驳回</button>`:'编辑 · 详情'}</td></tr>`).join('')}</tbody>
+      </table></div>${pagerHtml(4)}</div>`;
+  } else if(key==='merchant'){
+    const ms={1:['待核销','green'],2:['已核销',''],4:['已退款','red']};
+    el.innerHTML=`
+      <div class="filter-bar"><input class="f-in" id="mcIn" placeholder="输入 MC 核销码快速核销" value="MC884210"/><button class="sbtn suc" onclick="verifyMc()">一键核销</button><span class="pill" style="margin-left:auto">🔒 基地馆长按 base_id 自动隔离</span></div>
+      <div class="tbl-wrap"><div class="tbl-toolbar"><b>商家引流核销订单</b><button class="sbtn xs" onclick="toast('已导出 Excel')">导出</button></div>
+      <div class="tbl-scroll"><table class="ctbl">
+        <thead><tr><th style="width:15%">订单号</th><th style="width:22%">套餐名称</th><th style="width:16%">核销基地</th><th style="width:10%">会员</th><th style="width:8%">实付</th><th style="width:10%">核销码</th><th style="width:8%">状态</th><th style="width:11%">操作</th></tr></thead>
+        <tbody>${mOrders.map(o=>`<tr><td>${o.no}</td><td>${o.item}</td><td>${o.base}</td><td>${o.member}</td><td><b>¥${o.pay}</b></td><td><code>${o.code}</code></td><td><span class="pill ${ms[o.status][1]}">${ms[o.status][0]}</span></td><td>${o.status===1?`<button class="sbtn pri xs" onclick="mOrders.find(x=>x.id===${o.id}).status=2;openPc('merchant');toast('核销成功：${o.code}')">核销</button>`:'已完成'}</td></tr>`).join('')}</tbody>
+      </table></div>${pagerHtml(3)}</div>`;
+  } else if(key==='award'){
+    el.innerHTML=`
+      <div class="filter-bar"><select class="f-sel"><option>奥体基地十一月冠军赛</option></select><button class="sbtn gold" onclick="toast('前八强证书均已颁发，幂等返回 0')">🏆 按榜单自动颁奖</button><button class="sbtn" onclick="toast('已导出获奖证书台账 Excel')">导出</button></div>
+      <div class="tbl-wrap"><div class="tbl-toolbar"><b>赛事颁奖与电子荣誉证书</b></div>
+      <div class="tbl-scroll"><table class="ctbl">
+        <thead><tr><th style="width:6%">名次</th><th style="width:22%">赛事名称</th><th style="width:12%">获奖选手</th><th style="width:14%">奖项名称</th><th style="width:8%">积分</th><th style="width:20%">唯一证书编号</th><th style="width:18%">操作</th></tr></thead>
+        <tbody>${[[1,'掼蛋王老张','冠军 🏆',100,'CERT-20261124-0001'],[2,'苏城小李','亚军 🥈',70,'CERT-20261124-0002'],[3,'秦淮老王','季军 🥉',50,'CERT-20261124-0003'],[4,'雨花阿明','最佳竞技风尚奖',20,'CERT-20261124-0004']].map(r=>`<tr><td><b>#${r[0]}</b></td><td>奥体基地十一月冠军赛</td><td>${r[1]}</td><td>${r[2]}</td><td style="color:var(--red)"><b>+${r[3]}</b></td><td><code>${r[4]}</code></td><td><a class="link-id" onclick="setMode('h5');openH5('cert')">预览 H5 证书海报 ›</a></td></tr>`).join('')}</tbody>
+      </table></div>${pagerHtml(4)}</div>`;
+  } else if(key==='instructor'){
+    el.innerHTML=`
+      <div class="filter-bar"><input class="f-in" placeholder="姓名 / 认证编号"/><button class="sbtn pri">查询</button></div>
+      <div class="tbl-wrap"><div class="tbl-toolbar"><b>认证讲师与裁判 IP 档案</b><button class="sbtn pri xs" onclick="toast('新增认证导师')">+ 新增导师</button></div>
+      <div class="tbl-scroll"><table class="ctbl">
+        <thead><tr><th style="width:11%">姓名</th><th style="width:11%">身份</th><th style="width:22%">头衔称号</th><th style="width:21%">官方认证编号</th><th style="width:9%">级别</th><th style="width:8%">蓝V</th><th style="width:9%">授课/执裁</th><th style="width:9%">操作</th></tr></thead>
+        <tbody>${[
+          ['王建华','认证讲师','国家一级掼蛋金牌讲师','CERT-JS-INST-2024001','国家级','68 / 24'],
+          ['李明轩','双证导师','特级大师 · 国家级双证导师','CERT-JS-DUAL-2024008','国家级','45 / 56'],
+          ['周正阳','认证裁判','江苏省掼蛋协会首席裁判长','CERT-JS-REF-2024015','国家级','19 / 112'],
+          ['陈清韵','双证导师','资深教练员认证主考官','CERT-SZ-DUAL-2025003','省级','32 / 38']
+        ].map(x=>`<tr><td><b>${x[0]}</b></td><td><span class="pill blue">${x[1]}</span></td><td>${x[2]}</td><td><code>${x[3]}</code></td><td><span class="pill red">${x[4]}</span></td><td><span class="pill green">✓ 已核</span></td><td>${x[5]}</td><td><a class="link-id" onclick="setMode('h5');openH5('instructor')">主页</a></td></tr>`).join('')}</tbody>
+      </table></div>${pagerHtml(4)}</div>`;
+  } else if(key==='monitor'){
+    el.innerHTML=`
+      <div class="panel" style="flex:1">
+        <div class="panel-hd"><h3>🛡 高可用服务运行监控 · 每分钟自动探活与启动恢复</h3><button class="sbtn pri xs" onclick="drillFault()">⚡ 模拟故障演练 &amp; 自动恢复</button></div>
+        <div class="svc-grid" style="grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px">
+          ${svcs.map((s,i)=>`<div class="svc-tile" style="padding:14px">
+            <div class="st"><span style="font-size:14px">${s.k}</span><span class="pill ${s.ok?'green':'red'}">${s.ok?'● 正常':'⚠ 恢复中'}</span></div>
+            <div style="margin:6px 0;color:var(--text-2)">${s.v}</div>
+            <div style="font-size:11px;color:var(--text-3)">自动恢复：<b>开启</b> · 累计恢复 <b>${s.rec}</b> 次</div>
+          </div>`).join('')}
+        </div>
+        <div style="margin-top:14px;padding:12px;border-radius:10px;background:var(--surface-2);font-size:12px;line-height:1.8;color:var(--text-2)">
+          <b>兜底策略：</b>① Docker Compose <code>restart: always</code>；② Redis 断连自动降级本地 TTL 缓存（每 30 秒探活切回）；③ 启动检测空库自动执行内置 <code>db/guandan.sql</code>（56 表）；④ 每日 03:00 自动清理磁盘临时文件与过期日志。
+        </div>
+      </div>`;
+  }
+}
+function verifyMc(){
+  const c=document.getElementById('mcIn').value.trim().toUpperCase();
+  const o=mOrders.find(x=>x.code===c);
+  if(!o) return toast('未找到核销码：'+c);
+  if(o.status===2) return toast('该核销码已使用过，请勿重复核销');
+  o.status=2; openPc('merchant'); toast('核销成功：'+o.item+' ('+c+')');
+}
+function drillFault(){
+  svcs[3].ok=false; svcs[3].v='调度器异常 · 正在自动恢复…'; openPc('monitor');
+  toast('故障演练已触发：停止任务调度器');
+  setTimeout(()=>{ svcs[3].ok=true; svcs[3].rec++; svcs[3].v='6/6 运行中 (已自动恢复)'; openPc('monitor'); toast('自动恢复成功！已重新注册全部 6 个定时任务'); }, 1500);
+}
+function openSwapModal(){
+  openModal('⇄ 裁判台手动调桌',`<div class="dgrid">
+    <div class="ditem"><small>选择桌位 A</small><select class="f-sel" style="width:100%;margin-top:4px"><option>3 号桌（玄武纵横 vs 梁溪双杰）</option><option>4 号桌（鼓楼战队 vs 雨花台战队）</option></select></div>
+    <div class="ditem"><small>选择桌位 B</small><select class="f-sel" style="width:100%;margin-top:4px"><option>4 号桌（鼓楼战队 vs 雨花台战队）</option><option>3 号桌（玄武纵横 vs 梁溪双杰）</option></select></div>
+  </div><div style="margin-top:12px"><label><input type="radio" name="sm" checked/> 互换两桌桌号 (mode=tableNo)</label> &nbsp;&nbsp; <label><input type="radio" name="sm"/> 互换两桌 B 方对手 (mode=sideB)</label></div>`,
+  '<button class="sbtn" onclick="closeModal()">取消</button><button class="sbtn pri" onclick="closeModal();toast(\'调桌成功并已写入操作日志\')">确认调桌</button>');
+}
+function openQrModal(){
+  openModal('🖨 批量打印 A4 桌牌二维码（含 HMAC-SHA256 防串桌签名）',`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">
+    ${[1,2,3,4].map(n=>`<div style="border:1px solid var(--border);border-radius:10px;padding:12px"><b>第 1 轮 · ${n} 号桌</b><div style="width:82px;height:82px;margin:8px auto;background:#161b28;color:#f5d9a8;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:monospace;font-size:11px">QR #${n}<br/>HMAC</div><code style="font-size:10px">/table/${n}?sig=a9f2...e1</code></div>`).join('')}
+  </div>`,'<button class="sbtn" onclick="closeModal()">关闭</button><button class="sbtn pri" onclick="toast(\'调用浏览器打印 A4 桌牌\')">🖨 打印 A4</button>');
+}
+
+/* ====== H5 PAGES ====== */
+const H5_NOTES_MAP = {
+  home:'<h4>🏠 首页 /home</h4>Apple 大标题 + 轮播 Banner + 8 宫格 + <b>v2.5 四项直达胶囊</b>（附近发现 / 俱乐部 / 名师裁判 / 集赞领券）。<br/><br/>提示：点击手机内任意胶囊或卡片均可真实跳转体验！',
+  match:'<h4>🤝 约搭子 /match</h4>遵循 H5 统一约束：<b>绝无分页组件</b>，采用下拉刷新 + 上滑触底自动加载下一页。支持「为你推荐（规则打分）/ 全部 / 附近」三态切换。',
+  event:'<h4>🏆 收费赛事报名 &amp; 叠加券</h4>演示 <code>stack_group</code> 叠加规则引擎：<br/>· <b>LIKE_GROUP (¥20)</b> + <b>INVITE_GROUP (¥10)</b> 跨组可叠加 = <b>-¥30</b>（实付 ¥8）<br/>· 勾选两张同组 <code>INVITE_GROUP</code> 会自动互斥切换提示！',
+  mine:'<h4>👤 我的 /mine</h4>按基地汇总剩余次数（无储值余额），集成每日签到领掼豆、老板核销入口、成长档案与年度战报、订单与核销码。',
+  nearby:'<h4>📍 LBS 附近发现 /nearby</h4>合规亮点：首次进入弹出<b>前置隐私授权说明弹窗</b>；拒绝定位自动优雅降级为城市筛选；支持列表与相对位置雷达坐标图切换。',
+  cert:'<h4>🥇 电子荣誉证书</h4>Apple 黑金奖状卡片 + 唯一防伪编号 <code>CERT-20261124-0001</code> + 官方红印章；线上支持一键导出 <b>1080×1520 Canvas PNG</b> 海报。',
+  growth:'<h4>📈 选手成长档案 &amp; 战报</h4>原生 SVG 积分成长折线图 + 击败同城牌友百分比 + 证书柜 + 成长时间轴 + 一键生成年度竞技战报 PNG。',
+  likes:'<h4>👍 集赞解锁优惠券</h4>预置任务 <code>LIKE2026A1</code>（当前 2/3 赞）。点击手机内<b>「模拟牌友助力 (+1)」</b>即可真实体验进度条满格并自动解锁发放 ¥20 叠加券！',
+  orgs:'<h4>🏛 俱乐部与门店 /orgs</h4>支持竞技俱乐部 / 连锁门店筛选、城市胶囊筛选、无限滚动与组织主页一键加入。',
+  orders:'<h4>🛍 我的订单与核销码</h4>8 位 <code>MC884210</code> 核销码与二维码弹窗，老板端/后台核销后状态流转，并支持待核销自助模拟退款。',
+  instructor:'<h4>🎓 认证讲师与裁判 IP</h4>官方蓝 V 核验标识、国家级/省级认证级别、唯一认证编号与主讲课程直达。'
+};
+function openH5(key, btn){
+  h5Page=key;
+  document.querySelectorAll('.h5-nav-btn').forEach(x=>x.classList.toggle('on', x.dataset.h5===key));
+  const isTab=['home','match','mine'].includes(key);
+  document.getElementById('h5Tabbar').style.display=isTab?'grid':'none';
+  if(isTab){
+    const map={home:0,match:1,mine:3};
+    document.querySelectorAll('.itb').forEach((x,i)=>x.classList.toggle('on', i===map[key]));
+  }
+  const hd=document.getElementById('h5Header'), sc=document.getElementById('h5Scroll');
+  document.getElementById('h5Notes').innerHTML=H5_NOTES_MAP[key]||'';
+  if(key==='home'){
+    hd.innerHTML='';
+    sc.innerHTML=`
+      <div style="padding:10px 18px 4px;display:flex;justify-content:space-between;align-items:flex-end">
+        <div><div style="font-size:11px;color:var(--text-2);font-weight:600">12月5日 星期六</div><div style="font-size:28px;font-weight:800;line-height:1.1">掼蛋</div></div>
+        <span style="font-size:18px;cursor:pointer" onclick="openH5('nearby')">🔍</span>
+      </div>
+      <div class="ios-banner" onclick="openH5('event')" style="cursor:pointer">
+        <div style="font-size:10px;opacity:.9;letter-spacing:1px">OFFICIAL OPEN · V2026.1</div>
+        <div style="font-size:18px;font-weight:800;margin:4px 0">2026 江苏掼蛋公开赛</div>
+        <div style="font-size:11.5px;opacity:.92">南京新街口馆 · 支持叠加券最高减 ¥30 ›</div>
+      </div>
+      <div class="ios-qgrid">
+        ${[['约搭子','🤝','#ff3b30','match'],['排行榜','📊','#ff9500','growth'],['会员开通','💳','#b9832f','mine'],['基地入驻','🏪','#007aff','orgs'],['掼蛋学堂','📖','#34c759','instructor'],['拼团开卡','🔥','#ff2d55','likes'],['签到领豆','🪙','#ff9f0a','mine'],['合作基地','📍','#af52de','nearby']].map(q=>`<div style="cursor:pointer" onclick="openH5('${q[3]}')"><div class="ios-qi" style="background:${q[2]}">${q[1]}</div>${q[0]}</div>`).join('')}
+      </div>
+      <div class="ios-v25">
+        <div class="ios-vp" onclick="openH5('nearby')">📍附近发现</div>
+        <div class="ios-vp" onclick="openH5('orgs')">🏛俱乐部</div>
+        <div class="ios-vp" onclick="openH5('instructor')">🎓名师裁判</div>
+        <div class="ios-vp" onclick="openH5('likes')">👍集赞领券</div>
+      </div>
+      <div class="ios-card" style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="openH5('match')">
+        <span class="sdot"></span><span><b style="color:var(--ios-red)">6</b> 个约局正在招募搭子</span><span style="margin-left:auto;color:var(--text-3)">›</span>
+      </div>
+      <div class="ios-sec">近期赛事<span onclick="openH5('event')">全部 ›</span></div>
+      <div class="ios-card" style="cursor:pointer" onclick="openH5('event')">
+        <div style="display:flex;justify-content:space-between"><b>2026 江苏掼蛋公开赛（南京站）</b><span class="pill red">¥38</span></div>
+        <div style="font-size:11.5px;color:var(--text-2);margin-top:4px">明天 14:00 · 南京新街口竞技馆 · 积分编排</div>
+      </div>
+      <div class="ios-card" style="cursor:pointer" onclick="setMode('screen')">
+        <div style="display:flex;justify-content:space-between"><b>太湖杯团体邀请赛</b><span class="pill green">进行中</span></div>
+        <div style="font-size:11.5px;color:var(--text-2);margin-top:4px">第 1/4 轮 · 点击体验 16:9 横屏投屏大屏 ›</div>
+      </div>
+      <div style="text-align:center;font-size:10.5px;color:var(--text-3);padding:8px 18px">倡导绿色健康智力竞技 · 纯积分段位服务</div>`;
+  } else if(key==='match'){
+    hd.innerHTML='';
+    sc.innerHTML=`
+      <div style="padding:10px 18px 4px;display:flex;justify-content:space-between;align-items:center"><div style="font-size:26px;font-weight:800">约搭子</div><span style="color:var(--ios-red);font-weight:700;cursor:pointer" onclick="toast('需信用分 ≥ 80 方可发起约局')">+ 发起</span></div>
+      <div class="ios-seg"><div class="on">为你推荐</div><div onclick="toast('切换全部约局')">全部</div><div onclick="openH5('nearby')">附近</div></div>
+      ${[
+        ['明晚新街口黄金以上切磋局','19:00','新街口竞技馆 · 1.2km',3,4,'黄金+','匹配度 96%'],
+        ['周末下午茶弈休闲四缺一','14:00','奥体中心馆 · 3.8km',3,4,'不限段位','牌友已报名'],
+        ['姑苏观前园林双人配合训练','18:30','苏州观前馆 · 18km',2,4,'白银+','可一键锁桌'],
+        ['新手规范礼仪入门友谊局','10:00','新街口竞技馆 · 1.2km',2,4,'新手友好','免服务费']
+      ].map(m=>`<div class="ios-card" onclick="toast('打开约局详情：${m[0]}')" style="cursor:pointer">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span class="pill green">招募中</span><span style="font-size:11px;color:var(--ios-red);font-weight:700">差 ${m[4]-m[3]} 人 · ${m[6]}</span></div>
+        <div style="font-weight:700;font-size:14.5px;margin:5px 0 3px">${m[0]}</div>
+        <div style="font-size:11.5px;color:var(--text-2)">🕒 ${m[1]} · 📍 ${m[2]} · ${m[5]}</div>
+      </div>`).join('')}
+      <div style="text-align:center;font-size:11px;color:var(--text-3);padding:10px" onclick="toast('已模拟触底加载下一页（无分页组件）')">↑ 上滑到底自动加载更多 · 已加载全部 4 条</div>`;
+  } else if(key==='event'){
+    const cps=[
+      {id:7,name:'朋友圈集3赞·报名立减20元券',grp:'LIKE_GROUP',val:20},
+      {id:8,name:'老带新双向·报名立减10元券',grp:'INVITE_GROUP',val:10},
+      {id:9,name:'好友首邀·报名立减10元券',grp:'INVITE_GROUP',val:10}
+    ];
+    const disc=Math.min(38, h5SelectedCoupons.reduce((s,id)=>s+(cps.find(c=>c.id===id)?.val||0),0));
+    const pay=(38-disc).toFixed(2);
+    hd.innerHTML=`<div class="ios-nav"><span class="ios-back" onclick="openH5('home')">‹ 返回</span><span>赛事详情</span><span class="ios-back" onclick="openH5('cert')">证书</span></div>`;
+    sc.innerHTML=`
+      <div style="background:linear-gradient(135deg,#1d2438,#3b1818);color:#fff;padding:18px 16px">
+        <div style="display:flex;gap:5px;flex-wrap:wrap"><span class="pill green">报名中</span><span class="pill red">报名费 ¥38.00</span><span class="pill orange">V2026.1</span></div>
+        <h3 style="margin:8px 0 4px;font-size:19px">2026 江苏掼蛋公开赛（南京站）</h3>
+        <div style="font-size:11.5px;opacity:.85">南京新街口竞技馆 · 积分编排赛 · 已报 18/64</div>
+      </div>
+      <div class="ios-sec">选择优惠券试算 <span onclick="openH5('likes')">集赞领券 ›</span></div>
+      <div class="ios-card">
+        <div style="font-size:11px;color:var(--text-2);margin-bottom:8px">规则：不同 <code>stack_group</code> 可叠加，同组互斥</div>
+        ${cps.map(c=>{const on=h5SelectedCoupons.includes(c.id); return `<div onclick="toggleH5Cp(${c.id},'${c.grp}')" style="display:flex;align-items:center;gap:8px;padding:9px;border-radius:10px;background:${on?'rgba(255,59,48,.1)':'var(--ios-fill)'};border:1.2px solid ${on?'var(--ios-red)':'transparent'};margin-bottom:7px;cursor:pointer">
+          <div style="flex:1"><div style="font-size:12.5px;font-weight:700">${c.name}</div><div style="font-size:10.5px;color:var(--text-2)">叠加组：${c.grp}</div></div>
+          <b style="color:var(--ios-red);font-size:14px">-¥${c.val}</b><span>${on?'✅':'⚪'}</span>
+        </div>`;}).join('')}
+        <div style="border-top:.5px solid var(--ios-sep);padding-top:8px;font-size:12.5px;display:flex;justify-content:space-between"><span>原价 ¥38.00 · 券抵扣 <b style="color:var(--green)">-¥${disc.toFixed(2)}</b></span><span>实付 <b style="color:var(--ios-red);font-size:17px">¥${pay}</b></span></div>
+      </div>
+      <div style="padding:4px 14px"><button class="ios-btn" onclick="openModal('合规模拟微信支付','<div style=text-align:center;padding:12px><div style=font-size:32px;font-weight:900;color:var(--red)>¥${pay}</div><div style=margin:6px 0>2026 江苏掼蛋公开赛 报名服务费</div><div style=font-size:11.5px;color:var(--green)>优惠券叠加抵扣 ¥${disc.toFixed(2)}（${h5SelectedCoupons.length}张）</div><div style=font-size:11px;color:var(--text-3);margin-top:8px>生成幂等流水 SIM_WX_PAY... · 超 15 分钟未付自动释放名额</div></div>','<button class=sbtn onclick=closeModal()>稍后支付</button><button class=\\"sbtn pri\\" onclick=\\"closeModal();toast(\'模拟支付成功！报名已生效\')\\">立即确认支付</button>')">提交订单并模拟支付 ¥${pay}</button></div>
+      <div class="ios-sec">荣誉榜单示例 <span onclick="openH5('cert')">看海报 ›</span></div>
+      <div class="ios-card" style="background:linear-gradient(135deg,#24212a,#131317);color:#fae8c2;border:1px solid rgba(212,163,90,.45);cursor:pointer" onclick="openH5('cert')">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#d4a35a"><span>上届冠军 · #1</span><span>+100 分</span></div>
+        <div style="font-size:17px;font-weight:800;margin:3px 0">冠军 🏆 · 掼蛋王老张</div>
+        <div style="font-size:11px;color:#9ca3af">CERT-20261124-0001 · 点击查看黑金荣誉证书 ›</div>
+      </div>`;
+  } else if(key==='mine'){
+    hd.innerHTML='';
+    sc.innerHTML=`
+      <div style="padding:10px 18px 6px;font-size:26px;font-weight:800">我的</div>
+      <div class="ios-card" style="display:flex;align-items:center;gap:12px">
+        <div style="width:52px;height:52px;border-radius:50%;background:#0a84ff;color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center">掼</div>
+        <div style="flex:1"><div style="font-size:17px;font-weight:700">掼蛋王老张</div><div style="font-size:11.5px;color:var(--text-2);margin-top:2px"><span class="pill blue">💎 钻石</span> 138****0001</div></div>
+      </div>
+      <div class="ios-card" style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:10px 0">
+        <div><b style="font-size:17px">14</b><div style="font-size:10.5px;color:var(--text-2)">剩余次数</div></div>
+        <div><b style="font-size:17px">3</b><div style="font-size:10.5px;color:var(--text-2)">优惠券</div></div>
+        <div><b style="font-size:17px">1680</b><div style="font-size:10.5px;color:var(--text-2)">积分</div></div>
+        <div><b style="font-size:17px">5</b><div style="font-size:10.5px;color:var(--text-2)">已邀请</div></div>
+      </div>
+      <div class="ios-card" style="background:linear-gradient(120deg,#2c2c2e,#48484a);color:#f5d9a8;display:flex;justify-content:space-between;align-items:center">
+        <div><div style="font-weight:700">掼蛋会员卡（按基地次卡）</div><div style="font-size:10.5px;opacity:.85">985 尊享 30 次 · 211 畅玩 6 次</div></div>
+        <span style="padding:4px 10px;border-radius:99px;background:#f5d9a8;color:#2c1d05;font-size:11px;font-weight:700">查看</span>
+      </div>
+      <div class="ios-card" style="padding:2px 14px">
+        <div class="ios-cell" onclick="openH5('growth')"><span>📈 成长档案与年度战报</span><span style="font-size:11px;color:var(--text-3)">曲线·海报 ›</span></div>
+        <div class="ios-cell" onclick="openH5('orders')"><span>🛍 我的订单与核销码</span><span style="font-size:11px;color:var(--text-3)">MC884210 ›</span></div>
+        <div class="ios-cell" onclick="openH5('likes')"><span>👍 集赞解锁叠加券</span><span style="font-size:11px;color:var(--ios-red)">差1赞 ›</span></div>
+        <div class="ios-cell" onclick="openH5('orgs')"><span>🏛 俱乐部与连锁门店</span><span style="font-size:11px;color:var(--text-3)">3 家认证 ›</span></div>
+        <div class="ios-cell" onclick="openH5('instructor')"><span>🎓 认证讲师与裁判</span><span style="font-size:11px;color:var(--text-3)">官方蓝V ›</span></div>
+        <div class="ios-cell" onclick="toast('老板端支持 6 位会员码 + MC 商家码核销')"><span>📷 基地核销（老板端）</span><span style="font-size:11px;color:var(--green)">新街口馆 ›</span></div>
+      </div>`;
+  } else if(key==='nearby'){
+    hd.innerHTML=`<div class="ios-nav"><span class="ios-back" onclick="openH5('home')">‹ 返回</span><span>附近发现</span><span class="ios-back" onclick="lbsMode=lbsMode==='list'?'radar':'list';openH5('nearby')">${lbsMode==='list'?'雷达图':'列表'}</span></div>`;
+    sc.innerHTML=`
+      <div class="ios-card" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+        <div><b>📍 已按当前位置排序</b><div style="font-size:10.5px;color:var(--text-2)">Haversine 球面距离 · 南京</div></div>
+        <button class="ios-btn sm plain" onclick="openModal('位置信息使用说明（隐私前置）','为向您按距离推荐附近合作掼蛋基地与招募中约局，仅<b>单次获取粗略经纬度</b>用于距离排序，不后台采集轨迹。<br/><br/>若拒绝授权，将优雅降级为<b>手动切换城市浏览</b>。','<button class=sbtn onclick=\\"closeModal();toast(\'已拒绝定位，自动降级为南京城市浏览\')\\">暂不授权</button><button class=\\"sbtn pri\\" onclick=\\"closeModal();toast(\'已同意并刷新附近距离\')\\">同意并定位</button>')">隐私授权</button>
+      </div>
+      ${lbsMode==='radar'?`<div class="ios-card"><div style="height:185px;border-radius:12px;background:radial-gradient(circle,rgba(255,59,48,.12),var(--ios-fill) 75%);position:relative">
+        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;font-weight:700">我</div>
+        <div style="position:absolute;left:64%;top:32%;background:var(--ios-red);color:#fff;padding:2px 6px;border-radius:6px;font-size:10px">1. 新街口 1.2km</div>
+        <div style="position:absolute;left:22%;top:66%;background:var(--ios-red);color:#fff;padding:2px 6px;border-radius:6px;font-size:10px">2. 奥体馆 3.8km</div>
+      </div></div>`:''}
+      <div class="ios-sec">附近合作基地 (2)</div>
+      <div class="ios-card"><div style="display:flex;justify-content:space-between"><b>1. 南京新街口掼蛋竞技馆</b><b style="color:var(--ios-red)">1.2km</b></div><div style="font-size:11.5px;color:var(--text-2);margin-top:3px">秦淮区中山南路88号 · 18张牌桌</div></div>
+      <div class="ios-card"><div style="display:flex;justify-content:space-between"><b>2. 南京奥体中心智力运动馆</b><b style="color:var(--ios-red)">3.8km</b></div><div style="font-size:11.5px;color:var(--text-2);margin-top:3px">建邺区江东中路222号 · 24张牌桌</div></div>`;
+  } else if(key==='cert'){
+    hd.innerHTML=`<div class="ios-nav"><span class="ios-back" onclick="openH5('event')">‹ 返回</span><span>电子荣誉证书</span><span></span></div>`;
+    sc.innerHTML=`
+      <div style="margin:12px 14px;border-radius:18px;padding:12px;background:linear-gradient(145deg,#211f26,#111115 55%,#261f14);color:#fff">
+        <div style="border:1.5px solid #d4a35a;border-radius:12px;padding:22px 16px;text-align:center">
+          <div style="font-size:10px;letter-spacing:1.8px;color:#c8a66a">ZHIYI GUANDAN · 官方荣誉认证</div>
+          <div style="font-size:28px;font-weight:800;letter-spacing:6px;color:#f5d9a8;margin-top:8px">荣誉证书</div>
+          <div style="font-size:9px;letter-spacing:2px;color:#a89572">CERTIFICATE OF HONOR</div>
+          <div style="width:68px;height:2px;background:#d4a35a;margin:12px auto"></div>
+          <div style="font-size:24px;font-weight:800">掼蛋王老张</div>
+          <p style="font-size:12px;color:#d1d1d6;line-height:1.6">在 <b style="color:#f5d9a8">「奥体基地十一月冠军赛」</b> 中表现卓越，经裁判组正式核验，特授予：</p>
+          <div style="display:inline-block;padding:7px 22px;border-radius:99px;background:rgba(212,163,90,.22);border:1px solid #f5d9a8;color:#fae8c2;font-size:17px;font-weight:800;margin:4px 0 14px">冠军 🏆</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);background:rgba(255,255,255,.06);border-radius:10px;padding:9px 4px;font-size:11px">
+            <div><div style="color:#9ca3af;font-size:10px">名次</div><b style="color:#f5d9a8">第 1 名</b></div>
+            <div><div style="color:#9ca3af;font-size:10px">积分</div><b style="color:#f5d9a8">+100</b></div>
+            <div><div style="color:#9ca3af;font-size:10px">场地</div><b style="color:#f5d9a8">奥体中心馆</b></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;text-align:left;margin-top:16px;padding-top:10px;border-top:.5px solid rgba(245,217,168,.2);font-size:10px;color:#a1a1aa">
+            <div>编号：CERT-20261124-0001<br/>日期：2026年11月24日</div>
+            <div style="width:52px;height:52px;border-radius:50%;border:1.8px solid #ff453a;color:#ff453a;display:flex;align-items:center;justify-content:center;text-align:center;font-size:8.5px;font-weight:800;transform:rotate(-12deg)">智弈掼蛋<br/>组委会</div>
+          </div>
+        </div>
+      </div>
+      <div style="padding:0 14px;display:flex;flex-direction:column;gap:8px">
+        <button class="ios-btn" onclick="toast('已生成 1080×1520 高清 PNG 荣誉证书海报！')">⬇ 保存高清荣誉海报 (PNG)</button>
+        <button class="ios-btn plain" onclick="toast('已复制编号 CERT-20261124-0001')">复制证书编号</button>
+      </div>`;
+  } else if(key==='growth'){
+    hd.innerHTML=`<div class="ios-nav"><span class="ios-back" onclick="openH5('mine')">‹ 返回</span><span>成长档案与战报</span><span class="ios-back" onclick="toast('已生成 2026 年度战报 PNG 海报！')">海报</span></div>`;
+    sc.innerHTML=`
+      <div style="margin:10px 14px;border-radius:16px;padding:16px;background:linear-gradient(135deg,#211f28,#141418 60%,#2d1b14);color:#fff">
+        <div style="font-size:11px;color:#f5d9a8">2026 年度竞技档案 · 击败 94% 同城牌友</div>
+        <div style="font-size:20px;font-weight:800;margin:4px 0 12px">掼蛋王老张 · 钻石段位</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center">
+          <div><b style="color:#f5d9a8;font-size:18px">1680</b><div style="font-size:10px;color:#9ca3af">积分</div></div>
+          <div><b style="color:#f5d9a8;font-size:18px">6</b><div style="font-size:10px;color:#9ca3af">完赛</div></div>
+          <div><b style="color:#f5d9a8;font-size:18px">1</b><div style="font-size:10px;color:#9ca3af">证书</div></div>
+          <div><b style="color:#f5d9a8;font-size:18px">第1</b><div style="font-size:10px;color:#9ca3af">最佳</div></div>
+        </div>
+      </div>
+      <div class="ios-sec">积分成长曲线 (原生 SVG)</div>
+      <div class="ios-card">
+        <svg viewBox="0 0 320 128" style="width:100%">
+          <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff3b30" stop-opacity=".28"/><stop offset="100%" stop-color="#ff3b30" stop-opacity="0"/></linearGradient></defs>
+          <path d="M24,102 L78,94 L132,78 L186,58 L240,36 L296,18 L296,108 L24,108 Z" fill="url(#hg)"/>
+          <path d="M24,102 L78,94 L132,78 L186,58 L240,36 L296,18" fill="none" stroke="#ff3b30" stroke-width="2.5"/>
+          ${[[24,102,'0','6/8'],[78,94,'120','7/18'],[132,78,'340','8/16'],[186,58,'650','9/26'],[240,36,'1080','11/1'],[296,18,'1680','11/24']].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--ios-card)" stroke="#ff3b30" stroke-width="2"/><text x="${p[0]}" y="${p[1]-6}" text-anchor="middle" font-size="8.5" fill="var(--text)">${p[2]}</text><text x="${p[0]}" y="122" text-anchor="middle" font-size="8.5" fill="var(--text-3)">${p[3]}</text>`).join('')}
+        </svg>
+      </div>
+      <div class="ios-sec">成长时间轴</div>
+      <div class="ios-card" style="font-size:12px;line-height:1.8">
+        <div>🟠 <b>荣获「奥体十一月冠军赛」冠军 🏆</b> (1680分)</div>
+        <div>🔴 <b>晋升为「铂金」段位</b> (1080分)</div>
+        <div>🔵 <b>完成《掼蛋入门与规范》认证学习</b> (340分)</div>
+      </div>`;
+  } else if(key==='likes'){
+    const unlocked=likeCnt>=3, pct=Math.min(100,Math.round(likeCnt*100/3));
+    hd.innerHTML=`<div class="ios-nav"><span class="ios-back" onclick="openH5('home')">‹ 返回</span><span>集赞解锁优惠券</span><span></span></div>`;
+    sc.innerHTML=`
+      <div class="ios-banner" style="background:linear-gradient(135deg,#ff3b30,#ff9500)">
+        <div style="font-size:17px;font-weight:800">好友点赞 · 解锁叠加神券</div>
+        <div style="font-size:11.5px;opacity:.94;margin-top:4px">集满 3 赞自动发放 LIKE_GROUP ¥20 立减券，可与老带新券叠加！</div>
+      </div>
+      <div class="ios-sec">我的集赞任务</div>
+      <div class="ios-card">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>朋友圈集3赞·报名立减20元券</b><span class="pill ${unlocked?'green':'orange'}">${unlocked?'已解锁发券':`进行中 ${likeCnt}/3`}</span></div>
+        <div style="height:9px;background:var(--ios-fill);border-radius:99px;overflow:hidden;margin:10px 0"><div style="width:${pct}%;height:100%;background:${unlocked?'#34c759':'#ff3b30'};transition:.3s"></div></div>
+        <div style="font-size:12px">助力码：<b style="color:var(--ios-red);font-family:monospace">LIKE2026A1</b> · 叠加组 <code>LIKE_GROUP</code></div>
+        <div style="font-size:11px;color:var(--text-2);margin-top:4px">已助力牌友：苏城小李、秦淮老王${unlocked?'、演示牌友88':''}</div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          ${unlocked?`<button class="ios-btn" style="background:var(--green)" onclick="likeCnt=2;openH5('likes')">↺ 重置演示进度</button>`:`<button class="ios-btn plain sm" onclick="toast('已复制助力码 LIKE2026A1')">复制助力码</button><button class="ios-btn sm" style="flex:1" onclick="likeCnt=3;openH5('likes');toast('🎉 集赞达标！¥20 叠加券已自动发放至账户')">👍 模拟牌友助力 (+1)</button>`}
+        </div>
+      </div>`;
+  } else if(key==='orgs'){
+    hd.innerHTML=`<div class="ios-nav"><span class="ios-back" onclick="openH5('home')">‹ 返回</span><span>俱乐部与门店</span><span class="ios-back" onclick="toast('打开俱乐部入驻申请表单')">入驻</span></div>`;
+    sc.innerHTML=`
+      <div class="ios-seg"><div class="on">全部</div><div>竞技俱乐部</div><div>连锁门店</div></div>
+      ${orgs.filter(o=>o.audit===1).map(o=>`<div class="ios-card" onclick="toast('进入 ${o.name} 主页（可一键加入）')" style="cursor:pointer">
+        <div style="display:flex;gap:6px;align-items:center"><span class="pill blue">${o.type}</span><span class="pill green">官方认证</span><span style="margin-left:auto;font-size:11px;color:var(--text-3)">${o.city}</span></div>
+        <div style="font-size:15.5px;font-weight:700;margin:5px 0 3px">${o.name}</div>
+        <div style="font-size:11.5px;color:var(--text-2)">👥 ${o.members} 位成员 · 🏪 ${o.bases} 家基地 <span style="float:right;color:var(--ios-red);font-weight:600">进入主页 ›</span></div>
+      </div>`).join('')}`;
+  } else if(key==='orders'){
+    hd.innerHTML=`<div class="ios-nav"><span class="ios-back" onclick="openH5('mine')">‹ 返回</span><span>我的订单与核销</span><span></span></div>`;
+    sc.innerHTML=`
+      <div class="ios-seg"><div class="on">商家套餐 (2)</div><div onclick="openH5('event')">支付流水 (3)</div></div>
+      <div class="ios-card">
+        <div style="display:flex;justify-content:space-between"><span style="font-size:11.5px;color:var(--text-2)">🏪 南京新街口竞技馆</span><span class="pill green">待核销</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin:6px 0"><b>雨花茶双人竞技畅饮套餐 ×1</b><b style="color:var(--ios-red);font-size:16px">¥39.90</b></div>
+        <div style="text-align:center;background:var(--ios-fill);border-radius:12px;padding:12px;margin-top:8px">
+          <div style="width:105px;height:105px;margin:0 auto 6px;background:#fff;color:#111;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:monospace;font-weight:800">QR<br/>MC884210</div>
+          <div style="font-size:20px;font-weight:900;letter-spacing:2px;color:var(--ios-red);font-family:monospace">MC884210</div>
+          <div style="font-size:10.5px;color:var(--text-2)">到店向基地老板出示 8 位核销码</div>
+        </div>
+      </div>`;
+  } else if(key==='instructor'){
+    hd.innerHTML=`<div class="ios-nav"><span class="ios-back" onclick="openH5('home')">‹ 返回</span><span>导师 / 裁判档案</span><span></span></div>`;
+    sc.innerHTML=`
+      <div style="margin:10px 14px;border-radius:16px;padding:20px 14px;text-align:center;background:linear-gradient(145deg,#1b2838,#12151f);color:#fff">
+        <div style="width:66px;height:66px;border-radius:50%;background:linear-gradient(135deg,#007aff,#5ac8fa);margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;position:relative">王<span style="position:absolute;right:0;bottom:0;width:20px;height:20px;border-radius:50%;background:#0a84ff;font-size:11px;display:flex;align-items:center;justify-content:center;border:2px solid #12151f">✓</span></div>
+        <div style="font-size:20px;font-weight:800">王建华</div>
+        <div style="font-size:12px;color:#cbd5e1;margin:3px 0 10px">国家一级掼蛋金牌讲师</div>
+        <span style="padding:3px 10px;border-radius:99px;background:rgba(10,132,255,.28);color:#64d2ff;font-size:11px;font-weight:700">✓ 官方蓝V核验 · 国家级认证</span>
+      </div>
+      <div class="ios-card" style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center">
+        <div><b style="font-size:17px">68</b><div style="font-size:10.5px;color:var(--text-2)">累计授课</div></div>
+        <div><b style="font-size:17px">24</b><div style="font-size:10.5px;color:var(--text-2)">执裁场次</div></div>
+        <div><b style="font-size:17px">1</b><div style="font-size:10.5px;color:var(--text-2)">在授课程</div></div>
+      </div>
+      <div class="ios-card" style="font-size:12.5px;line-height:1.7">
+        <div><b>认证编号：</b><code>CERT-JS-INST-2024001</code></div>
+        <div><b>擅长领域：</b>零基础筑基、逢人配组合、竞技礼仪</div>
+        <div style="color:var(--text-2);margin-top:6px">深耕智力运动教学 12 年，编写《竞技掼蛋规范入门手册》，累计培养学员超 3000 名。</div>
+      </div>`;
+  }
+}
+function toggleH5Cp(id, grp){
+  const i=h5SelectedCoupons.indexOf(id);
+  if(i>=0){ h5SelectedCoupons.splice(i,1); openH5('event'); return; }
+  const gmap={7:'LIKE_GROUP',8:'INVITE_GROUP',9:'INVITE_GROUP'};
+  const dup=h5SelectedCoupons.find(x=>gmap[x]===grp);
+  if(dup){ h5SelectedCoupons=h5SelectedCoupons.filter(x=>x!==dup); toast(`同叠加组（${grp}）互斥，已为您自动切换`); }
+  h5SelectedCoupons.push(id); openH5('event');
+}
+
+/* ====== BIG SCREEN ====== */
+function renderScreen(){
+  const all=[
+    {n:1,st:'已确认完赛',cls:'win',a:'金陵先锋队',sa:24,b:'秦淮雅弈队',sb:12,wa:true},
+    {n:2,st:'已确认完赛',cls:'win',a:'姑苏园林队',sa:20,b:'锡城精英队',sb:16,wa:true},
+    {n:3,st:'待对手确认',cls:'pend',a:'玄武纵横队',sa:19,b:'梁溪双杰队',sb:17,wa:false},
+    {n:4,st:'进行中 / 待录分',cls:'',a:'鼓楼战队',sa:'-',b:'雨花台战队',sb:'-',wa:false}
+  ];
+  const slice=scrPage===0?all.slice(0,2):all.slice(2,4);
+  document.getElementById('scrPgLbl').textContent=(scrPage+1)+' / 2';
+  document.getElementById('scrTables').innerHTML=slice.map(t=>`<div class="scr-tc ${t.cls}">
+    <div style="display:flex;justify-content:space-between;margin-bottom:8px"><b style="color:#f5d9a8;font-size:16px">${t.n} 号桌</b><span style="font-size:11px;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.1)">${t.st}</span></div>
+    <div class="scr-tr ${t.wa?'w':''}"><span>A · ${t.a}</span><b style="font-size:22px">${t.sa}</b></div>
+    <div class="scr-tr"><span>B · ${t.b}</span><b style="font-size:22px">${t.sb}</b></div>
+  </div>`).join('') + slice.map(t=>`<div class="scr-tc" style="opacity:.55"><div style="color:#9ca3af;font-size:12px">预备展示位 · 第 ${t.n+4} 桌（按赛场人数自动分页）</div></div>`).join('');
+  document.getElementById('scrStandings').innerHTML=`<div class="scr-rk" style="font-size:12px;color:#9ca3af"><span style="width:42px">名次</span><span style="flex:1">队伍名称</span><span style="width:48px;text-align:right">场分</span><span style="width:48px;text-align:right">小分</span><span style="width:48px;text-align:right">净胜</span></div>` +
+    [[1,'金陵先锋队',2,24,'+12'],[2,'姑苏园林队',2,20,'+4'],[3,'玄武纵横队',0,0,'0'],[4,'梁溪双杰队',0,0,'0'],[5,'鼓楼战队',0,0,'0'],[6,'雨花台战队',0,0,'0'],[7,'锡城精英队',0,16,'-4'],[8,'秦淮雅弈队',0,12,'-12']].map(s=>`<div class="scr-rk"><span style="width:42px"><b style="display:inline-flex;width:24px;height:24px;border-radius:6px;align-items:center;justify-content:center;background:${s[0]===1?'#ffd60a':s[0]===2?'#d1d1d6':s[0]===3?'#d0a067':'rgba(255,255,255,.1)'};color:${s[0]<=2?'#111':'#fff'};font-size:12px">${s[0]}</b></span><span style="flex:1">${s[1]}</span><b style="width:48px;text-align:right;color:#f5d9a8">${s[2]}</b><span style="width:48px;text-align:right">${s[3]}</span><span style="width:48px;text-align:right;color:${String(s[4]).startsWith('+')?'#30d158':String(s[4]).startsWith('-')?'#ff6961':'#cbd5e1'}">${s[4]}</span></div>`).join('');
+}
+setInterval(()=>{ const el=document.getElementById('scrClock'); if(el) el.textContent=new Date().toTimeString().slice(0,8); }, 1000);
+drawCaptcha(); openPc('dash'); openH5('home'); renderScreen();
+</script>
+</body>
+</html>
