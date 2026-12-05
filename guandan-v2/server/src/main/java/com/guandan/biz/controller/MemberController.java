@@ -86,6 +86,12 @@ public class MemberController extends BaseCrudController<GdMemberService, GdMemb
             m.setWxOpenid(null);
             m.setRegisterType(null);
             m.setMatchCount(null);
+            m.setRealAuthStatus(null);
+            m.setIdCardMask(null);
+            m.setBirthYear(null);
+            m.setIsMinor(null);
+            m.setRealAuthTime(null);
+            m.setRealAuthRewarded(null);
             if (m.getRankLevel() != null) {
                 memberBizService.changeRank(m.getId(), m.getRankLevel(), "后台编辑资料修改段位");
                 m.setRankLevel(null);

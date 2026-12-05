@@ -37,10 +37,19 @@ public class GdMember extends BaseEntity {
     @Dict("sys_normal_disable") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
     @ExcelProperty("最后登录时间") private LocalDateTime lastLoginTime;
     @ExcelProperty("备注") private String remark;
-    /** 隐私设置位：1 手机号 2 战绩 4 照片 8 基本资料，置位即对他人隐藏 */
+    /** 隐私设置位：1 手机号 2 战绩 4 照片 8 基本资料 16 拒收陌生人私信，置位即生效 */
     private Integer privacyFlags;
     @ExcelProperty("注册方式") @com.guandan.common.annotation.Dict("gd_register_type") private Integer registerType;
     @com.fasterxml.jackson.annotation.JsonIgnore @QueryType(QueryType.Type.IGNORE) private String wxOpenid;
+    /** v3.1.1 渐进式实名与未成年人保护 */
+    @Dict("gd_real_auth_status") private Integer realAuthStatus;
+    private String idCardMask;
+    private Integer birthYear;
+    @Dict("gd_minor_level") private Integer isMinor;
+    private LocalDateTime realAuthTime;
+    private Integer realAuthRewarded;
+    /** GB-GP 18级等级证书编号（兼容 SPX 映射） */
+    private String danCode;
     @TableField(exist = false) private String inviterName;
     @TableField(exist = false) private Integer cardRemainTimes;
 }

@@ -92,6 +92,8 @@ const routes = [
   { path: '/like/:taskId', component: v('activity/like'), meta: { title: '集赞' } },
   { path: '/score', component: v('score/index'), meta: { title: '记分本', auth: true } },
   { path: '/score/:id', component: v('score/board'), meta: { title: '记分', auth: true } },
+  { path: '/mine/real-auth', component: v('mine/realAuth'), meta: { title: '实名认证', auth: true } },
+  { path: '/mine/compliance', component: v('mine/compliance'), meta: { title: '退款规则与隐私合规' } },
   { path: '/mine/settings', component: v('mine/settings'), meta: { title: '设置', auth: true } },
   { path: '/:p(.*)*', redirect: '/home' }
 ]

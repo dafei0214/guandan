@@ -44,6 +44,7 @@ public class PaymentCenterService {
 
     private final GdPaymentOrderMapper payOrderMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final RealAuthComplianceService complianceService;
 
     /** 幂等写入已支付流水并发布 OrderPaidEvent */
     public GdPaymentOrder recordPaid(String orderNo, int bizType, Long bizId, String bizTitle,
@@ -54,6 +55,9 @@ public class PaymentCenterService {
         BigDecimal disc = discountAmount == null ? BigDecimal.ZERO : discountAmount;
         BigDecimal pay = payAmount == null ? BigDecimal.ZERO : payAmount;
         String safeTitle = bizTitle == null ? BIZ_NAMES.getOrDefault(bizType, "业务订单") : (bizTitle.length() > 118 ? bizTitle.substring(0, 118) : bizTitle);
+        if (memberId != null && pay.compareTo(BigDecimal.ZERO) > 0) {
+            complianceService.assertCanConsume(memberId, safeTitle);
+        }
 
         GdPaymentOrder exist = payOrderMapper.selectOne(new LambdaQueryWrapper<GdPaymentOrder>().eq(GdPaymentOrder::getOrderNo, orderNo));
         if (exist != null) {

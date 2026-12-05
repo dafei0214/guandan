@@ -34,19 +34,49 @@ public class AppHomeController {
     private final RecommendService recommendService;
 
     @GetMapping("/home")
-    public R<Map<String, Object>> home(@RequestParam(required = false) BigDecimal lng, @RequestParam(required = false) BigDecimal lat) {
+    public R<Map<String, Object>> home(@RequestParam(required = false) String city,
+                                       @RequestParam(required = false) BigDecimal lng,
+                                       @RequestParam(required = false) BigDecimal lat) {
         Map<String, Object> r = new LinkedHashMap<>();
+        String defaultCity = configService.get("gd.app.defaultCity", "重庆市");
+        String activeCity = (city != null && !city.isBlank()) ? city.trim() : defaultCity;
+
+        // 全部营业中基地用于提取城市列表（默认城市置顶）
+        List<GdBase> allActive = baseService.list(new LambdaQueryWrapper<GdBase>()
+                .eq(GdBase::getStatus, 0).orderByAsc(GdBase::getSort, GdBase::getId));
+        LinkedHashSet<String> citySet = new LinkedHashSet<>();
+        citySet.add(defaultCity);
+        for (GdBase b : allActive) {
+            if (b.getCity() != null && !b.getCity().isBlank()) citySet.add(b.getCity());
+        }
+        distance(allActive, lng, lat);
+
+        List<GdBase> cityBases = allActive.stream()
+                .filter(b -> "全部".equals(activeCity) || activeCity.equals(b.getCity()))
+                .toList();
+        List<GdBase> displayBases = cityBases.isEmpty() ? allActive : cityBases;
+        if (lng != null && lat != null) {
+            displayBases = displayBases.stream()
+                    .sorted(Comparator.comparing(GdBase::getDistance, Comparator.nullsLast(Double::compareTo))
+                            .thenComparing(GdBase::getSort, Comparator.nullsLast(Integer::compareTo)))
+                    .toList();
+        }
+        GdBase nearestBase = displayBases.isEmpty() ? null : displayBases.get(0);
+
+        r.put("defaultCity", defaultCity);
+        r.put("activeCity", activeCity);
+        r.put("cities", new ArrayList<>(citySet));
+        r.put("nearestBase", nearestBase);
+        r.put("rankStandard", configService.get("gd.rank.standard", "GB-GP-18"));
         r.put("banners", bannerService.list(new LambdaQueryWrapper<GdBanner>().eq(GdBanner::getStatus, 0).orderByAsc(GdBanner::getSort).last("limit 6")));
-        List<GdBase> bases = baseService.list(new LambdaQueryWrapper<GdBase>().eq(GdBase::getStatus, 0).eq(GdBase::getRecommend, 1)
-                .orderByAsc(GdBase::getSort).last("limit 10"));
-        distance(bases, lng, lat);
-        r.put("bases", bases);
-        List<GdEvent> events = eventService.list(new LambdaQueryWrapper<GdEvent>().in(GdEvent::getStatus, 0, 1).orderByAsc(GdEvent::getStartTime).last("limit 3"));
+        r.put("bases", displayBases.stream().limit(10).toList());
+        List<GdEvent> events = eventService.list(new LambdaQueryWrapper<GdEvent>().in(GdEvent::getStatus, 0, 1).orderByAsc(GdEvent::getStartTime).last("limit 4"));
         nameHelper.bases(events, GdEvent::getBaseId, GdEvent::setBaseName);
         r.put("events", events);
-        r.put("nearby", recommendService.nearby(lng, lat, 5));
+        r.put("nearby", recommendService.nearby(lng, lat, 6));
         r.put("recruiting", matchService.count(new LambdaQueryWrapper<GdMatch>().eq(GdMatch::getStatus, 0)));
-        r.put("notice", configService.get("gd.compliance.notice", "本平台倡导健康竞技，仅提供积分、段位服务，严禁任何形式的赌博行为。"));
+        r.put("notice", configService.get("gd.compliance.notice", "绿色智力竞技 · 严禁赌博 · 掼豆仅作不可提现内部积分"));
+        r.put("boundary", configService.get("gd.compliance.boundary", ""));
         return R.ok(r);
     }
 

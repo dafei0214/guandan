@@ -75,8 +75,10 @@ public class AiLogController extends BaseCrudController<GdAiMessageService, GdAi
         String masked = rawKey.isBlank() ? "" : (rawKey.length() <= 8 ? "****" : rawKey.substring(0, 4) + "****" + rawKey.substring(rawKey.length() - 4));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("provider", configService.get("gd.ai.provider", "local_rag"));
-        m.put("baseUrl", configService.get("gd.ai.baseUrl", "https://api.deepseek.com/v1"));
-        m.put("model", configService.get("gd.ai.model", "deepseek-chat"));
+        m.put("baseUrl", configService.get("gd.ai.baseUrl", "https://lys139.lianyishun.com/workbuddy/v1"));
+        m.put("model", configService.get("gd.ai.model", "glm-5.3-flash"));
+        m.put("fallbackModel", configService.get("gd.ai.fallbackModel", "hy4-flash"));
+        m.put("maxTokens", configService.getLong("gd.ai.maxTokens", 768L));
         m.put("apiKeyMasked", masked);
         m.put("hasApiKey", !rawKey.isBlank());
         m.put("dailyQuotaFree", configService.getLong("gd.ai.dailyQuotaFree", 15L));
@@ -95,6 +97,8 @@ public class AiLogController extends BaseCrudController<GdAiMessageService, GdAi
         putCfg("gd.ai.provider", body.get("provider"));
         putCfg("gd.ai.baseUrl", body.get("baseUrl"));
         putCfg("gd.ai.model", body.get("model"));
+        putCfg("gd.ai.fallbackModel", body.get("fallbackModel"));
+        putCfg("gd.ai.maxTokens", body.get("maxTokens"));
         Object keyObj = body.get("apiKey");
         if (keyObj != null) {
             String k = String.valueOf(keyObj).trim();
@@ -106,6 +110,17 @@ public class AiLogController extends BaseCrudController<GdAiMessageService, GdAi
         putCfg("gd.ai.dailyQuotaRef", body.get("dailyQuotaRef"));
         putCfg("gd.ai.systemPrompt", body.get("systemPrompt"));
         return R.okMsg("AI 助手参数已保存并实时生效");
+    }
+
+    /** 在线测试 AI 网关鉴权、模型列表与轻量对话连通性（不落库、不回显 API Key） */
+    @PostMapping("/test")
+    @Perm("gd:aiLog:config")
+    public R<Map<String, Object>> testGateway(@RequestBody(required = false) Map<String, Object> body) {
+        String baseUrl = body != null && body.get("baseUrl") != null ? String.valueOf(body.get("baseUrl")) : null;
+        String model = body != null && body.get("model") != null ? String.valueOf(body.get("model")) : null;
+        String apiKey = body != null && body.get("apiKey") != null ? String.valueOf(body.get("apiKey")) : null;
+        boolean probeChat = body == null || !Boolean.FALSE.equals(body.get("probeChat"));
+        return R.ok(aiService.testGateway(baseUrl, model, apiKey, probeChat));
     }
 
     private void putCfg(String key, Object val) {

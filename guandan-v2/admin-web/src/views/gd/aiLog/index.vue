@@ -27,11 +27,34 @@
             <el-radio value="openai_compat">在线大模型 API（OpenAI 协议兼容，失败自动降级）</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="Base URL">
-          <el-input v-model="cfg.form.baseUrl" placeholder="如 https://api.deepseek.com/v1 或通义千问兼容端点" />
+        <el-form-item label="快捷预设">
+          <el-button size="small" type="warning" plain @click="applyWorkBuddy">WorkBuddy 统一算力平台（推荐）</el-button>
+          <span style="margin-left:8px;font-size:12px;color:#909399">自动透传 X-Session-ID 缓存路由与 Idempotency-Key 幂等键</span>
         </el-form-item>
-        <el-form-item label="模型标识">
-          <el-input v-model="cfg.form.model" placeholder="如 deepseek-chat / qwen-plus / gemini-2.5-flash" />
+        <el-form-item label="Base URL">
+          <el-input v-model="cfg.form.baseUrl" placeholder="如 https://lys139.lianyishun.com/workbuddy/v1" />
+        </el-form-item>
+        <el-row :gutter="12">
+          <el-col :span="10">
+            <el-form-item label="主模型">
+              <el-input v-model="cfg.form.model" placeholder="glm-5.3-flash / hy4-flash" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="备用模型" label-width="76px">
+              <el-input v-model="cfg.form.fallbackModel" placeholder="503自动切换" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="6">
+            <el-form-item label="上限" label-width="46px">
+              <el-input-number v-model="cfg.form.maxTokens" :min="64" :max="8192" :step="64" controls-position="right" style="width:100%" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-form-item v-if="cfg.testResult" label="探测结果">
+          <el-alert :type="cfg.testResult.ok ? 'success' : 'warning'" :closable="false" show-icon
+            :title="`${cfg.testResult.message}（${cfg.testResult.latencyMs || 0}ms${cfg.testResult.requestId ? ' · ReqID: ' + cfg.testResult.requestId : ''}）`"
+            :description="cfg.testResult.replyPreview ? `回复预览：${cfg.testResult.replyPreview}` : (cfg.testResult.models?.length ? `可用模型：${cfg.testResult.models.join(', ')}` : '')" />
         </el-form-item>
         <el-form-item label="API Key">
           <el-input v-model="cfg.form.apiKey" type="password" show-password :placeholder="cfg.hasApiKey ? `已配置 (${cfg.masked})，留空则保持不变` : '留空自动使用本地 RAG 模式'" />
@@ -49,6 +72,7 @@
         </el-form-item>
       </el-form>
       <template #footer>
+        <el-button :loading="cfg.testing" @click="testCfg">测试连通性</el-button>
         <el-button @click="cfg.visible = false">取消</el-button>
         <el-button type="primary" :loading="cfg.saving" @click="saveCfg">保存并生效</el-button>
       </template>
@@ -80,15 +104,35 @@ const stats = ref({})
 async function loadStats() { stats.value = (await get('/admin/gd/aiLog/stats')).data || {} }
 
 const cfg = reactive({
-  visible: false, saving: false, hasApiKey: false, masked: '',
-  form: { provider: 'local_rag', baseUrl: '', model: '', apiKey: '', dailyQuotaFree: 15, dailyQuotaVip: 60, dailyQuotaRef: 120, systemPrompt: '' }
+  visible: false, saving: false, testing: false, testResult: null, hasApiKey: false, masked: '',
+  form: { provider: 'local_rag', baseUrl: '', model: '', fallbackModel: 'hy4-flash', maxTokens: 768, apiKey: '', dailyQuotaFree: 15, dailyQuotaVip: 60, dailyQuotaRef: 120, systemPrompt: '' }
 })
+function applyWorkBuddy() {
+  cfg.form.provider = 'openai_compat'
+  cfg.form.baseUrl = 'https://lys139.lianyishun.com/workbuddy/v1'
+  cfg.form.model = 'glm-5.3-flash'
+  cfg.form.fallbackModel = 'hy4-flash'
+  cfg.form.maxTokens = 768
+  ElMessage.info('已填入 WorkBuddy 算力平台参数（API Key 保持安全存储，如未配置请手动粘贴）')
+}
+async function testCfg() {
+  cfg.testing = true
+  cfg.testResult = null
+  try {
+    const r = await post('/admin/gd/aiLog/test', {
+      baseUrl: cfg.form.baseUrl, model: cfg.form.model, apiKey: cfg.form.apiKey, probeChat: true
+    })
+    cfg.testResult = r.data
+  } finally { cfg.testing = false }
+}
 async function openCfg() {
   const d = (await get('/admin/gd/aiLog/config')).data || {}
   cfg.hasApiKey = !!d.hasApiKey
   cfg.masked = d.apiKeyMasked || ''
+  cfg.testResult = null
   Object.assign(cfg.form, {
-    provider: d.provider || 'local_rag', baseUrl: d.baseUrl || '', model: d.model || '', apiKey: '',
+    provider: d.provider || 'local_rag', baseUrl: d.baseUrl || '', model: d.model || '',
+    fallbackModel: d.fallbackModel || 'hy4-flash', maxTokens: Number(d.maxTokens || 768), apiKey: '',
     dailyQuotaFree: Number(d.dailyQuotaFree || 15), dailyQuotaVip: Number(d.dailyQuotaVip || 60),
     dailyQuotaRef: Number(d.dailyQuotaRef || 120), systemPrompt: d.systemPrompt || ''
   })

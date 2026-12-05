@@ -7,20 +7,22 @@
         <div class="rm"><b>{{ r.cardName }} · {{ r.baseName }}</b><div>{{ r.reason }}，续费后继续免费畅玩</div></div>
         <span class="rb">去续费</span>
       </div>
-      <div class="section-title">各基地剩余免费次数</div>
+      <div class="section-title">各基地有效场馆卡</div>
       <div v-if="bases.length" class="hs">
         <div v-for="b in bases" :key="b.baseId" class="rem" @click="$router.push('/base/' + b.baseId)">
           <div class="caption ellipsis">{{ b.baseName }}</div>
-          <div class="n">{{ b.remainTimes }}<small> 次</small></div>
+          <div class="n" v-if="b.remainTimes >= 9000">不限次<small> · 自带茶</small></div>
+          <div class="n" v-else>{{ b.remainTimes }}<small> 次</small></div>
           <div class="footnote">{{ b.cardCount }} 张卡 · {{ fmt(b.nearestExpire, 'YYYY-MM-DD') }} 起到期</div>
         </div>
       </div>
-      <div v-else class="card card-pad caption">暂无可用会员卡，开通后可在对应基地免费畅玩。</div>
-      <div class="section-title">开通会员卡</div>
+      <div v-else class="card card-pad caption">暂无可用场馆卡，开通后可在对应基地自带茶免费畅玩。</div>
+      <div class="section-title">开通场馆卡（BP 月/年卡不限次）</div>
       <div v-for="t in types" :key="t.id" class="vcard" :class="{ on: form.cardTypeId === t.id }" :style="{ background: t.color || '#2c2c2e' }" @click="form.cardTypeId = t.id">
         <div class="vrow"><span class="vn">{{ t.name }}</span><van-icon v-if="form.cardTypeId === t.id" name="checked" size="22" /></div>
         <div class="vp"><small>¥</small>{{ Number(t.price) }}</div>
-        <div class="vd">{{ t.freeTimes }} 次免费畅玩 · 有效期 {{ t.validDays }} 天</div>
+        <div class="vd" v-if="t.unlimitedFlag === 1">有效期内不限次到场训练（自带茶）· {{ t.validDays }} 天</div>
+        <div class="vd" v-else>{{ t.freeTimes }} 次免费畅玩 · 有效期 {{ t.validDays }} 天</div>
         <div class="vd2">{{ t.description }}</div>
       </div>
       <van-cell-group inset style="margin-top:4px">
@@ -36,7 +38,7 @@
     <van-popup v-model:show="showBase" round position="bottom">
       <van-picker title="选择基地" :columns="baseCols" @confirm="onBase" @cancel="showBase = false" />
     </van-popup>
-    <PaySheet v-model:show="showPay" :amount="order?.amount" title="开通会员卡" :desc="order ? order.cardName + ' · ' + baseName : ''" :loading="paying" @pay="pay" />
+    <PaySheet v-model:show="showPay" :amount="order?.amount" title="开通场馆卡" biz-type="CARD" :desc="order ? order.cardName + ' · ' + baseName : ''" :loading="paying" @pay="pay" />
   </div>
 </template>
 <script setup>
@@ -75,7 +77,7 @@ async function pay(ch) {
   try {
     const r = await post(ch === 4 ? `/app/wallet/payCard/${order.value.orderNo}` : `/app/mine/orders/${order.value.orderNo}/pay`)
     showPay.value = false
-    await showDialog({ title: '开通成功', message: `${r.data.cardName}\n卡号 ${r.data.cardNo}\n${r.data.totalTimes} 次 · ${fmt(r.data.expireTime, 'YYYY-MM-DD')} 到期` })
+    await showDialog({ title: '开通成功', message: `${r.data.cardName}\n卡号 ${r.data.cardNo}\n${r.data.unlimitedFlag === 1 ? '有效期内不限次（自带茶）' : r.data.totalTimes + ' 次'} · ${fmt(r.data.expireTime, 'YYYY-MM-DD')} 到期` })
     load(); user.load()
   } finally { paying.value = false }
 }

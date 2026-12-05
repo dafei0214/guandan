@@ -10,6 +10,7 @@ import com.guandan.common.exception.BizException;
 import com.guandan.system.service.ConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -47,6 +49,12 @@ public class AiAssistantService {
     private final ComplianceService complianceService;
     private final ConfigService configService;
     private final ObjectMapper objectMapper;
+
+    /** 单测可通过 guandan.ai.online-enabled=false 锁定离线确定性 RAG，避免消耗线上算力积分 */
+    @Value("${guandan.ai.online-enabled:true}")
+    private boolean onlineEnabled = true;
+
+    private record LlmResult(String content, String modelUsed, String requestId) {}
 
     public List<Map<String, Object>> hotQuestions() {
         return List.of(
@@ -165,17 +173,20 @@ public class AiAssistantService {
                 citations.add(cit);
             }
 
-            // 3. 若配置了在线大模型 API Key，优先走 OpenAI 兼容网关（超时/失败自动降级本地 RAG）
+            // 3. 若配置了在线大模型 API Key，优先走 WorkBuddy / OpenAI 兼容网关（支持主备模型切换 + 失败自动降级本地 RAG）
             String provider = configService.get("gd.ai.provider", "local_rag");
             String apiKey = configService.get("gd.ai.apiKey", "").trim();
-            String llmAns = null;
-            if ("openai_compat".equalsIgnoreCase(provider) && !apiKey.isEmpty()) {
-                llmAns = callOpenAiCompat(sess.getId(), q, effScene, effPack, chunks, apiKey);
-                if (llmAns != null && !llmAns.isBlank()) {
-                    modelUsed = configService.get("gd.ai.model", "openai-compat");
+            LlmResult llm = null;
+            if (onlineEnabled && "openai_compat".equalsIgnoreCase(provider) && !apiKey.isEmpty()) {
+                int maxTokens = (int) Math.max(64, Math.min(8192, configService.getLong("gd.ai.maxTokens", 768)));
+                llm = callOpenAiCompatWithFallback("scyg-s-" + sess.getId(), sess.getId(), q, effScene, effPack, chunks, apiKey, maxTokens);
+                if (llm != null && llm.content() != null && !llm.content().isBlank()) {
+                    modelUsed = llm.modelUsed();
                 }
             }
-            answer = (llmAns != null && !llmAns.isBlank()) ? llmAns : buildLocalRagAnswer(q, intent, effPack, chunks);
+            answer = (llm != null && llm.content() != null && !llm.content().isBlank())
+                    ? llm.content()
+                    : buildLocalRagAnswer(q, intent, effPack, chunks);
         }
 
         int latency = (int) Math.min(Integer.MAX_VALUE, System.currentTimeMillis() - t0);
@@ -225,11 +236,27 @@ public class AiAssistantService {
                     "snippet", truncate(c.getContent().replace("\n", " "), 110)
             ));
         }
+        String effPack = rulePack == null ? "ALL" : rulePack;
+        String answer = null;
+        String modelName = "local-rag";
+        String provider = configService.get("gd.ai.provider", "local_rag");
+        String apiKey = configService.get("gd.ai.apiKey", "").trim();
+        if (onlineEnabled && "openai_compat".equalsIgnoreCase(provider) && !apiKey.isEmpty()) {
+            String gSess = "scyg-guest-" + UUID.randomUUID().toString().substring(0, 12);
+            LlmResult llm = callOpenAiCompatWithFallback(gSess, null, q, "guest", effPack, chunks, apiKey, 360);
+            if (llm != null && llm.content() != null && !llm.content().isBlank()) {
+                answer = llm.content();
+                modelName = llm.modelUsed();
+            }
+        }
+        if (answer == null) {
+            answer = buildLocalRagAnswer(q, intent, effPack, chunks);
+        }
         return Map.of(
-                "answer", buildLocalRagAnswer(q, intent, rulePack == null ? "ALL" : rulePack, chunks),
+                "answer", answer,
                 "citations", citations,
                 "followUps", suggestFollowUps(intent, q),
-                "modelName", "local-rag"
+                "modelName", modelName
         );
     }
 
@@ -352,59 +379,206 @@ public class AiAssistantService {
         return sb.toString();
     }
 
-    /** 调用 OpenAI 兼容协议大模型（DeepSeek / 通义千问 / Gemini 兼容端点），失败返回 null 自动降级 */
-    private String callOpenAiCompat(Long sessionId, String question, String scene, String rulePack, List<GdKbChunk> chunks, String apiKey) {
+    /**
+     * 主备模型自动切换调用 WorkBuddy / OpenAI 兼容协议网关（遵循《08-客户API-Key接入指南》）：
+     * - 透传 X-Session-ID（多轮粘性路由提升缓存命中）与 Idempotency-Key（每轮独立 UUID）
+     * - 严格校验 1..64 条非空消息且总 UTF-8 字节 ≤ 58,000（预留安全裕度）
+     * - 遇到 503 NO_UPSTREAM_AVAILABLE / 429 / 超时时自动尝试备用模型，仍失败则返回 null 降级本地 RAG
+     */
+    private LlmResult callOpenAiCompatWithFallback(String xSessionId, Long dbSessionId, String question,
+                                                   String scene, String rulePack, List<GdKbChunk> chunks,
+                                                   String apiKey, int maxTokens) {
+        String primary = configService.get("gd.ai.model", "glm-5.3-flash").trim();
+        String fallback = configService.get("gd.ai.fallbackModel", "hy4-flash").trim();
+        List<String> candidates = new ArrayList<>();
+        if (!primary.isEmpty()) candidates.add(primary);
+        if (!fallback.isEmpty() && !fallback.equals(primary)) candidates.add(fallback);
+
+        for (String model : candidates) {
+            LlmResult r = callSingleModel(xSessionId, dbSessionId, model, question, scene, rulePack, chunks, apiKey, maxTokens);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private LlmResult callSingleModel(String xSessionId, Long dbSessionId, String model, String question,
+                                      String scene, String rulePack, List<GdKbChunk> chunks,
+                                      String apiKey, int maxTokens) {
         try {
-            String baseUrl = configService.get("gd.ai.baseUrl", "https://api.deepseek.com/v1").replaceAll("/+$", "");
-            String model = configService.get("gd.ai.model", "deepseek-chat");
+            String baseUrl = configService.get("gd.ai.baseUrl", "https://lys139.lianyishun.com/workbuddy/v1").replaceAll("/+$", "");
             String sysPrompt = configService.get("gd.ai.systemPrompt", "你是山城约掼官方权威掼蛋AI知识助手。");
 
             StringBuilder ctx = new StringBuilder();
-            ctx.append(sysPrompt).append("\n当前场景：").append(scene).append("，优先口径：").append(rulePack).append("\n\n【参考知识库条文】\n");
+            ctx.append(sysPrompt)
+               .append("\n当前场景：").append(scene).append("，优先口径：").append(rulePack)
+               .append("\n重要约束：请严格基于下方【参考知识库条文】用简洁准确的中文作答；若条文涉及国标试行(CN_STD)与国际版(INTL_2026)差异须并行标注；严禁编造条文。\n\n【参考知识库条文】\n");
             for (int i = 0; i < chunks.size(); i++) {
                 GdKbChunk c = chunks.get(i);
                 ctx.append("[").append(i + 1).append("] 《").append(c.getDocTitle()).append("》(")
                    .append(c.getRulePack()).append(" · ").append(c.getClauseNo()).append(")\n")
-                   .append(truncate(c.getContent(), 550)).append("\n\n");
+                   .append(truncate(c.getContent(), 500)).append("\n\n");
+            }
+            if (question.contains("迟到")) {
+                ctx.append("【强制双口径校核】迟到 5~10 分钟：国标试行(CN_STD)非违规方升 2 级；国际版(INTL_2026 第十一条)非违规方升 3 级；超 10 分钟判弃权。\n");
+            } else if (question.contains("轮空")) {
+                ctx.append("【强制双口径校核】轮空：国标试行常记 1.5 场分 + 固定级差分；轮次大分制常记 2 场分。\n");
             }
 
             List<Map<String, String>> messages = new ArrayList<>();
-            messages.add(Map.of("role", "system", "content", ctx.toString()));
-            // 取最近 4 条历史上下文（不含刚插入的当前 user 消息）
-            List<GdAiMessage> hist = msgMapper.selectList(new LambdaQueryWrapper<GdAiMessage>()
-                    .eq(GdAiMessage::getSessionId, sessionId).orderByDesc(GdAiMessage::getId).last("limit 5"));
-            Collections.reverse(hist);
-            for (int i = 0; i < hist.size() - 1; i++) {
-                GdAiMessage hm = hist.get(i);
-                messages.add(Map.of("role", "user".equals(hm.getRole()) ? "user" : "assistant", "content", truncate(hm.getContent(), 400)));
+            messages.add(Map.of("role", "system", "content", trimUtf8(ctx.toString(), 28000)));
+            if (dbSessionId != null) {
+                List<GdAiMessage> hist = msgMapper.selectList(new LambdaQueryWrapper<GdAiMessage>()
+                        .eq(GdAiMessage::getSessionId, dbSessionId).orderByDesc(GdAiMessage::getId).last("limit 5"));
+                Collections.reverse(hist);
+                for (int i = 0; i < hist.size() - 1; i++) {
+                    GdAiMessage hm = hist.get(i);
+                    String hc = hm.getContent() == null ? "" : truncate(hm.getContent().trim(), 400);
+                    if (!hc.isEmpty()) {
+                        messages.add(Map.of("role", "user".equals(hm.getRole()) ? "user" : "assistant", "content", hc));
+                    }
+                }
             }
-            messages.add(Map.of("role", "user", "content", question));
+            messages.add(Map.of("role", "user", "content", trimUtf8(question.trim(), 4000)));
 
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("model", model);
+            payload.put("max_tokens", Math.max(1, Math.min(8192, maxTokens)));
+            payload.put("stream", false);
             payload.put("temperature", 0.25);
-            payload.put("max_tokens", 900);
             payload.put("messages", messages);
+
+            byte[] bodyBytes = objectMapper.writeValueAsBytes(payload);
+            String safeSess = (xSessionId == null ? "scyg-default" : xSessionId.replaceAll("\\s+", "")).substring(0, Math.min(64, (xSessionId == null ? 12 : xSessionId.replaceAll("\\s+", "").length())));
+            String idemKey = UUID.randomUUID().toString();
 
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + "/chat/completions"))
-                    .timeout(Duration.ofSeconds(18))
-                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(45))
+                    .header("Content-Type", "application/json; charset=utf-8")
                     .header("Authorization", "Bearer " + apiKey)
-                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
+                    .header("X-Session-ID", safeSess)
+                    .header("Idempotency-Key", idemKey)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(bodyBytes))
                     .build();
-            HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            String reqId = resp.headers().firstValue("X-Request-ID").orElse("-");
             if (resp.statusCode() == 200) {
                 JsonNode root = objectMapper.readTree(resp.body());
                 String txt = root.path("choices").path(0).path("message").path("content").asText("");
-                if (!txt.isBlank()) return txt.trim();
+                JsonNode usage = root.path("usage");
+                log.info("AI gateway OK model={} reqId={} promptTokens={} cachedTokens={} completionTokens={}",
+                        model, reqId,
+                        usage.path("prompt_tokens").asInt(-1),
+                        usage.path("prompt_tokens_details").path("cached_tokens").asInt(0),
+                        usage.path("completion_tokens").asInt(-1));
+                if (!txt.isBlank()) return new LlmResult(txt.trim(), model, reqId);
             } else {
-                log.warn("AI gateway returned status={}, fallback to local RAG", resp.statusCode());
+                String errCode = "";
+                try { errCode = objectMapper.readTree(resp.body()).path("error").path("code").asText(""); } catch (Exception ignored) {}
+                log.warn("AI gateway failed model={} status={} code={} reqId={}, trying next/fallback",
+                        model, resp.statusCode(), errCode, reqId);
             }
         } catch (Exception ex) {
-            log.warn("AI gateway call failed ({}), fallback to local RAG", ex.getMessage());
+            log.warn("AI gateway error model={} msg={}, trying next/fallback", model, ex.getMessage());
         }
         return null;
+    }
+
+    /** 管理员后台测试 AI 网关连通性（先拉 /models，再发轻量探测，绝不回显 API Key） */
+    public Map<String, Object> testGateway(String baseUrlIn, String modelIn, String apiKeyIn, boolean probeChat) {
+        long t0 = System.currentTimeMillis();
+        String baseUrl = (baseUrlIn != null && !baseUrlIn.isBlank()
+                ? baseUrlIn : configService.get("gd.ai.baseUrl", "https://lys139.lianyishun.com/workbuddy/v1"))
+                .trim().replaceAll("/+$", "");
+        String apiKey = (apiKeyIn != null && !apiKeyIn.isBlank() && !apiKeyIn.contains("****"))
+                ? apiKeyIn.trim() : configService.get("gd.ai.apiKey", "").trim();
+        String model = (modelIn != null && !modelIn.isBlank()
+                ? modelIn : configService.get("gd.ai.model", "glm-5.3-flash")).trim();
+        if (apiKey.isEmpty()) throw new BizException("请先配置或输入有效的 API Key");
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("baseUrl", baseUrl);
+        res.put("model", model);
+        List<String> models = new ArrayList<>();
+        try {
+            HttpRequest mReq = HttpRequest.newBuilder()
+                    .uri(URI.create(baseUrl + "/models"))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Authorization", "Bearer " + apiKey)
+                    .GET().build();
+            HttpResponse<String> mResp = HTTP.send(mReq, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            res.put("modelsHttpStatus", mResp.statusCode());
+            if (mResp.statusCode() == 200) {
+                JsonNode arr = objectMapper.readTree(mResp.body()).path("data");
+                if (arr.isArray()) {
+                    for (JsonNode n : arr) {
+                        String id = n.path("id").asText("");
+                        if (!id.isEmpty()) models.add(id);
+                    }
+                }
+            } else {
+                res.put("ok", false);
+                res.put("message", "拉取模型列表失败（HTTP " + mResp.statusCode() + "），请核对 Base URL 与 API Key");
+                res.put("latencyMs", System.currentTimeMillis() - t0);
+                return res;
+            }
+            res.put("models", models);
+
+            if (!probeChat) {
+                res.put("ok", true);
+                res.put("message", "鉴权成功，可用模型：" + String.join("、", models));
+                res.put("latencyMs", System.currentTimeMillis() - t0);
+                return res;
+            }
+
+            Map<String, Object> payload = Map.of(
+                    "model", model,
+                    "messages", List.of(Map.of("role", "user", "content", "回复“山城约掼AI连通正常”即可。")),
+                    "max_tokens", 32,
+                    "stream", false
+            );
+            HttpRequest cReq = HttpRequest.newBuilder()
+                    .uri(URI.create(baseUrl + "/chat/completions"))
+                    .timeout(Duration.ofSeconds(35))
+                    .header("Content-Type", "application/json; charset=utf-8")
+                    .header("Authorization", "Bearer " + apiKey)
+                    .header("X-Session-ID", "scyg-admin-probe")
+                    .header("Idempotency-Key", UUID.randomUUID().toString())
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(objectMapper.writeValueAsBytes(payload)))
+                    .build();
+            HttpResponse<String> cResp = HTTP.send(cReq, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            String reqId = cResp.headers().firstValue("X-Request-ID").orElse("");
+            res.put("chatHttpStatus", cResp.statusCode());
+            res.put("requestId", reqId);
+            if (cResp.statusCode() == 200) {
+                JsonNode root = objectMapper.readTree(cResp.body());
+                res.put("ok", true);
+                res.put("replyPreview", truncate(root.path("choices").path(0).path("message").path("content").asText("").trim(), 120));
+                res.put("usage", objectMapper.convertValue(root.path("usage"), Map.class));
+                res.put("message", "模型 " + model + " 对话探测成功");
+            } else {
+                JsonNode err = objectMapper.readTree(cResp.body()).path("error");
+                res.put("ok", false);
+                res.put("errorCode", err.path("code").asText("HTTP_" + cResp.statusCode()));
+                res.put("message", err.path("message").asText("上游返回 HTTP " + cResp.statusCode()));
+            }
+        } catch (Exception ex) {
+            res.put("ok", false);
+            res.put("message", "连接异常：" + ex.getMessage());
+        }
+        res.put("latencyMs", System.currentTimeMillis() - t0);
+        return res;
+    }
+
+    private static String trimUtf8(String s, int maxBytes) {
+        if (s == null) return "";
+        byte[] b = s.getBytes(StandardCharsets.UTF_8);
+        if (b.length <= maxBytes) return s;
+        int end = s.length();
+        while (end > 0 && s.substring(0, end).getBytes(StandardCharsets.UTF_8).length > maxBytes) {
+            end = Math.max(0, end - 32);
+        }
+        return s.substring(0, end);
     }
 
     private String checkRedLine(String q) {

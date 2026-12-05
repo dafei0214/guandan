@@ -59,8 +59,8 @@
         </div>
       </div>
 
-      <!-- 借鉴截图3：高转化邀请好友横幅 -->
-      <div class="invite-banner" @click="go(user.member ? '/mine/invite' : '/login')">
+      <!-- 借鉴截图3：高转化邀请好友横幅（受首审灰度开关控制） -->
+      <div v-if="comp.modules.promo" class="invite-banner" @click="go(user.member ? '/mine/invite' : '/login')">
         <span class="ib-text">邀请好友注册领取 <b>{{ user.inviteBannerBeans || 100 }}</b> 掼豆</span>
         <span class="ib-btn">立即分享</span>
       </div>
@@ -101,28 +101,36 @@
 
       <!-- 角色工作台与更多服务（完整保留全部既有路由） -->
       <van-cell-group inset style="margin-top:12px">
+        <van-cell icon="idcard" title="实名认证与未成年人保护" is-link :to="authTo('/mine/real-auth')">
+          <template #value>
+            <van-tag v-if="m?.realAuthStatus === 1" type="success">已实名</van-tag>
+            <van-tag v-else-if="m?.realAuthStatus === 2" type="warning">审核中</van-tag>
+            <span v-else style="color:#c81e1e;font-weight:600">认证领{{ comp.rewardBeans || 100 }}豆</span>
+          </template>
+        </van-cell>
         <van-cell v-if="user.ownerBases?.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
-        <van-cell v-if="user.agent" icon="share-o" title="代理工作台" is-link to="/mine/agent" :value="user.agent.city" />
-        <van-cell icon="chat-o" title="私信 · 好友 · 群组" is-link :to="authTo('/chat')">
+        <van-cell v-if="user.agent && comp.modules.promo" icon="share-o" title="代理工作台" is-link to="/mine/agent" :value="user.agent.city" />
+        <van-cell v-if="comp.modules.im" icon="chat-o" title="私信 · 好友 · 群组" is-link :to="authTo('/chat')">
           <template #value>
             <van-badge v-if="(user.imUnread || 0) + (user.friendApplies || 0)" :content="(user.imUnread || 0) + (user.friendApplies || 0)" max="99" />
             <span v-else>私聊 · 建群</span>
           </template>
         </van-cell>
-        <van-cell icon="comment-o" title="掼蛋论坛（8 大专区）" is-link to="/forum" value="发帖 · 版主治理" />
+        <van-cell v-if="comp.modules.forum" icon="comment-o" title="掼蛋论坛（8 大专区）" is-link to="/forum" value="发帖 · 版主治理" />
         <van-cell icon="chat-o" title="掼蛋 AI 知识助手" is-link to="/ai" value="规则 · 判罚 · 算分" />
         <van-cell icon="notes-o" title="权威知识库与每日一题" is-link to="/kb" value="答题赚掼豆" />
         <van-cell icon="medal-o" title="关于山城约掼（平台简介）" is-link to="/about" value="沙坪坝区掼牌协会" />
         <van-cell icon="gold-coin-o" title="每日签到与掼豆任务" is-link :to="authTo('/mine/tasks')" :value="`${m ? m.beans || 0 : 0} 豆`" />
-        <van-cell icon="bag-o" title="山城约掼周边商城" is-link to="/shop" value="牌具 · 门票 · 电子券" />
-        <van-cell icon="logistics" title="商城物流订单" is-link :to="authTo('/shop/orders')" />
-        <van-cell icon="shop-o" title="周边合作商家" is-link to="/mall" />
+        <van-cell v-if="comp.modules.shop" icon="bag-o" title="山城约掼周边商城" is-link to="/shop" value="牌具 · 门票 · 电子券" />
+        <van-cell v-if="comp.modules.shop" icon="logistics" title="商城物流订单" is-link :to="authTo('/shop/orders')" />
+        <van-cell v-if="comp.modules.shop" icon="shop-o" title="周边合作商家" is-link to="/mall" />
         <van-cell icon="records-o" title="记分本" is-link :to="authTo('/score')" />
-        <van-cell icon="fire-o" title="拼团与集赞活动" is-link to="/activity" />
+        <van-cell v-if="comp.modules.promo" icon="fire-o" title="拼团与集赞活动" is-link to="/activity" />
         <van-cell icon="friends-o" title="我的牌友" is-link :to="authTo('/mine/friends')" />
-        <van-cell icon="service-o" title="陪打预约与工作台" is-link :to="authTo('/mine/coach-bookings')" />
+        <van-cell v-if="comp.modules.coach" icon="service-o" title="陪打预约与工作台" is-link :to="authTo('/mine/coach-bookings')" />
         <van-cell icon="certificate" title="认证讲师与裁判" is-link to="/instructors" />
         <van-cell icon="location-o" title="合作基地" is-link to="/bases" />
+        <van-cell icon="shield-o" title="退款规则与隐私保护" is-link to="/mine/compliance" value="预收款公示" />
         <van-cell icon="add-square" title="入驻与合作中心" label="代理 · 基地 · 俱乐部 · 商家 · 陪打" is-link :to="authTo('/mine/join')" />
       </van-cell-group>
       <p class="footnote" style="text-align:center;margin:18px 0" @click="go('/about')">重庆市沙坪坝区掼牌运动协会 · 山城约掼俱乐部 ›</p>
@@ -136,10 +144,12 @@ defineOptions({ name: 'Mine' })
 import { computed, onActivated, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
+import { useComplianceStore } from '@/store/compliance'
 import { RANKS, RANK_COLORS } from '@/utils'
 import TabBar from '@/components/TabBar.vue'
 
-const router = useRouter(), user = useUserStore()
+const router = useRouter(), user = useUserStore(), comp = useComplianceStore()
+comp.load()
 const m = computed(() => user.member)
 const credit = computed(() => user.member?.creditScore ?? 100)
 const refreshing = ref(false)

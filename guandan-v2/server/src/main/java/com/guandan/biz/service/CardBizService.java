@@ -80,15 +80,20 @@ public class CardBizService {
         c.setCardTypeId(o.getCardTypeId());
         c.setCardName(o.getCardName());
         c.setBaseId(o.getBaseId());
-        c.setTotalTimes(t.getFreeTimes());
-        c.setRemainTimes(t.getFreeTimes());
+        boolean unlimited = Integer.valueOf(1).equals(t.getUnlimitedFlag());
+        c.setTotalTimes(unlimited ? 9999 : t.getFreeTimes());
+        c.setRemainTimes(unlimited ? 9999 : t.getFreeTimes());
+        c.setUnlimitedFlag(unlimited ? 1 : 0);
         c.setExpireTime(LocalDateTime.now().plusDays(t.getValidDays()));
         c.setStatus(0);
         c.setOrderId(o.getId());
         memberCardMapper.insert(c);
         GdBase b = baseMapper.selectById(o.getBaseId());
+        String benefit = unlimited
+                ? ("有效期内（" + t.getValidDays() + " 天）不限次到场训练（自带茶）。")
+                : ("含 " + t.getFreeTimes() + " 次免费畅玩。");
         notifyService.send(o.getMemberId(), NotifyService.TYPE_SYSTEM, "会员卡开通成功",
-                "您已开通【" + o.getCardName() + "】，适用基地：" + (b == null ? "-" : b.getName()) + "，含 " + t.getFreeTimes() + " 次免费畅玩。", c.getId(), true);
+                "您已开通【" + o.getCardName() + "】，适用基地：" + (b == null ? "-" : b.getName()) + "，" + benefit, c.getId(), true);
         return c;
     }
 
@@ -101,12 +106,16 @@ public class CardBizService {
         if (c.getStatus() != 0) throw new BizException("会员卡不可用（已用完/过期/冻结）");
         if (c.getExpireTime() != null && c.getExpireTime().isBefore(LocalDateTime.now())) throw new BizException("会员卡已过期");
         if (operatorBaseId != null && !operatorBaseId.equals(c.getBaseId())) throw new BizException("该会员卡不适用于本基地");
-        int n = memberCardMapper.update(null, new LambdaUpdateWrapper<GdMemberCard>().eq(GdMemberCard::getId, c.getId())
-                .ge(GdMemberCard::getRemainTimes, times).setSql("remain_times = remain_times - " + times));
-        if (n == 0) throw new BizException("剩余次数不足");
-        GdMemberCard after = memberCardMapper.selectById(c.getId());
-        if (after.getRemainTimes() <= 0) {
-            GdMemberCard u = new GdMemberCard(); u.setId(c.getId()); u.setStatus(1); memberCardMapper.updateById(u);
+        boolean unlimited = Integer.valueOf(1).equals(c.getUnlimitedFlag());
+        GdMemberCard after = c;
+        if (!unlimited) {
+            int n = memberCardMapper.update(null, new LambdaUpdateWrapper<GdMemberCard>().eq(GdMemberCard::getId, c.getId())
+                    .ge(GdMemberCard::getRemainTimes, times).setSql("remain_times = remain_times - " + times));
+            if (n == 0) throw new BizException("剩余次数不足");
+            after = memberCardMapper.selectById(c.getId());
+            if (after.getRemainTimes() <= 0) {
+                GdMemberCard u = new GdMemberCard(); u.setId(c.getId()); u.setStatus(1); memberCardMapper.updateById(u);
+            }
         }
         GdVerifyRecord r = new GdVerifyRecord();
         r.setMemberId(c.getMemberId());
@@ -119,8 +128,10 @@ public class CardBizService {
         r.setRemark(remark);
         r.setStatus(0);
         verifyMapper.insert(r);
-        notifyService.send(c.getMemberId(), NotifyService.TYPE_VERIFY, "会员卡核销成功",
-                "【" + c.getCardName() + "】本次扣减 " + times + " 次，剩余 " + after.getRemainTimes() + " 次。", r.getId(), false);
+        String msg = unlimited
+                ? ("【" + c.getCardName() + "】本次到场核销成功（有效期内不限次·自带茶）。")
+                : ("【" + c.getCardName() + "】本次扣减 " + times + " 次，剩余 " + after.getRemainTimes() + " 次。");
+        notifyService.send(c.getMemberId(), NotifyService.TYPE_VERIFY, "会员卡核销成功", msg, r.getId(), false);
         return r;
     }
 
@@ -138,12 +149,16 @@ public class CardBizService {
         if (r.getMemberCardId() != null) {
             GdMemberCard c = memberCardMapper.selectById(r.getMemberCardId());
             if (c == null) throw new BizException("会员卡不存在，无法退回次数");
-            memberCardMapper.update(null, new LambdaUpdateWrapper<GdMemberCard>().eq(GdMemberCard::getId, c.getId())
-                    .setSql("remain_times = LEAST(remain_times + " + r.getTimes() + ", total_times)"));
-            if (c.getStatus() == 1 && (c.getExpireTime() == null || c.getExpireTime().isAfter(LocalDateTime.now()))) {
-                GdMemberCard u = new GdMemberCard(); u.setId(c.getId()); u.setStatus(0); memberCardMapper.updateById(u);
+            if (Integer.valueOf(1).equals(c.getUnlimitedFlag())) {
+                item = "【" + c.getCardName() + "】到场记录已撤销（不限次卡无需退次）";
+            } else {
+                memberCardMapper.update(null, new LambdaUpdateWrapper<GdMemberCard>().eq(GdMemberCard::getId, c.getId())
+                        .setSql("remain_times = LEAST(remain_times + " + r.getTimes() + ", total_times)"));
+                if (c.getStatus() == 1 && (c.getExpireTime() == null || c.getExpireTime().isAfter(LocalDateTime.now()))) {
+                    GdMemberCard u = new GdMemberCard(); u.setId(c.getId()); u.setStatus(0); memberCardMapper.updateById(u);
+                }
+                item = "【" + c.getCardName() + "】已退回 " + r.getTimes() + " 次";
             }
-            item = "【" + c.getCardName() + "】已退回 " + r.getTimes() + " 次";
         } else {
             GdMemberCoupon c = couponMapper.selectById(r.getCouponId());
             if (c == null) throw new BizException("优惠券不存在，无法恢复");

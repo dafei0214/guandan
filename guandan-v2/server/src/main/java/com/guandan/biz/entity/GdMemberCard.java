@@ -26,6 +26,8 @@ public class GdMemberCard extends BaseEntity {
     @ExcelProperty("适用基地ID") private Long baseId;
     @ExcelProperty("总次数") private Integer totalTimes;
     @ExcelProperty("剩余次数") private Integer remainTimes;
+    /** 1=有效期内不限次（自带茶，核销不扣减剩余次数） */
+    private Integer unlimitedFlag;
     @ExcelProperty("到期时间") private LocalDateTime expireTime;
     @Dict("gd_card_status") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
     private Long orderId;

@@ -23,6 +23,8 @@ public class GdCardType extends BaseEntity {
     @ExcelProperty("售价(元)") private BigDecimal price;
     @ExcelProperty("免费次数") private Integer freeTimes;
     @ExcelProperty("有效天数") private Integer validDays;
+    /** 1=有效期内不限次到场训练（自带茶，BP 211月卡/985年卡口径） */
+    @Dict("sys_yes_no") @ExcelProperty("不限次卡") private Integer unlimitedFlag;
     @ExcelProperty("权益说明") private String description;
     @ExcelProperty("卡面颜色") private String color;
     @ExcelProperty("排序") private Integer sort;

@@ -29,7 +29,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 @TestPropertySource(properties = {
         "guandan.storage.type=local",
-        "guandan.db.auto-init=false"
+        "guandan.db.auto-init=false",
+        "guandan.ai.online-enabled=false"
 })
 class V30IntegrationTest {
 
