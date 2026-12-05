@@ -35,6 +35,13 @@ const routes = [
   { path: '/mine/friends', component: v('mine/friends'), meta: { title: '我的牌友', auth: true } },
   { path: '/member/:id', component: v('member/profile'), meta: { title: '牌友主页' } },
   { path: '/mine/bookings', component: v('mine/bookings'), meta: { title: '我的牌桌预约', auth: true } },
+  { path: '/mine/tasks', component: v('mine/tasks'), meta: { title: '签到与掼豆', auth: true } },
+  { path: '/activity', component: v('activity/index'), meta: { title: '活动专区' } },
+  { path: '/activity/my', component: v('activity/my'), meta: { title: '我的拼团', auth: true } },
+  { path: '/activity/:id', component: v('activity/detail'), meta: { title: '活动详情' } },
+  { path: '/group/:teamId', component: v('activity/team'), meta: { title: '拼团详情' } },
+  { path: '/school', component: v('school/index'), meta: { title: '掼蛋学堂' } },
+  { path: '/school/:id', component: v('school/detail'), meta: { title: '掼蛋学堂' } },
   { path: '/mine/settings', component: v('mine/settings'), meta: { title: '设置', auth: true } },
   { path: '/:p(.*)*', redirect: '/home' }
 ]

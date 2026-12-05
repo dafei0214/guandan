@@ -3,6 +3,9 @@
     <div class="cards">
       <div v-for="c in list" :key="c.l" class="gd-card st"><div class="l">{{ c.l }}<HelpTip v-if="c.h" :content="c.h" /></div><div class="v">{{ c.v }}</div></div>
     </div>
+    <div class="cards">
+      <div v-for="c in acts" :key="c.l" class="gd-card st act"><div class="l">{{ c.l }}<HelpTip v-if="c.h" :content="c.h" /></div><div class="v">{{ c.v }}</div></div>
+    </div>
     <div class="row">
       <div class="gd-card panel grow">
         <div class="ph">邀请趋势
@@ -43,6 +46,13 @@ const list = computed(() => {
     { l: '奖励券核销率', v: (s.couponUseRate ?? 0) + '%', h: '邀请奖励券中已在基地核销使用的比例' }
   ]
 })
+const acts = computed(() => {
+  const a = data.value.activity || {}
+  return [
+    { l: '拼团开团数', v: a.teams ?? '-' }, { l: '已成团', v: a.teamsSuccess ?? '-' }, { l: '拼团中', v: a.teamsOpen ?? '-', h: '团长已支付、尚未凑满且未过期的团' },
+    { l: '拼团支付订单', v: a.groupPaid ?? '-', h: '含成团订单与未成团已退款订单' }, { l: '限时活动领券', v: a.couponClaimed ?? '-' }, { l: '掼豆兑换券', v: a.beanExchanged ?? '-' }
+  ]
+})
 function render() {
   chart?.dispose()
   chart = echarts.init(chartRef.value)
@@ -63,7 +73,7 @@ onBeforeUnmount(() => { window.removeEventListener('resize', onResize); chart?.d
 <style scoped>
 .fis { height: 100%; display: flex; flex-direction: column; gap: 12px; }
 .cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
-.st { padding: 16px; } .st .l { font-size: 13px; color: var(--gd-text-2); } .st .v { font-size: 26px; font-weight: 700; margin-top: 4px; }
+.st { padding: 16px; } .st.act .v { color: #e8453c; } .st .l { font-size: 13px; color: var(--gd-text-2); } .st .v { font-size: 26px; font-weight: 700; margin-top: 4px; }
 .row { flex: 1; min-height: 0; display: flex; gap: 12px; }
 .panel { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; min-width: 0; } .panel.grow { flex: 1.6; }
 .ph { font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }

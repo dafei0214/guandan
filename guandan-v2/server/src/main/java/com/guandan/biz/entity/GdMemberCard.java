@@ -29,6 +29,9 @@ public class GdMemberCard extends BaseEntity {
     @ExcelProperty("到期时间") private LocalDateTime expireTime;
     @Dict("gd_card_status") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;
     private Long orderId;
+    /** 续费提醒：已发送次数不足提醒 / 已发送到期提醒 */
+    @Dict("sys_yes_no") @ExcelProperty(value = "已提醒次数不足", converter = DictConverter.class) private Integer remindLow;
+    @Dict("sys_yes_no") @ExcelProperty(value = "已提醒即将到期", converter = DictConverter.class) private Integer remindExpire;
     @TableField(exist = false) @ExcelProperty("会员昵称") private String memberName;
     @TableField(exist = false) @ExcelProperty("基地名称") private String baseName;
 }

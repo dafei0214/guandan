@@ -95,6 +95,20 @@ public class AppMineController {
         Map<String, Object> r = new HashMap<>();
         r.put("bases", bases);
         r.put("cards", cards);
+        // 续费提醒：剩余次数不足或即将到期的正常卡
+        int remindTimes = (int) configService.getLong("gd.card.remindTimes", 2), remindDays = (int) configService.getLong("gd.card.remindDays", 7);
+        List<Map<String, Object>> reminders = new ArrayList<>();
+        for (GdMemberCard c : cards) {
+            if (c.getStatus() != 0 || c.getExpireTime().isBefore(LocalDateTime.now())) continue;
+            boolean low = c.getRemainTimes() <= remindTimes, soon = c.getExpireTime().isBefore(LocalDateTime.now().plusDays(remindDays));
+            if (!low && !soon) continue;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("cardId", c.getId()); m.put("cardName", c.getCardName()); m.put("baseId", c.getBaseId()); m.put("baseName", c.getBaseName());
+            m.put("cardTypeId", c.getCardTypeId()); m.put("remainTimes", c.getRemainTimes()); m.put("expireTime", c.getExpireTime());
+            m.put("reason", (low ? "仅剩 " + c.getRemainTimes() + " 次" : "") + (low && soon ? "，" : "") + (soon ? c.getExpireTime().toLocalDate() + " 到期" : ""));
+            reminders.add(m);
+        }
+        r.put("reminders", reminders);
         return R.ok(r);
     }
 

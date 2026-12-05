@@ -71,7 +71,11 @@ const quicks = [
   { t: '约搭子', i: 'friends', c: 'linear-gradient(135deg,#ff6b5e,#ff3b30)', to: '/match' },
   { t: '排行榜', i: 'bar-chart-o', c: 'linear-gradient(135deg,#ffd60a,#ff9500)', to: '/ranking' },
   { t: '会员开通', i: 'vip-card-o', c: 'linear-gradient(135deg,#d4a35a,#a8742f)', to: '/mine/member' },
-  { t: '基地入驻', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mine/apply' }
+  { t: '基地入驻', i: 'shop-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/mine/apply' },
+  { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' },
+  { t: '拼团开卡', i: 'fire-o', c: 'linear-gradient(135deg,#ff6b8a,#ff2d55)', to: '/activity' },
+  { t: '签到领豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
+  { t: '合作基地', i: 'location-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/bases' }
 ]
 const go = to => router.push(to)
 function openBanner(b) {
@@ -93,7 +97,7 @@ onMounted(load)
 <style scoped>
 .banner { margin: 4px 16px 0; border-radius: 16px; overflow: hidden; aspect-ratio: 750 / 320; }
 .banner-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.quick { display: grid; grid-template-columns: repeat(4, 1fr); padding: 18px 12px 10px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 14px; padding: 18px 12px 10px; }
 .q { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
 .qi { width: 52px; height: 52px; border-radius: 14px; color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0,0,0,.12); }
 .live { display: flex; align-items: center; font-size: 14px; margin-top: 6px; }

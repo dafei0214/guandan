@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class NotifyService {
-    public static final int TYPE_MATCH_FULL = 1, TYPE_AUDIT = 2, TYPE_SYSTEM = 3, TYPE_EVENT = 4, TYPE_COUPON = 5, TYPE_VERIFY = 6, TYPE_SOCIAL = 7;
+    public static final int TYPE_MATCH_FULL = 1, TYPE_AUDIT = 2, TYPE_SYSTEM = 3, TYPE_EVENT = 4, TYPE_COUPON = 5, TYPE_VERIFY = 6, TYPE_SOCIAL = 7, TYPE_ACTIVITY = 8;
     private final GdMessageMapper messageMapper;
     private final ConfigService configService;
 

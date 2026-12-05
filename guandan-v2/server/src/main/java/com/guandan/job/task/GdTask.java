@@ -21,6 +21,11 @@ public class GdTask {
     private final GdCardOrderMapper orderMapper;
     private final com.guandan.biz.service.CreditService creditService;
     private final com.guandan.biz.service.BookingService bookingService;
+    private final com.guandan.biz.service.BeanService beanService;
+    private final com.guandan.biz.service.GroupBuyService groupBuyService;
+    private final GdMatchMemberMapper mmMapper;
+    private final com.guandan.biz.service.NotifyService notifyService;
+    private final com.guandan.system.service.ConfigService configService;
 
     /** 约局/赛事/课程状态刷新 */
     public String refreshStatus() {
@@ -34,6 +39,9 @@ public class GdTask {
         int d = courseMapper.update(null, new LambdaUpdateWrapper<GdCourse>().in(GdCourse::getStatus, 0, 1)
                 .apply("DATE_ADD(start_time, INTERVAL IFNULL(hours,2) HOUR) < {0}", now).set(GdCourse::getStatus, 2));
         int e = creditService.settleCompleted(fullEnded);
+        for (GdMatch m : fullEnded)
+            for (GdMatchMember mm : mmMapper.selectList(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, m.getId()).eq(GdMatchMember::getStatus, 0)))
+                if (!Integer.valueOf(2).equals(mm.getAttend())) beanService.complete(mm.getMemberId(), "MATCH", m.getId(), m.getTitle());
         return String.format("约局结束 %d 场（信用加分 %d 人次），赛事开赛 %d 场、结束 %d 场，课程结课 %d 门", a, e, b, c, d);
     }
 
@@ -44,6 +52,27 @@ public class GdTask {
         int b = couponMapper.update(null, new LambdaUpdateWrapper<GdMemberCoupon>().eq(GdMemberCoupon::getStatus, 0).lt(GdMemberCoupon::getExpireTime, now).set(GdMemberCoupon::getStatus, 2));
         int c = orderMapper.update(null, new LambdaUpdateWrapper<GdCardOrder>().eq(GdCardOrder::getPayStatus, 0).lt(GdCardOrder::getCreateTime, now.minusMinutes(30)).set(GdCardOrder::getPayStatus, 2));
         int d = bookingService.expire();
-        return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个", a, b, c, d);
+        int g = groupBuyService.expireTeams();
+        return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个，未成团退款 %d 个团", a, b, c, d, g);
+    }
+
+    /** 会员卡续费提醒：剩余次数不足、即将到期各提醒一次（站内消息 + 订阅消息） */
+    public String remind() {
+        int times = (int) configService.getLong("gd.card.remindTimes", 2), days = (int) configService.getLong("gd.card.remindDays", 7);
+        LocalDateTime now = LocalDateTime.now();
+        int low = 0, exp = 0;
+        for (GdMemberCard c : cardMapper.selectList(new LambdaQueryWrapper<GdMemberCard>().eq(GdMemberCard::getStatus, 0)
+                .le(GdMemberCard::getRemainTimes, times).gt(GdMemberCard::getRemainTimes, 0).and(w -> w.eq(GdMemberCard::getRemindLow, 0).or().isNull(GdMemberCard::getRemindLow)))) {
+            notifyService.send(c.getMemberId(), com.guandan.biz.service.NotifyService.TYPE_SYSTEM, "会员卡次数即将用完",
+                    "【" + c.getCardName() + "】仅剩 " + c.getRemainTimes() + " 次，续费后可继续在本基地免费畅玩。", c.getId(), true);
+            GdMemberCard u = new GdMemberCard(); u.setId(c.getId()); u.setRemindLow(1); cardMapper.updateById(u); low++;
+        }
+        for (GdMemberCard c : cardMapper.selectList(new LambdaQueryWrapper<GdMemberCard>().eq(GdMemberCard::getStatus, 0)
+                .gt(GdMemberCard::getExpireTime, now).le(GdMemberCard::getExpireTime, now.plusDays(days)).and(w -> w.eq(GdMemberCard::getRemindExpire, 0).or().isNull(GdMemberCard::getRemindExpire)))) {
+            notifyService.send(c.getMemberId(), com.guandan.biz.service.NotifyService.TYPE_SYSTEM, "会员卡即将到期",
+                    "【" + c.getCardName() + "】将于 " + c.getExpireTime().toLocalDate() + " 到期，剩余 " + c.getRemainTimes() + " 次，请尽快使用或续费。", c.getId(), true);
+            GdMemberCard u = new GdMemberCard(); u.setId(c.getId()); u.setRemindExpire(1); cardMapper.updateById(u); exp++;
+        }
+        return String.format("次数不足提醒 %d 张，到期提醒 %d 张", low, exp);
     }
 }

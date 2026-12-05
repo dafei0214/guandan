@@ -33,6 +33,7 @@ public class AppEventController {
     private final SocialService socialService;
     private final NotifyService notifyService;
     private final EventArrangeService arrangeService;
+    private final BeanService beanService;
 
     /** 当前会员在该赛事中的有效报名（本人报名或作为已确认/待确认搭档） */
     private GdEventSignup mySignup(Long eventId, Long uid) {
@@ -111,6 +112,7 @@ public class AppEventController {
         s.setPartnerStatus(partner == null ? 0 : 1);
         s.setPhone(body == null || body.getPhone() == null ? memberService.getById(uid).getPhone() : body.getPhone());
         signupService.save(s);
+        beanService.complete(uid, "EVENT", id, e.getName());
         if (partner != null) {
             GdMember me = memberService.getById(uid);
             notifyService.send(partner, NotifyService.TYPE_EVENT, "搭档组队邀请", me.getNickname() + " 邀请你作为搭档参加【" + e.getName() + "】"

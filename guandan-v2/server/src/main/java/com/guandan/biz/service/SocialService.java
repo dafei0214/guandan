@@ -33,6 +33,7 @@ public class SocialService {
     private final MemberBizService memberBizService;
     private final NotifyService notifyService;
     private final ConfigService configService;
+    private final BeanService beanService;
 
     @Data
     public static class ResultItem { private Long memberId; private Integer result; }
@@ -102,6 +103,7 @@ public class SocialService {
             mmMapper.updateById(x);
             String r = "约局【" + m.getTitle() + "】" + label[e.getValue()];
             if (pts > 0) memberBizService.addPoints(mid, pts, MemberBizService.POINT_MATCH, matchId, r);
+            beanService.complete(mid, "MATCH", matchId, m.getTitle());
             notifyService.send(mid, NotifyService.TYPE_MATCH_FULL, "约局战绩已登记", r + (pts > 0 ? "，积分 +" + pts : want > 0 ? "（今日约局积分已达上限）" : "")
                     + "。快去给牌友打个分吧！", matchId, false);
         }
@@ -143,6 +145,7 @@ public class SocialService {
         r.setPunctual(b.getPunctual()); r.setManner(b.getManner()); r.setSkill(b.getSkill());
         r.setTags(String.join(",", tags)); r.setContent(content == null || content.isEmpty() ? null : content); r.setStatus(0);
         reviewMapper.insert(r);
+        beanService.complete(reviewerId, "REVIEW", r.getId(), null);
         notifyService.send(b.getTargetId(), NotifyService.TYPE_SOCIAL, "收到牌友评价", "有牌友评价了你在【" + m.getTitle() + "】的表现，去个人主页看看吧", b.getTargetId(), false);
         return r;
     }

@@ -286,6 +286,7 @@ CREATE TABLE `gd_member` (
   `points` int DEFAULT 0 COMMENT '积分',
   `match_count` int DEFAULT 0 COMMENT '参赛次数',
   `credit_score` int DEFAULT 100 COMMENT '约局信用分(0-100)',
+  `beans` int DEFAULT 0 COMMENT '掼豆(签到/任务奖励,仅可兑换优惠券)',
   `status` tinyint DEFAULT 0 COMMENT '0正常 1停用',
   `last_login_time` datetime DEFAULT NULL COMMENT '最后登录',
   `remark` varchar(500) DEFAULT NULL COMMENT '备注',
@@ -595,6 +596,8 @@ CREATE TABLE `gd_card_order` (
   `pay_time` datetime DEFAULT NULL COMMENT '支付时间',
   `transaction_no` varchar(64) DEFAULT NULL COMMENT '支付流水号',
   `remark` varchar(255) DEFAULT NULL COMMENT '备注',
+  `activity_id` bigint DEFAULT NULL COMMENT '拼团活动',
+  `team_id` bigint DEFAULT NULL COMMENT '拼团团队',
   `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
   `create_time` datetime DEFAULT NULL COMMENT '创建时间',
   `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
@@ -617,6 +620,8 @@ CREATE TABLE `gd_member_card` (
   `expire_time` datetime DEFAULT NULL COMMENT '到期时间',
   `status` tinyint DEFAULT 0 COMMENT '0正常 1用完 2过期 3冻结',
   `order_id` bigint DEFAULT NULL COMMENT '订单',
+  `remind_low` tinyint DEFAULT 0 COMMENT '已提醒次数不足',
+  `remind_expire` tinyint DEFAULT 0 COMMENT '已提醒即将到期',
   `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
   `create_time` datetime DEFAULT NULL COMMENT '创建时间',
   `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
@@ -662,6 +667,7 @@ CREATE TABLE `gd_coupon_template` (
   `total_count` int DEFAULT -1 COMMENT '发放总量 -1不限',
   `issued_count` int DEFAULT 0 COMMENT '已发放',
   `base_id` bigint DEFAULT NULL COMMENT '适用基地(空为通用)',
+  `bean_price` int DEFAULT 0 COMMENT '掼豆兑换价(0不可兑换)',
   `description` varchar(500) DEFAULT NULL COMMENT '使用说明',
   `status` tinyint DEFAULT 0 COMMENT '状态',
   `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
@@ -866,6 +872,108 @@ CREATE TABLE `gd_member_follow` (
   KEY `idx_follow` (`follow_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='牌友关注';
 
+DROP TABLE IF EXISTS `gd_sign_in`;
+CREATE TABLE `gd_sign_in` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `member_id` bigint NOT NULL COMMENT '会员',
+  `sign_date` date NOT NULL COMMENT '签到日期',
+  `streak` int DEFAULT 1 COMMENT '连续签到天数',
+  `beans` int DEFAULT 0 COMMENT '获得掼豆',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_member_date` (`member_id`,`sign_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='每日签到';
+
+DROP TABLE IF EXISTS `gd_bean_log`;
+CREATE TABLE `gd_bean_log` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `member_id` bigint NOT NULL COMMENT '会员',
+  `change_beans` int NOT NULL COMMENT '变动掼豆',
+  `after_beans` int DEFAULT 0 COMMENT '变动后余额',
+  `source_type` tinyint NOT NULL COMMENT '来源 1签到 2任务 3兑换 4后台调整 5回退',
+  `task_code` varchar(20) DEFAULT NULL COMMENT '任务编码',
+  `biz_id` bigint DEFAULT NULL COMMENT '业务ID',
+  `remark` varchar(200) DEFAULT NULL COMMENT '说明',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_member` (`member_id`),
+  KEY `idx_task` (`member_id`,`task_code`,`biz_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='掼豆流水';
+
+DROP TABLE IF EXISTS `gd_activity`;
+CREATE TABLE `gd_activity` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `name` varchar(100) NOT NULL COMMENT '活动名称',
+  `activity_type` tinyint NOT NULL COMMENT '1拼团开卡 2限时领券',
+  `cover` varchar(255) DEFAULT NULL COMMENT '封面',
+  `card_type_id` bigint DEFAULT NULL COMMENT '拼团会员卡类型',
+  `group_size` int DEFAULT NULL COMMENT '成团人数',
+  `group_price` decimal(10,2) DEFAULT NULL COMMENT '拼团价',
+  `group_hours` int DEFAULT 24 COMMENT '成团时限(小时)',
+  `coupon_template_id` bigint DEFAULT NULL COMMENT '领券模板',
+  `per_limit` int DEFAULT 1 COMMENT '每人限领',
+  `start_time` datetime NOT NULL COMMENT '开始时间',
+  `end_time` datetime NOT NULL COMMENT '结束时间',
+  `joined_count` int DEFAULT 0 COMMENT '参与人次',
+  `description` varchar(1000) DEFAULT NULL COMMENT '活动说明',
+  `sort` int DEFAULT 0 COMMENT '排序',
+  `status` tinyint DEFAULT 0 COMMENT '0上架 1下架',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_time` (`start_time`,`end_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='营销活动';
+
+DROP TABLE IF EXISTS `gd_group_team`;
+CREATE TABLE `gd_group_team` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `team_no` varchar(40) NOT NULL COMMENT '团号',
+  `activity_id` bigint NOT NULL COMMENT '活动',
+  `leader_id` bigint NOT NULL COMMENT '团长',
+  `group_size` int NOT NULL COMMENT '成团人数',
+  `joined_count` int DEFAULT 0 COMMENT '已支付参团人数',
+  `status` tinyint DEFAULT 0 COMMENT '0拼团中 1已成团 2未成团',
+  `expire_time` datetime NOT NULL COMMENT '截止时间',
+  `success_time` datetime DEFAULT NULL COMMENT '成团时间',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_team_no` (`team_no`),
+  KEY `idx_activity` (`activity_id`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='拼团团队';
+
+DROP TABLE IF EXISTS `gd_article`;
+CREATE TABLE `gd_article` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `title` varchar(100) NOT NULL COMMENT '标题',
+  `category` tinyint NOT NULL COMMENT '分类',
+  `cover` varchar(255) DEFAULT NULL COMMENT '封面',
+  `summary` varchar(300) DEFAULT NULL COMMENT '摘要',
+  `content` text COMMENT '正文(## 小标题, - 列表)',
+  `author` varchar(50) DEFAULT NULL COMMENT '作者',
+  `course_id` bigint DEFAULT NULL COMMENT '关联认证课程',
+  `view_count` int DEFAULT 0 COMMENT '阅读数',
+  `recommend` tinyint DEFAULT 0 COMMENT '是否推荐',
+  `sort` int DEFAULT 0 COMMENT '排序',
+  `status` tinyint DEFAULT 0 COMMENT '0发布 1下线',
+  `create_by` varchar(64) DEFAULT NULL COMMENT '创建者',
+  `create_time` datetime DEFAULT NULL COMMENT '创建时间',
+  `update_by` varchar(64) DEFAULT NULL COMMENT '更新者',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_category` (`category`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='掼蛋学堂文章';
+
 INSERT INTO `sys_menu` (`id`,`parent_id`,`menu_name`,`menu_type`,`path`,`component`,`perms`,`icon`,`sort`,`visible`,`status`,`create_by`,`create_time`) VALUES
 (1,0,'工作台','M','/home',NULL,NULL,'House',1,0,0,'system',NOW()),
 (2,1,'数据概览','C','dashboard','dashboard/index','gd:dashboard:view','DataAnalysis',1,0,0,'system',NOW()),
@@ -1005,114 +1113,138 @@ INSERT INTO `sys_menu` (`id`,`parent_id`,`menu_name`,`menu_type`,`path`,`compone
 (136,132,'删除','F',NULL,NULL,'gd:courseSignup:remove',NULL,4,0,0,'system',NOW()),
 (137,132,'导出','F',NULL,NULL,'gd:courseSignup:export',NULL,5,0,0,'system',NOW()),
 (138,132,'导入','F',NULL,NULL,'gd:courseSignup:import',NULL,6,0,0,'system',NOW()),
-(139,99,'积分流水','C','pointLog','gd/pointLog/index','gd:pointLog:list','Coin',6,0,0,'system',NOW()),
-(140,139,'查询','F',NULL,NULL,'gd:pointLog:query',NULL,1,0,0,'system',NOW()),
-(141,139,'导出','F',NULL,NULL,'gd:pointLog:export',NULL,2,0,0,'system',NOW()),
-(142,99,'段位记录','C','rankLog','gd/rankLog/index','gd:rankLog:list','Histogram',7,0,0,'system',NOW()),
-(143,142,'查询','F',NULL,NULL,'gd:rankLog:query',NULL,1,0,0,'system',NOW()),
-(144,142,'导出','F',NULL,NULL,'gd:rankLog:export',NULL,2,0,0,'system',NOW()),
-(145,0,'营销管理','M','/marketing',NULL,NULL,'Present',6,0,0,'system',NOW()),
-(146,145,'轮播图','C','banner','gd/banner/index','gd:banner:list','Picture',1,0,0,'system',NOW()),
-(147,146,'查询','F',NULL,NULL,'gd:banner:query',NULL,1,0,0,'system',NOW()),
-(148,146,'新增','F',NULL,NULL,'gd:banner:add',NULL,2,0,0,'system',NOW()),
-(149,146,'修改','F',NULL,NULL,'gd:banner:edit',NULL,3,0,0,'system',NOW()),
-(150,146,'删除','F',NULL,NULL,'gd:banner:remove',NULL,4,0,0,'system',NOW()),
-(151,146,'导出','F',NULL,NULL,'gd:banner:export',NULL,5,0,0,'system',NOW()),
-(152,146,'导入','F',NULL,NULL,'gd:banner:import',NULL,6,0,0,'system',NOW()),
-(153,145,'优惠券模板','C','couponTemplate','gd/couponTemplate/index','gd:couponTemplate:list','Discount',2,0,0,'system',NOW()),
-(154,153,'查询','F',NULL,NULL,'gd:couponTemplate:query',NULL,1,0,0,'system',NOW()),
-(155,153,'新增','F',NULL,NULL,'gd:couponTemplate:add',NULL,2,0,0,'system',NOW()),
-(156,153,'修改','F',NULL,NULL,'gd:couponTemplate:edit',NULL,3,0,0,'system',NOW()),
-(157,153,'删除','F',NULL,NULL,'gd:couponTemplate:remove',NULL,4,0,0,'system',NOW()),
-(158,153,'导出','F',NULL,NULL,'gd:couponTemplate:export',NULL,5,0,0,'system',NOW()),
-(159,153,'导入','F',NULL,NULL,'gd:couponTemplate:import',NULL,6,0,0,'system',NOW()),
-(160,153,'发放','F',NULL,NULL,'gd:couponTemplate:issue',NULL,7,0,0,'system',NOW()),
-(161,145,'会员优惠券','C','memberCoupon','gd/memberCoupon/index','gd:memberCoupon:list','Ticket',3,0,0,'system',NOW()),
-(162,161,'查询','F',NULL,NULL,'gd:memberCoupon:query',NULL,1,0,0,'system',NOW()),
-(163,161,'修改','F',NULL,NULL,'gd:memberCoupon:edit',NULL,2,0,0,'system',NOW()),
-(164,161,'删除','F',NULL,NULL,'gd:memberCoupon:remove',NULL,3,0,0,'system',NOW()),
-(165,161,'导出','F',NULL,NULL,'gd:memberCoupon:export',NULL,4,0,0,'system',NOW()),
-(166,161,'核销','F',NULL,NULL,'gd:memberCoupon:verify',NULL,5,0,0,'system',NOW()),
-(167,145,'邀请记录','C','inviteRecord','gd/inviteRecord/index','gd:inviteRecord:list','Share',4,0,0,'system',NOW()),
-(168,167,'查询','F',NULL,NULL,'gd:inviteRecord:query',NULL,1,0,0,'system',NOW()),
-(169,167,'删除','F',NULL,NULL,'gd:inviteRecord:remove',NULL,2,0,0,'system',NOW()),
-(170,167,'导出','F',NULL,NULL,'gd:inviteRecord:export',NULL,3,0,0,'system',NOW()),
-(171,145,'裂变数据','C','fission','gd/fission/index','gd:inviteRecord:list','TrendCharts',5,0,0,'system',NOW()),
-(172,0,'系统管理','M','/system',NULL,NULL,'Setting',7,0,0,'system',NOW()),
-(173,172,'用户管理','C','user','system/user/index','system:user:list','User',1,0,0,'system',NOW()),
-(174,173,'查询','F',NULL,NULL,'system:user:query',NULL,1,0,0,'system',NOW()),
-(175,173,'新增','F',NULL,NULL,'system:user:add',NULL,2,0,0,'system',NOW()),
-(176,173,'修改','F',NULL,NULL,'system:user:edit',NULL,3,0,0,'system',NOW()),
-(177,173,'删除','F',NULL,NULL,'system:user:remove',NULL,4,0,0,'system',NOW()),
-(178,173,'导出','F',NULL,NULL,'system:user:export',NULL,5,0,0,'system',NOW()),
-(179,173,'导入','F',NULL,NULL,'system:user:import',NULL,6,0,0,'system',NOW()),
-(180,173,'重置密码','F',NULL,NULL,'system:user:resetPwd',NULL,7,0,0,'system',NOW()),
-(181,172,'角色管理','C','role','system/role/index','system:role:list','Avatar',2,0,0,'system',NOW()),
-(182,181,'查询','F',NULL,NULL,'system:role:query',NULL,1,0,0,'system',NOW()),
-(183,181,'新增','F',NULL,NULL,'system:role:add',NULL,2,0,0,'system',NOW()),
-(184,181,'修改','F',NULL,NULL,'system:role:edit',NULL,3,0,0,'system',NOW()),
-(185,181,'删除','F',NULL,NULL,'system:role:remove',NULL,4,0,0,'system',NOW()),
-(186,181,'导出','F',NULL,NULL,'system:role:export',NULL,5,0,0,'system',NOW()),
-(187,181,'导入','F',NULL,NULL,'system:role:import',NULL,6,0,0,'system',NOW()),
-(188,181,'分配权限','F',NULL,NULL,'system:role:auth',NULL,7,0,0,'system',NOW()),
-(189,172,'菜单权限','C','menu','system/menu/index','system:menu:list','Menu',3,0,0,'system',NOW()),
-(190,189,'查询','F',NULL,NULL,'system:menu:query',NULL,1,0,0,'system',NOW()),
-(191,189,'新增','F',NULL,NULL,'system:menu:add',NULL,2,0,0,'system',NOW()),
-(192,189,'修改','F',NULL,NULL,'system:menu:edit',NULL,3,0,0,'system',NOW()),
-(193,189,'删除','F',NULL,NULL,'system:menu:remove',NULL,4,0,0,'system',NOW()),
-(194,172,'字典管理','C','dict','system/dict/index','system:dict:list','Collection',4,0,0,'system',NOW()),
-(195,194,'查询','F',NULL,NULL,'system:dict:query',NULL,1,0,0,'system',NOW()),
-(196,194,'新增','F',NULL,NULL,'system:dict:add',NULL,2,0,0,'system',NOW()),
-(197,194,'修改','F',NULL,NULL,'system:dict:edit',NULL,3,0,0,'system',NOW()),
-(198,194,'删除','F',NULL,NULL,'system:dict:remove',NULL,4,0,0,'system',NOW()),
-(199,194,'导出','F',NULL,NULL,'system:dict:export',NULL,5,0,0,'system',NOW()),
-(200,194,'导入','F',NULL,NULL,'system:dict:import',NULL,6,0,0,'system',NOW()),
-(201,172,'参数配置','C','config','system/config/index','system:config:list','Tools',5,0,0,'system',NOW()),
-(202,201,'查询','F',NULL,NULL,'system:config:query',NULL,1,0,0,'system',NOW()),
-(203,201,'新增','F',NULL,NULL,'system:config:add',NULL,2,0,0,'system',NOW()),
-(204,201,'修改','F',NULL,NULL,'system:config:edit',NULL,3,0,0,'system',NOW()),
-(205,201,'删除','F',NULL,NULL,'system:config:remove',NULL,4,0,0,'system',NOW()),
-(206,201,'导出','F',NULL,NULL,'system:config:export',NULL,5,0,0,'system',NOW()),
-(207,201,'导入','F',NULL,NULL,'system:config:import',NULL,6,0,0,'system',NOW()),
-(208,172,'文件管理','C','file','system/file/index','system:file:list','Folder',6,0,0,'system',NOW()),
-(209,208,'查询','F',NULL,NULL,'system:file:query',NULL,1,0,0,'system',NOW()),
-(210,208,'删除','F',NULL,NULL,'system:file:remove',NULL,2,0,0,'system',NOW()),
-(211,208,'导出','F',NULL,NULL,'system:file:export',NULL,3,0,0,'system',NOW()),
-(212,0,'日志管理','M','/log',NULL,NULL,'Document',8,0,0,'system',NOW()),
-(213,212,'登录日志','C','login','log/login/index','log:login:list','Key',1,0,0,'system',NOW()),
-(214,213,'查询','F',NULL,NULL,'log:login:query',NULL,1,0,0,'system',NOW()),
-(215,213,'删除','F',NULL,NULL,'log:login:remove',NULL,2,0,0,'system',NOW()),
-(216,213,'导出','F',NULL,NULL,'log:login:export',NULL,3,0,0,'system',NOW()),
-(217,213,'清空','F',NULL,NULL,'log:login:clean',NULL,4,0,0,'system',NOW()),
-(218,212,'操作日志','C','oper','log/oper/index','log:oper:list','Edit',2,0,0,'system',NOW()),
-(219,218,'查询','F',NULL,NULL,'log:oper:query',NULL,1,0,0,'system',NOW()),
-(220,218,'删除','F',NULL,NULL,'log:oper:remove',NULL,2,0,0,'system',NOW()),
-(221,218,'导出','F',NULL,NULL,'log:oper:export',NULL,3,0,0,'system',NOW()),
-(222,218,'清空','F',NULL,NULL,'log:oper:clean',NULL,4,0,0,'system',NOW()),
-(223,212,'异常日志','C','error','log/error/index','log:error:list','Warning',3,0,0,'system',NOW()),
-(224,223,'查询','F',NULL,NULL,'log:error:query',NULL,1,0,0,'system',NOW()),
-(225,223,'处理','F',NULL,NULL,'log:error:edit',NULL,2,0,0,'system',NOW()),
-(226,223,'删除','F',NULL,NULL,'log:error:remove',NULL,3,0,0,'system',NOW()),
-(227,223,'导出','F',NULL,NULL,'log:error:export',NULL,4,0,0,'system',NOW()),
-(228,223,'清空','F',NULL,NULL,'log:error:clean',NULL,5,0,0,'system',NOW()),
-(229,0,'系统监控','M','/monitor',NULL,NULL,'Monitor',9,0,0,'system',NOW()),
-(230,229,'定时任务','C','job','monitor/job/index','monitor:job:list','Timer',1,0,0,'system',NOW()),
-(231,230,'查询','F',NULL,NULL,'monitor:job:query',NULL,1,0,0,'system',NOW()),
-(232,230,'新增','F',NULL,NULL,'monitor:job:add',NULL,2,0,0,'system',NOW()),
-(233,230,'修改','F',NULL,NULL,'monitor:job:edit',NULL,3,0,0,'system',NOW()),
-(234,230,'删除','F',NULL,NULL,'monitor:job:remove',NULL,4,0,0,'system',NOW()),
-(235,230,'导出','F',NULL,NULL,'monitor:job:export',NULL,5,0,0,'system',NOW()),
-(236,230,'导入','F',NULL,NULL,'monitor:job:import',NULL,6,0,0,'system',NOW()),
-(237,230,'启停/执行','F',NULL,NULL,'monitor:job:status',NULL,7,0,0,'system',NOW()),
-(238,229,'任务日志','C','jobLog','monitor/jobLog/index','monitor:jobLog:list','Tickets',2,0,0,'system',NOW()),
-(239,238,'查询','F',NULL,NULL,'monitor:jobLog:query',NULL,1,0,0,'system',NOW()),
-(240,238,'删除','F',NULL,NULL,'monitor:jobLog:remove',NULL,2,0,0,'system',NOW()),
-(241,238,'导出','F',NULL,NULL,'monitor:jobLog:export',NULL,3,0,0,'system',NOW()),
-(242,238,'清空','F',NULL,NULL,'monitor:jobLog:clean',NULL,4,0,0,'system',NOW()),
-(243,229,'服务监控','C','server','monitor/server/index','monitor:server:list','Odometer',3,0,0,'system',NOW()),
-(244,243,'恢复与演练','F',NULL,NULL,'monitor:server:recover',NULL,1,0,0,'system',NOW()),
-(245,229,'在线用户','C','online','monitor/online/index','monitor:online:list','Connection',4,0,0,'system',NOW()),
-(246,245,'强制下线','F',NULL,NULL,'monitor:online:forceLogout',NULL,1,0,0,'system',NOW());
+(139,99,'掼蛋学堂','C','article','gd/article/index','gd:article:list','Notebook',6,0,0,'system',NOW()),
+(140,139,'查询','F',NULL,NULL,'gd:article:query',NULL,1,0,0,'system',NOW()),
+(141,139,'新增','F',NULL,NULL,'gd:article:add',NULL,2,0,0,'system',NOW()),
+(142,139,'修改','F',NULL,NULL,'gd:article:edit',NULL,3,0,0,'system',NOW()),
+(143,139,'删除','F',NULL,NULL,'gd:article:remove',NULL,4,0,0,'system',NOW()),
+(144,139,'导出','F',NULL,NULL,'gd:article:export',NULL,5,0,0,'system',NOW()),
+(145,139,'导入','F',NULL,NULL,'gd:article:import',NULL,6,0,0,'system',NOW()),
+(146,99,'积分流水','C','pointLog','gd/pointLog/index','gd:pointLog:list','Coin',6,0,0,'system',NOW()),
+(147,146,'查询','F',NULL,NULL,'gd:pointLog:query',NULL,1,0,0,'system',NOW()),
+(148,146,'导出','F',NULL,NULL,'gd:pointLog:export',NULL,2,0,0,'system',NOW()),
+(149,99,'段位记录','C','rankLog','gd/rankLog/index','gd:rankLog:list','Histogram',7,0,0,'system',NOW()),
+(150,149,'查询','F',NULL,NULL,'gd:rankLog:query',NULL,1,0,0,'system',NOW()),
+(151,149,'导出','F',NULL,NULL,'gd:rankLog:export',NULL,2,0,0,'system',NOW()),
+(152,0,'营销管理','M','/marketing',NULL,NULL,'Present',6,0,0,'system',NOW()),
+(153,152,'轮播图','C','banner','gd/banner/index','gd:banner:list','Picture',1,0,0,'system',NOW()),
+(154,153,'查询','F',NULL,NULL,'gd:banner:query',NULL,1,0,0,'system',NOW()),
+(155,153,'新增','F',NULL,NULL,'gd:banner:add',NULL,2,0,0,'system',NOW()),
+(156,153,'修改','F',NULL,NULL,'gd:banner:edit',NULL,3,0,0,'system',NOW()),
+(157,153,'删除','F',NULL,NULL,'gd:banner:remove',NULL,4,0,0,'system',NOW()),
+(158,153,'导出','F',NULL,NULL,'gd:banner:export',NULL,5,0,0,'system',NOW()),
+(159,153,'导入','F',NULL,NULL,'gd:banner:import',NULL,6,0,0,'system',NOW()),
+(160,152,'优惠券模板','C','couponTemplate','gd/couponTemplate/index','gd:couponTemplate:list','Discount',2,0,0,'system',NOW()),
+(161,160,'查询','F',NULL,NULL,'gd:couponTemplate:query',NULL,1,0,0,'system',NOW()),
+(162,160,'新增','F',NULL,NULL,'gd:couponTemplate:add',NULL,2,0,0,'system',NOW()),
+(163,160,'修改','F',NULL,NULL,'gd:couponTemplate:edit',NULL,3,0,0,'system',NOW()),
+(164,160,'删除','F',NULL,NULL,'gd:couponTemplate:remove',NULL,4,0,0,'system',NOW()),
+(165,160,'导出','F',NULL,NULL,'gd:couponTemplate:export',NULL,5,0,0,'system',NOW()),
+(166,160,'导入','F',NULL,NULL,'gd:couponTemplate:import',NULL,6,0,0,'system',NOW()),
+(167,160,'发放','F',NULL,NULL,'gd:couponTemplate:issue',NULL,7,0,0,'system',NOW()),
+(168,152,'会员优惠券','C','memberCoupon','gd/memberCoupon/index','gd:memberCoupon:list','Ticket',3,0,0,'system',NOW()),
+(169,168,'查询','F',NULL,NULL,'gd:memberCoupon:query',NULL,1,0,0,'system',NOW()),
+(170,168,'修改','F',NULL,NULL,'gd:memberCoupon:edit',NULL,2,0,0,'system',NOW()),
+(171,168,'删除','F',NULL,NULL,'gd:memberCoupon:remove',NULL,3,0,0,'system',NOW()),
+(172,168,'导出','F',NULL,NULL,'gd:memberCoupon:export',NULL,4,0,0,'system',NOW()),
+(173,168,'核销','F',NULL,NULL,'gd:memberCoupon:verify',NULL,5,0,0,'system',NOW()),
+(174,152,'邀请记录','C','inviteRecord','gd/inviteRecord/index','gd:inviteRecord:list','Share',4,0,0,'system',NOW()),
+(175,174,'查询','F',NULL,NULL,'gd:inviteRecord:query',NULL,1,0,0,'system',NOW()),
+(176,174,'删除','F',NULL,NULL,'gd:inviteRecord:remove',NULL,2,0,0,'system',NOW()),
+(177,174,'导出','F',NULL,NULL,'gd:inviteRecord:export',NULL,3,0,0,'system',NOW()),
+(178,152,'裂变数据','C','fission','gd/fission/index','gd:inviteRecord:list','TrendCharts',5,0,0,'system',NOW()),
+(179,152,'营销活动','C','activity','gd/activity/index','gd:activity:list','Promotion',6,0,0,'system',NOW()),
+(180,179,'查询','F',NULL,NULL,'gd:activity:query',NULL,1,0,0,'system',NOW()),
+(181,179,'新增','F',NULL,NULL,'gd:activity:add',NULL,2,0,0,'system',NOW()),
+(182,179,'修改','F',NULL,NULL,'gd:activity:edit',NULL,3,0,0,'system',NOW()),
+(183,179,'删除','F',NULL,NULL,'gd:activity:remove',NULL,4,0,0,'system',NOW()),
+(184,179,'导出','F',NULL,NULL,'gd:activity:export',NULL,5,0,0,'system',NOW()),
+(185,179,'导入','F',NULL,NULL,'gd:activity:import',NULL,6,0,0,'system',NOW()),
+(186,152,'拼团记录','C','groupTeam','gd/groupTeam/index','gd:groupTeam:list','UserFilled',7,0,0,'system',NOW()),
+(187,186,'查询','F',NULL,NULL,'gd:groupTeam:query',NULL,1,0,0,'system',NOW()),
+(188,186,'导出','F',NULL,NULL,'gd:groupTeam:export',NULL,2,0,0,'system',NOW()),
+(189,152,'掼豆流水','C','beanLog','gd/beanLog/index','gd:beanLog:list','Coin',8,0,0,'system',NOW()),
+(190,189,'查询','F',NULL,NULL,'gd:beanLog:query',NULL,1,0,0,'system',NOW()),
+(191,189,'调整掼豆','F',NULL,NULL,'gd:beanLog:add',NULL,2,0,0,'system',NOW()),
+(192,189,'导出','F',NULL,NULL,'gd:beanLog:export',NULL,3,0,0,'system',NOW()),
+(193,152,'签到记录','C','signIn','gd/signIn/index','gd:signIn:list','Calendar',9,0,0,'system',NOW()),
+(194,193,'查询','F',NULL,NULL,'gd:signIn:query',NULL,1,0,0,'system',NOW()),
+(195,193,'导出','F',NULL,NULL,'gd:signIn:export',NULL,2,0,0,'system',NOW()),
+(196,0,'系统管理','M','/system',NULL,NULL,'Setting',7,0,0,'system',NOW()),
+(197,196,'用户管理','C','user','system/user/index','system:user:list','User',1,0,0,'system',NOW()),
+(198,197,'查询','F',NULL,NULL,'system:user:query',NULL,1,0,0,'system',NOW()),
+(199,197,'新增','F',NULL,NULL,'system:user:add',NULL,2,0,0,'system',NOW()),
+(200,197,'修改','F',NULL,NULL,'system:user:edit',NULL,3,0,0,'system',NOW()),
+(201,197,'删除','F',NULL,NULL,'system:user:remove',NULL,4,0,0,'system',NOW()),
+(202,197,'导出','F',NULL,NULL,'system:user:export',NULL,5,0,0,'system',NOW()),
+(203,197,'导入','F',NULL,NULL,'system:user:import',NULL,6,0,0,'system',NOW()),
+(204,197,'重置密码','F',NULL,NULL,'system:user:resetPwd',NULL,7,0,0,'system',NOW()),
+(205,196,'角色管理','C','role','system/role/index','system:role:list','Avatar',2,0,0,'system',NOW()),
+(206,205,'查询','F',NULL,NULL,'system:role:query',NULL,1,0,0,'system',NOW()),
+(207,205,'新增','F',NULL,NULL,'system:role:add',NULL,2,0,0,'system',NOW()),
+(208,205,'修改','F',NULL,NULL,'system:role:edit',NULL,3,0,0,'system',NOW()),
+(209,205,'删除','F',NULL,NULL,'system:role:remove',NULL,4,0,0,'system',NOW()),
+(210,205,'导出','F',NULL,NULL,'system:role:export',NULL,5,0,0,'system',NOW()),
+(211,205,'导入','F',NULL,NULL,'system:role:import',NULL,6,0,0,'system',NOW()),
+(212,205,'分配权限','F',NULL,NULL,'system:role:auth',NULL,7,0,0,'system',NOW()),
+(213,196,'菜单权限','C','menu','system/menu/index','system:menu:list','Menu',3,0,0,'system',NOW()),
+(214,213,'查询','F',NULL,NULL,'system:menu:query',NULL,1,0,0,'system',NOW()),
+(215,213,'新增','F',NULL,NULL,'system:menu:add',NULL,2,0,0,'system',NOW()),
+(216,213,'修改','F',NULL,NULL,'system:menu:edit',NULL,3,0,0,'system',NOW()),
+(217,213,'删除','F',NULL,NULL,'system:menu:remove',NULL,4,0,0,'system',NOW()),
+(218,196,'字典管理','C','dict','system/dict/index','system:dict:list','Collection',4,0,0,'system',NOW()),
+(219,218,'查询','F',NULL,NULL,'system:dict:query',NULL,1,0,0,'system',NOW()),
+(220,218,'新增','F',NULL,NULL,'system:dict:add',NULL,2,0,0,'system',NOW()),
+(221,218,'修改','F',NULL,NULL,'system:dict:edit',NULL,3,0,0,'system',NOW()),
+(222,218,'删除','F',NULL,NULL,'system:dict:remove',NULL,4,0,0,'system',NOW()),
+(223,218,'导出','F',NULL,NULL,'system:dict:export',NULL,5,0,0,'system',NOW()),
+(224,218,'导入','F',NULL,NULL,'system:dict:import',NULL,6,0,0,'system',NOW()),
+(225,196,'参数配置','C','config','system/config/index','system:config:list','Tools',5,0,0,'system',NOW()),
+(226,225,'查询','F',NULL,NULL,'system:config:query',NULL,1,0,0,'system',NOW()),
+(227,225,'新增','F',NULL,NULL,'system:config:add',NULL,2,0,0,'system',NOW()),
+(228,225,'修改','F',NULL,NULL,'system:config:edit',NULL,3,0,0,'system',NOW()),
+(229,225,'删除','F',NULL,NULL,'system:config:remove',NULL,4,0,0,'system',NOW()),
+(230,225,'导出','F',NULL,NULL,'system:config:export',NULL,5,0,0,'system',NOW()),
+(231,225,'导入','F',NULL,NULL,'system:config:import',NULL,6,0,0,'system',NOW()),
+(232,196,'文件管理','C','file','system/file/index','system:file:list','Folder',6,0,0,'system',NOW()),
+(233,232,'查询','F',NULL,NULL,'system:file:query',NULL,1,0,0,'system',NOW()),
+(234,232,'删除','F',NULL,NULL,'system:file:remove',NULL,2,0,0,'system',NOW()),
+(235,232,'导出','F',NULL,NULL,'system:file:export',NULL,3,0,0,'system',NOW()),
+(236,0,'日志管理','M','/log',NULL,NULL,'Document',8,0,0,'system',NOW()),
+(237,236,'登录日志','C','login','log/login/index','log:login:list','Key',1,0,0,'system',NOW()),
+(238,237,'查询','F',NULL,NULL,'log:login:query',NULL,1,0,0,'system',NOW()),
+(239,237,'删除','F',NULL,NULL,'log:login:remove',NULL,2,0,0,'system',NOW()),
+(240,237,'导出','F',NULL,NULL,'log:login:export',NULL,3,0,0,'system',NOW()),
+(241,237,'清空','F',NULL,NULL,'log:login:clean',NULL,4,0,0,'system',NOW()),
+(242,236,'操作日志','C','oper','log/oper/index','log:oper:list','Edit',2,0,0,'system',NOW()),
+(243,242,'查询','F',NULL,NULL,'log:oper:query',NULL,1,0,0,'system',NOW()),
+(244,242,'删除','F',NULL,NULL,'log:oper:remove',NULL,2,0,0,'system',NOW()),
+(245,242,'导出','F',NULL,NULL,'log:oper:export',NULL,3,0,0,'system',NOW()),
+(246,242,'清空','F',NULL,NULL,'log:oper:clean',NULL,4,0,0,'system',NOW()),
+(247,236,'异常日志','C','error','log/error/index','log:error:list','Warning',3,0,0,'system',NOW()),
+(248,247,'查询','F',NULL,NULL,'log:error:query',NULL,1,0,0,'system',NOW()),
+(249,247,'处理','F',NULL,NULL,'log:error:edit',NULL,2,0,0,'system',NOW()),
+(250,247,'删除','F',NULL,NULL,'log:error:remove',NULL,3,0,0,'system',NOW()),
+(251,247,'导出','F',NULL,NULL,'log:error:export',NULL,4,0,0,'system',NOW()),
+(252,247,'清空','F',NULL,NULL,'log:error:clean',NULL,5,0,0,'system',NOW()),
+(253,0,'系统监控','M','/monitor',NULL,NULL,'Monitor',9,0,0,'system',NOW()),
+(254,253,'定时任务','C','job','monitor/job/index','monitor:job:list','Timer',1,0,0,'system',NOW()),
+(255,254,'查询','F',NULL,NULL,'monitor:job:query',NULL,1,0,0,'system',NOW()),
+(256,254,'新增','F',NULL,NULL,'monitor:job:add',NULL,2,0,0,'system',NOW()),
+(257,254,'修改','F',NULL,NULL,'monitor:job:edit',NULL,3,0,0,'system',NOW()),
+(258,254,'删除','F',NULL,NULL,'monitor:job:remove',NULL,4,0,0,'system',NOW()),
+(259,254,'导出','F',NULL,NULL,'monitor:job:export',NULL,5,0,0,'system',NOW()),
+(260,254,'导入','F',NULL,NULL,'monitor:job:import',NULL,6,0,0,'system',NOW()),
+(261,254,'启停/执行','F',NULL,NULL,'monitor:job:status',NULL,7,0,0,'system',NOW()),
+(262,253,'任务日志','C','jobLog','monitor/jobLog/index','monitor:jobLog:list','Tickets',2,0,0,'system',NOW()),
+(263,262,'查询','F',NULL,NULL,'monitor:jobLog:query',NULL,1,0,0,'system',NOW()),
+(264,262,'删除','F',NULL,NULL,'monitor:jobLog:remove',NULL,2,0,0,'system',NOW()),
+(265,262,'导出','F',NULL,NULL,'monitor:jobLog:export',NULL,3,0,0,'system',NOW()),
+(266,262,'清空','F',NULL,NULL,'monitor:jobLog:clean',NULL,4,0,0,'system',NOW()),
+(267,253,'服务监控','C','server','monitor/server/index','monitor:server:list','Odometer',3,0,0,'system',NOW()),
+(268,267,'恢复与演练','F',NULL,NULL,'monitor:server:recover',NULL,1,0,0,'system',NOW()),
+(269,253,'在线用户','C','online','monitor/online/index','monitor:online:list','Connection',4,0,0,'system',NOW()),
+(270,269,'强制下线','F',NULL,NULL,'monitor:online:forceLogout',NULL,1,0,0,'system',NOW());
 
 INSERT INTO `sys_role_menu` (`role_id`,`menu_id`) VALUES
 (2,1),
@@ -1286,6 +1418,30 @@ INSERT INTO `sys_role_menu` (`role_id`,`menu_id`) VALUES
 (2,169),
 (2,170),
 (2,171),
+(2,172),
+(2,173),
+(2,174),
+(2,175),
+(2,176),
+(2,177),
+(2,178),
+(2,179),
+(2,180),
+(2,181),
+(2,182),
+(2,183),
+(2,184),
+(2,185),
+(2,186),
+(2,187),
+(2,188),
+(2,189),
+(2,190),
+(2,191),
+(2,192),
+(2,193),
+(2,194),
+(2,195),
 (3,1),
 (3,2),
 (3,3),
@@ -1357,24 +1513,39 @@ INSERT INTO `sys_role_menu` (`role_id`,`menu_id`) VALUES
 (3,137),
 (3,139),
 (3,140),
-(3,141),
-(3,142),
-(3,143),
 (3,144),
-(3,145),
 (3,146),
 (3,147),
+(3,148),
+(3,149),
+(3,150),
 (3,151),
+(3,152),
 (3,153),
 (3,154),
 (3,158),
+(3,160),
 (3,161),
-(3,162),
 (3,165),
-(3,167),
 (3,168),
-(3,170),
-(3,171),
+(3,169),
+(3,172),
+(3,174),
+(3,175),
+(3,177),
+(3,178),
+(3,179),
+(3,180),
+(3,184),
+(3,186),
+(3,187),
+(3,188),
+(3,189),
+(3,190),
+(3,192),
+(3,193),
+(3,194),
+(3,195),
 (4,3),
 (4,20),
 (4,21),
@@ -1457,7 +1628,12 @@ INSERT INTO `sys_dict_type` (`id`,`dict_name`,`dict_type`,`status`,`remark`,`cre
 (45,'搭档状态','gd_partner_status',0,'搭档状态列表','system',NOW()),
 (46,'评价标签','gd_review_tag',0,'评价标签列表','system',NOW()),
 (47,'牌桌类型','gd_table_type',0,'牌桌类型列表','system',NOW()),
-(48,'预约状态','gd_booking_status',0,'预约状态列表','system',NOW());
+(48,'预约状态','gd_booking_status',0,'预约状态列表','system',NOW()),
+(49,'掼豆来源','gd_bean_source',0,'掼豆来源列表','system',NOW()),
+(50,'活动类型','gd_activity_type',0,'活动类型列表','system',NOW()),
+(51,'拼团状态','gd_group_status',0,'拼团状态列表','system',NOW()),
+(52,'学堂分类','gd_article_category',0,'学堂分类列表','system',NOW()),
+(53,'文章状态','gd_article_status',0,'文章状态列表','system',NOW());
 
 INSERT INTO `sys_dict_data` (`dict_type`,`dict_label`,`dict_value`,`tag_type`,`sort`,`status`,`create_by`,`create_time`) VALUES
 ('sys_user_gender','未知','0','info',1,0,'system',NOW()),
@@ -1520,6 +1696,7 @@ INSERT INTO `sys_dict_data` (`dict_type`,`dict_label`,`dict_value`,`tag_type`,`s
 ('gd_msg_type','优惠券','5','danger',5,0,'system',NOW()),
 ('gd_msg_type','核销通知','6','primary',6,0,'system',NOW()),
 ('gd_msg_type','牌友动态','7','success',7,0,'system',NOW()),
+('gd_msg_type','活动通知','8','danger',8,0,'system',NOW()),
 ('gd_wx_status','不推送','0','info',1,0,'system',NOW()),
 ('gd_wx_status','已推送','1','success',2,0,'system',NOW()),
 ('gd_wx_status','推送失败','2','danger',3,0,'system',NOW()),
@@ -1572,9 +1749,13 @@ INSERT INTO `sys_dict_data` (`dict_type`,`dict_label`,`dict_value`,`tag_type`,`s
 ('gd_issue_scene','邀请奖励-被邀请人','2','success',2,0,'system',NOW()),
 ('gd_issue_scene','新人注册','3','warning',3,0,'system',NOW()),
 ('gd_issue_scene','手动发放','4','info',4,0,'system',NOW()),
+('gd_issue_scene','掼豆兑换','5','success',5,0,'system',NOW()),
+('gd_issue_scene','限时活动','6','danger',6,0,'system',NOW()),
 ('gd_coupon_source','邀请奖励','1','primary',1,0,'system',NOW()),
 ('gd_coupon_source','注册赠送','2','success',2,0,'system',NOW()),
 ('gd_coupon_source','后台发放','3','warning',3,0,'system',NOW()),
+('gd_coupon_source','掼豆兑换','4','primary',4,0,'system',NOW()),
+('gd_coupon_source','活动领取','5','danger',5,0,'system',NOW()),
 ('gd_coupon_status','未使用','0','success',1,0,'system',NOW()),
 ('gd_coupon_status','已使用','1','info',2,0,'system',NOW()),
 ('gd_coupon_status','已过期','2','warning',3,0,'system',NOW()),
@@ -1626,7 +1807,23 @@ INSERT INTO `sys_dict_data` (`dict_type`,`dict_label`,`dict_value`,`tag_type`,`s
 ('gd_booking_status','待到店','0','warning',1,0,'system',NOW()),
 ('gd_booking_status','已到店','1','success',2,0,'system',NOW()),
 ('gd_booking_status','已取消','2','info',3,0,'system',NOW()),
-('gd_booking_status','已过期','3','danger',4,0,'system',NOW());
+('gd_booking_status','已过期','3','danger',4,0,'system',NOW()),
+('gd_bean_source','每日签到','1','success',1,0,'system',NOW()),
+('gd_bean_source','完成任务','2','primary',2,0,'system',NOW()),
+('gd_bean_source','兑换优惠券','3','warning',3,0,'system',NOW()),
+('gd_bean_source','后台调整','4','info',4,0,'system',NOW()),
+('gd_bean_source','回退','5','danger',5,0,'system',NOW()),
+('gd_activity_type','拼团开卡','1','danger',1,0,'system',NOW()),
+('gd_activity_type','限时领券','2','warning',2,0,'system',NOW()),
+('gd_group_status','拼团中','0','warning',1,0,'system',NOW()),
+('gd_group_status','已成团','1','success',2,0,'system',NOW()),
+('gd_group_status','未成团','2','info',3,0,'system',NOW()),
+('gd_article_category','规则入门','1','success',1,0,'system',NOW()),
+('gd_article_category','技巧进阶','2','primary',2,0,'system',NOW()),
+('gd_article_category','赛事解读','3','warning',3,0,'system',NOW()),
+('gd_article_category','裁判知识','4','danger',4,0,'system',NOW()),
+('gd_article_status','发布','0','success',1,0,'system',NOW()),
+('gd_article_status','下线','1','info',2,0,'system',NOW());
 
 INSERT INTO `sys_config` (`config_name`,`config_key`,`config_value`,`config_type`,`config_group`,`remark`,`create_by`,`create_time`) VALUES
 ('系统名称','sys.app.name','掼蛋小程序管理平台',1,'系统','显示在登录页与左上角','system',NOW()),
@@ -1667,7 +1864,20 @@ INSERT INTO `sys_config` (`config_name`,`config_key`,`config_value`,`config_type
 ('积分自动晋级','gd.rank.autoUpgrade','1',1,'段位','1 开启：赛事成绩、约局战绩使积分达到门槛时自动晋级（只升不降）','system',NOW()),
 ('段位积分门槛','gd.rank.thresholds','0,100,300,600,1000,1600,2400,3500',1,'段位','依次为新手→宗师 8 个段位的最低积分，逗号分隔','system',NOW()),
 ('附近开局时间窗(小时)','gd.recommend.nearbyHours','24',1,'推荐','首页“附近即将开局”展示多少小时内开局的约局','system',NOW()),
-('关注人数上限','gd.follow.max','500',1,'牌友','每位会员最多关注的人数','system',NOW());
+('关注人数上限','gd.follow.max','500',1,'牌友','每位会员最多关注的人数','system',NOW()),
+('每日签到掼豆','gd.bean.sign','5',1,'掼豆','每日签到获得的掼豆；掼豆与段位积分相互独立，只能兑换优惠券','system',NOW()),
+('连签周期奖励','gd.bean.signBonus','20',1,'掼豆','连续签到满一个周期当天额外奖励','system',NOW()),
+('连签周期(天)','gd.bean.signCycle','7',1,'掼豆','连续签到周期天数','system',NOW()),
+('任务-完成约局','gd.bean.task.MATCH','10',1,'掼豆','满员约局结束且到场，每局奖励掼豆','system',NOW()),
+('任务-完成约局每日上限','gd.bean.limit.MATCH','2',1,'掼豆','0 表示不限','system',NOW()),
+('任务-评价牌友','gd.bean.task.REVIEW','3',1,'掼豆','局后评价牌友，每条奖励掼豆','system',NOW()),
+('任务-评价牌友每日上限','gd.bean.limit.REVIEW','3',1,'掼豆',NULL,'system',NOW()),
+('任务-学堂阅读','gd.bean.task.READ','2',1,'掼豆','读完一篇掼蛋学堂文章奖励掼豆','system',NOW()),
+('任务-学堂阅读每日上限','gd.bean.limit.READ','3',1,'掼豆',NULL,'system',NOW()),
+('任务-报名赛事','gd.bean.task.EVENT','10',1,'掼豆','每个赛事首次报名奖励一次','system',NOW()),
+('每月兑换上限','gd.bean.exchangeMonthly','2',1,'掼豆','每人每月最多用掼豆兑换优惠券的次数','system',NOW()),
+('续费提醒剩余次数','gd.card.remindTimes','2',1,'续费提醒','会员卡剩余次数小于等于该值时提醒一次','system',NOW()),
+('续费提醒提前天数','gd.card.remindDays','7',1,'续费提醒','会员卡距到期不足该天数时提醒一次','system',NOW());
 
 INSERT INTO `sys_service_monitor` (`service_code`,`service_name`,`endpoint`,`status`,`auto_recover`,`sort`,`create_by`,`create_time`) VALUES
 ('MYSQL','MySQL 数据库','JDBC 连接池（HikariCP）','UP',1,1,'system',NOW()),
@@ -1682,7 +1892,8 @@ INSERT INTO `sys_job` (`job_name`,`job_group`,`invoke_target`,`cron_expression`,
 ('过期日志清理',1,'sysTask.cleanLogs()','0 30 3 * * ?',0,0,'每天03:30清理数据库过期日志','system',NOW()),
 ('服务健康检查',1,'sysTask.healthCheck()','0 */1 * * * ?',0,0,'每分钟检查MySQL/Redis/MinIO/调度器，异常自动恢复','system',NOW()),
 ('业务状态流转',2,'gdTask.refreshStatus()','0 */5 * * * ?',0,0,'约局、赛事、课程状态自动流转','system',NOW()),
-('卡券过期处理',2,'gdTask.expire()','0 */10 * * * ?',0,0,'会员卡/优惠券过期、超时订单关闭','system',NOW());
+('卡券过期处理',2,'gdTask.expire()','0 */10 * * * ?',0,0,'会员卡/优惠券过期、超时订单关闭、拼团超时退款','system',NOW()),
+('会员卡续费提醒',2,'gdTask.remind()','0 0 10 * * ?',0,0,'每天10:00提醒次数不足/即将到期的会员卡（每张卡各提醒一次）','system',NOW());
 
 INSERT INTO `gd_base` (`id`,`name`,`cover`,`city`,`address`,`longitude`,`latitude`,`contact`,`phone`,`business_hours`,`table_count`,`intro`,`owner_id`,`status`,`recommend`,`source`,`sort`,`create_by`,`create_time`) VALUES
 (1,'南京新街口掼蛋竞技馆','/api/files/seed/base1.png','南京市','秦淮区中山南路 88 号 5 楼',118.784011,32.040973,'张经理','025-86661234','10:00-23:00',24,'南京新街口掼蛋竞技馆，环境舒适，配备专业自动洗牌桌，提供茶水服务，定期举办会员积分赛。',1,0,1,0,1,'admin',DATE_ADD(NOW(), INTERVAL -5184000 SECOND)),
@@ -2169,5 +2380,255 @@ INSERT INTO `gd_event_table` (`event_id`,`round_no`,`table_no`,`side_a`,`side_b`
 (5,1,2,'25','26',7,17,0,2,'[{"w":"B","t":1},{"w":"B","t":2},{"w":"A","t":3},{"w":"B","t":3}]',2,30,'A',DATE_ADD(NOW(), INTERVAL -3600 SECOND),17,DATE_ADD(NOW(), INTERVAL -3420 SECOND),NULL,'system',DATE_ADD(NOW(), INTERVAL -7200 SECOND)),
 (5,1,3,'27','29',14,10,2,0,'[{"w":"A","t":2},{"w":"A","t":2},{"w":"B","t":1},{"w":"A","t":3}]',1,27,'A',DATE_ADD(NOW(), INTERVAL -600 SECOND),NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -7200 SECOND)),
 (5,1,4,'30','28',NULL,NULL,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -7200 SECOND));
+
+INSERT INTO `gd_article` (`id`,`title`,`category`,`course_id`,`author`,`summary`,`content`,`recommend`,`sort`,`view_count`,`cover`,`status`,`create_by`,`create_time`) VALUES
+(1,'三分钟看懂掼蛋：牌具、座位与胜负',1,1,'王教练','掼蛋用两副牌四人对抗，对家为搭档。弄清座位、级牌和升级方式，就能上桌了。','## 牌具与座位
+- 使用两副完整扑克牌，共 108 张（含 4 张王）。
+- 四人参与，相对而坐的两人为一队，搭档配合是掼蛋的灵魂。
+- 每人 27 张牌，首局从 2 打起，打几就以几为“级牌”。
+
+## 级牌与逢人配
+- 当前打几级，该点数的牌就是级牌，大小仅次于大小王。
+- 红桃级牌称为“逢人配”，可以替代除大小王以外的任意牌，组成顺子、炸弹等牌型。
+
+## 一局的胜负
+- 先出完牌的为头游，依次为二游、三游、末游。
+- 头游与二游同队（双上）：本队升 3 级；头游与三游同队：升 2 级；头游与末游同队：升 1 级。
+- 率先打过 A 的队伍获胜。打 A 时需要本队拿到头游且搭档不是末游，才算过 A。
+
+## 小提示
+新手先把“谁是搭档、现在打几、红桃级牌能当什么”这三件事记牢，再去琢磨牌型。',1,1,320,NULL,0,'admin',DATE_ADD(NOW(), INTERVAL -2419200 SECOND)),
+(2,'掼蛋全部牌型与大小一图看懂',1,1,'王教练','单张、对子、三带二、顺子、钢板、木板和炸弹，掌握牌型大小是出牌的基础。','## 常规牌型
+- 单张、对子、三张（三同张）。
+- 三带二：三张相同点数带一对。
+- 顺子：5 张连续单牌，例如 3-4-5-6-7，最大到 10-J-Q-K-A。
+- 三连对（木板）：3 个连续对子，例如 445566。
+- 二连三（钢板）：2 个连续的三张，例如 777888。
+
+## 炸弹
+- 4 张及以上相同点数即为炸弹，张数越多越大。
+- 同花顺：5 张同花色连续牌，比 5 张炸大、比 6 张炸小。
+- 四大天王（两大王两小王）为最大牌型，任何牌都管不住。
+
+## 大小顺序
+大小王 > 级牌 > A > K > … > 2（级牌位置随打的级数变化）。
+炸弹顺序：4 炸 < 5 炸 < 同花顺 < 6 炸 < 7 炸 < 8 炸 < 四大天王。
+
+## 跟牌规则
+除炸弹外，只能用同牌型、同张数且更大的牌管上；炸弹可以管任何非炸弹牌型。',1,2,268,NULL,0,'admin',DATE_ADD(NOW(), INTERVAL -2246400 SECOND)),
+(3,'进贡与还贡：新手最容易搞错的环节',1,1,'王教练','上一局的末游要向头游进贡，双下要两人进贡。手握两张大王可以抗贡。','## 什么时候进贡
+- 从第二局开始，上一局的末游要把手中最大的一张牌（红桃级牌除外）进贡给头游。
+- 如果上一局是“双下”（一队包揽三游和末游），两人都要进贡，大的给头游，小的给二游。
+
+## 还贡
+- 收到贡牌的一方，要还一张不大于 10 的牌给进贡者。
+- 还贡后由进贡者先出牌；双下时由进贡大牌的一方先出。
+
+## 抗贡
+- 需要进贡的一方如果持有两张大王（双下时两人合计两张也算），可以抗贡，不用进贡。
+- 抗贡后由上一局头游先出牌。
+
+## 常见误区
+- 红桃级牌不算“最大牌”，不用拿去进贡。
+- 还贡的牌不能大于 10，挑一张对自己没用的小牌即可。',1,3,196,NULL,0,'admin',DATE_ADD(NOW(), INTERVAL -2073600 SECOND)),
+(4,'记牌的三个层次：从记王到记炸弹',2,2,'李老师','记牌不必记全部 108 张，先记大小王和级牌，再记各点数剩余张数，逐步提高。','## 第一层：记关键牌
+大小王和级牌一共 12 张（4 张王 + 8 张级牌），先把它们的去向记住，就能判断场上还有没有更大的单张和对子。
+
+## 第二层：记炸弹可能
+关注每个点数已经出了几张。一个点数出到 5 张以上，场上就不可能再有该点数的 4 炸了，可以放心出这一档的牌。
+
+## 第三层：记对手的牌型偏好
+- 对手长时间不接顺子，说明可能缺连牌。
+- 对手主动拆对出单，往往是在保炸弹。
+
+## 练习方法
+每局结束后，回想对手最后剩下的牌和自己的判断是否一致。坚持复盘一周，记牌速度会明显提高。',1,4,412,NULL,0,'admin',DATE_ADD(NOW(), INTERVAL -1900800 SECOND)),
+(5,'搭档配合：读懂对家的出牌信号',2,2,'李老师','掼蛋是团队游戏。顶牌、让牌、送牌都是信号，读懂搭档比打好自己的牌更重要。','## 顶牌
+上家出小牌、下家（对手）跟牌时，用较大的牌顶住，避免对手顺利走牌，也给搭档留出空间。
+
+## 让牌
+搭档出牌后，如果自己的牌接上去收益不大，就选择不出，让搭档继续控制出牌权。
+
+## 送牌
+搭档手里牌少、需要特定牌型时，主动出该牌型的小牌，帮搭档走完。例如搭档剩一对，就送一个小对子。
+
+## 常见信号
+- 首出单张小牌：通常表示单张多、希望搭档接手。
+- 搭档出炸弹：往往是要抢出牌权，下一手很可能需要你配合。
+
+## 一句话
+宁可自己当三游，也要保搭档拿头游，这才是双上的思路。',1,5,357,NULL,0,'admin',DATE_ADD(NOW(), INTERVAL -1728000 SECOND)),
+(6,'残局处理：剩 10 张牌时怎么算',2,2,'李老师','残局阶段要先算清手数，留好炸弹和大牌，决定是自己冲头游还是保搭档。','## 先数手数
+把剩余的牌拆成最少的出牌次数（手数）。手数越少越容易走完，比如 33 + 456789 + 炸弹，只需要三手。
+
+## 炸弹留到最后
+残局里炸弹的价值最高。除非能直接锁定头游或阻止对手走完，否则不要轻易使用。
+
+## 判断谁来冲
+- 自己手数比搭档少，就主动出牌冲头游。
+- 搭档明显更快，就留大牌帮忙压制对手，给搭档送牌。
+
+## 防守对手
+对手剩一张牌时，尽量不要出单张；剩一对时尽量不出对子，用其他牌型抢出牌权。',0,6,145,NULL,0,'admin',DATE_ADD(NOW(), INTERVAL -1555200 SECOND)),
+(7,'掼蛋竞赛中的瑞士移位与积分计算',3,NULL,'赛事组','正式比赛常用瑞士移位制按积分编排对阵，本文介绍场分、级差分与排名规则。','## 瑞士移位制
+- 第一轮随机或按种子编排，之后每轮按当前积分相近的选手（队伍）对阵。
+- 同一对手原则上不重复相遇，保证比赛公平。
+
+## 积分怎么算
+- 每局按升级结果记分，一轮比赛由若干局组成。
+- 一轮结束后，赢方获得场分（例如胜 2 分、平 1 分、负 0 分），级差作为小分。
+
+## 排名
+按场分排序，场分相同时依次比较级差分、对手分，再相同则比较直接对阵结果。
+
+## 在本平台查看
+赛事详情页可以查看每轮对阵桌号和实时排名，裁判确认比分后积分自动更新。',0,7,233,NULL,0,'admin',DATE_ADD(NOW(), INTERVAL -1382400 SECOND)),
+(8,'裁判员入门：执裁流程与常见判罚',4,3,'省掼蛋协会','裁判负责核对牌数、监督进贡还贡并处理违规。了解执裁流程是报考裁判认证的第一步。','## 执裁流程
+- 赛前：检查牌具完整（108 张），核对参赛选手和座位。
+- 发牌后：确认每人 27 张牌，处理发错牌的情况。
+- 对局中：监督进贡、还贡和出牌顺序，记录每局升级结果。
+- 赛后：与选手确认比分并签字，及时录入系统。
+
+## 常见判罚
+- 出错牌型、错过出牌顺序：按规程警告或收回。
+- 对家之间以言语、手势传递信息：属于违规，视情节警告或判负。
+- 超时出牌：按比赛规程提醒，累计可判罚。
+
+## 心态
+裁判要做到公平、冷静、耐心，所有判罚都依据竞赛规则，并向选手说明理由。
+
+## 认证课程
+完成学习并通过考核，可获得掼蛋裁判员资格证书，参与平台赛事执裁。',1,8,128,NULL,0,'admin',DATE_ADD(NOW(), INTERVAL -1209600 SECOND));
+
+INSERT INTO `gd_coupon_template` (`id`,`name`,`coupon_type`,`free_times`,`valid_days`,`issue_scene`,`total_count`,`issued_count`,`base_id`,`bean_price`,`description`,`status`,`create_by`,`create_time`) VALUES
+(5,'掼豆兑换畅玩券',1,1,30,5,-1,2,NULL,100,'使用 100 掼豆兑换，全部合作基地通用 1 次免费畅玩',0,'admin',NOW()),
+(6,'双十二限时畅玩券',1,1,15,6,500,6,NULL,0,'双十二限时活动领取，全部合作基地通用 1 次免费畅玩',0,'admin',NOW());
+
+INSERT INTO `gd_activity` (`id`,`name`,`activity_type`,`card_type_id`,`group_size`,`group_price`,`group_hours`,`coupon_template_id`,`per_limit`,`start_time`,`end_time`,`joined_count`,`description`,`sort`,`status`,`create_by`,`create_time`) VALUES
+(1,'三人拼团·211元畅玩卡',1,2,3,168.0,24,NULL,1,DATE_ADD(NOW(), INTERVAL -432000 SECOND),DATE_ADD(NOW(), INTERVAL 1728000 SECOND),3,'3 人成团即享 168 元开通 211元畅玩卡（6 次 / 90 天）。24 小时内未成团自动全额退款。会员卡仅限场地使用，不可提现、转赠。',1,0,'admin',DATE_ADD(NOW(), INTERVAL -518400 SECOND)),
+(2,'双人拼团·985元尊享卡',1,1,2,888.0,48,NULL,1,DATE_ADD(NOW(), INTERVAL -259200 SECOND),DATE_ADD(NOW(), INTERVAL 2160000 SECOND),0,'2 人成团即享 888 元开通 985元尊享卡（30 次 / 365 天）。48 小时内未成团自动全额退款。',2,0,'admin',DATE_ADD(NOW(), INTERVAL -345600 SECOND)),
+(3,'双十二限时领券',2,NULL,NULL,NULL,NULL,6,1,DATE_ADD(NOW(), INTERVAL -86400 SECOND),DATE_ADD(NOW(), INTERVAL 1123200 SECOND),6,'活动期间每人限领 1 张免费畅玩券，数量有限，领完即止。',3,0,'admin',DATE_ADD(NOW(), INTERVAL -172800 SECOND)),
+(4,'新街口开业体验周',2,NULL,NULL,NULL,NULL,4,1,DATE_ADD(NOW(), INTERVAL -2592000 SECOND),DATE_ADD(NOW(), INTERVAL -1382400 SECOND),0,'开业体验周限时领券活动，已结束。',4,0,'admin',DATE_ADD(NOW(), INTERVAL -2678400 SECOND));
+
+INSERT INTO `gd_group_team` (`id`,`team_no`,`activity_id`,`leader_id`,`group_size`,`joined_count`,`status`,`expire_time`,`success_time`,`create_by`,`create_time`) VALUES
+(1,'T20261129040001',1,5,3,2,0,DATE_ADD(NOW(), INTERVAL 64800 SECOND),NULL,'system',DATE_ADD(NOW(), INTERVAL -21600 SECOND)),
+(2,'T20261127050002',1,7,3,3,1,DATE_ADD(NOW(), INTERVAL -104400 SECOND),DATE_ADD(NOW(), INTERVAL -158400 SECOND),'system',DATE_ADD(NOW(), INTERVAL -190800 SECOND)),
+(3,'T20261124100003',2,10,2,1,2,DATE_ADD(NOW(), INTERVAL -259200 SECOND),NULL,'system',DATE_ADD(NOW(), INTERVAL -432000 SECOND));
+
+INSERT INTO `gd_card_order` (`id`,`order_no`,`member_id`,`card_type_id`,`card_name`,`base_id`,`amount`,`pay_status`,`pay_channel`,`pay_time`,`transaction_no`,`remark`,`activity_id`,`team_id`,`create_by`,`create_time`) VALUES
+(101,'GD202611290400000101',5,2,'211元畅玩卡',1,168.0,1,1,DATE_ADD(NOW(), INTERVAL -21600 SECOND),'MOCK0000000101','拼团【三人拼团·211元畅玩卡】团号 T20261129040001',1,1,'system',DATE_ADD(NOW(), INTERVAL -21600 SECOND)),
+(102,'GD202611290600000102',6,2,'211元畅玩卡',1,168.0,1,1,DATE_ADD(NOW(), INTERVAL -14400 SECOND),'MOCK0000000102','拼团【三人拼团·211元畅玩卡】团号 T20261129040001',1,1,'system',DATE_ADD(NOW(), INTERVAL -14400 SECOND)),
+(103,'GD202611270500000103',7,2,'211元畅玩卡',1,168.0,1,1,DATE_ADD(NOW(), INTERVAL -190800 SECOND),'MOCK0000000103','拼团【三人拼团·211元畅玩卡】团号 T20261127050002',1,2,'system',DATE_ADD(NOW(), INTERVAL -190800 SECOND)),
+(104,'GD202611270800000104',8,2,'211元畅玩卡',1,168.0,1,1,DATE_ADD(NOW(), INTERVAL -180000 SECOND),'MOCK0000000104','拼团【三人拼团·211元畅玩卡】团号 T20261127050002',1,2,'system',DATE_ADD(NOW(), INTERVAL -180000 SECOND)),
+(105,'GD202611271400000105',9,2,'211元畅玩卡',1,168.0,1,1,DATE_ADD(NOW(), INTERVAL -158400 SECOND),'MOCK0000000105','拼团【三人拼团·211元畅玩卡】团号 T20261127050002',1,2,'system',DATE_ADD(NOW(), INTERVAL -158400 SECOND)),
+(106,'GD202611241000000106',10,1,'985元尊享卡',1,888.0,3,1,DATE_ADD(NOW(), INTERVAL -432000 SECOND),'MOCK0000000106','拼团【双人拼团·985元尊享卡】团号 T20261124100003；未成团已全额退款',2,3,'system',DATE_ADD(NOW(), INTERVAL -432000 SECOND));
+
+INSERT INTO `gd_member_card` (`id`,`card_no`,`member_id`,`card_type_id`,`card_name`,`base_id`,`total_times`,`remain_times`,`expire_time`,`status`,`order_id`,`create_by`,`create_time`) VALUES
+(101,'C2026112700101',7,2,'211元畅玩卡',1,6,6,DATE_ADD(NOW(), INTERVAL 7617600 SECOND),0,103,'system',DATE_ADD(NOW(), INTERVAL -158400 SECOND)),
+(102,'C2026112700102',8,2,'211元畅玩卡',1,6,6,DATE_ADD(NOW(), INTERVAL 7617600 SECOND),0,104,'system',DATE_ADD(NOW(), INTERVAL -158400 SECOND)),
+(103,'C2026112700103',9,2,'211元畅玩卡',1,6,6,DATE_ADD(NOW(), INTERVAL 7617600 SECOND),0,105,'system',DATE_ADD(NOW(), INTERVAL -158400 SECOND));
+
+UPDATE `gd_member_card` SET `remain_times` = 2, `expire_time` = DATE_ADD(NOW(), INTERVAL 5 DAY), `remind_low` = 1, `remind_expire` = 1 WHERE `id` = 100;
+INSERT INTO `gd_verify_record` (`member_id`,`member_card_id`,`coupon_id`,`base_id`,`verify_type`,`verify_way`,`times`,`operator_name`,`remark`,`create_by`,`create_time`) VALUES
+(1,100,NULL,2,1,1,1,'李店长（南京河西奥体掼蛋基地）','扫码核销','system',DATE_ADD(NOW(), INTERVAL -1044000 SECOND)),
+(1,100,NULL,2,1,1,1,'李店长（南京河西奥体掼蛋基地）','扫码核销','system',DATE_ADD(NOW(), INTERVAL -525600 SECOND)),
+(1,100,NULL,2,1,1,1,'李店长（南京河西奥体掼蛋基地）','扫码核销','system',DATE_ADD(NOW(), INTERVAL -180000 SECOND));
+
+INSERT INTO `gd_member_coupon` (`coupon_code`,`template_id`,`coupon_name`,`member_id`,`free_times`,`source`,`status`,`expire_time`,`use_time`,`use_base_id`,`base_id`,`create_by`,`create_time`) VALUES
+('QB0000001',5,'掼豆兑换畅玩券',1,1,4,0,DATE_ADD(NOW(), INTERVAL 1900800 SECOND),NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -691200 SECOND)),
+('QB0000002',5,'掼豆兑换畅玩券',3,1,4,1,DATE_ADD(NOW(), INTERVAL 1555200 SECOND),DATE_ADD(NOW(), INTERVAL -864000 SECOND),1,NULL,'system',DATE_ADD(NOW(), INTERVAL -1036800 SECOND)),
+('QA0000001',6,'双十二限时畅玩券',11,1,5,0,DATE_ADD(NOW(), INTERVAL 1213200 SECOND),NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -82800 SECOND)),
+('QA0000002',6,'双十二限时畅玩券',12,1,5,0,DATE_ADD(NOW(), INTERVAL 1216800 SECOND),NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -79200 SECOND)),
+('QA0000003',6,'双十二限时畅玩券',13,1,5,0,DATE_ADD(NOW(), INTERVAL 1220400 SECOND),NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -75600 SECOND)),
+('QA0000004',6,'双十二限时畅玩券',14,1,5,0,DATE_ADD(NOW(), INTERVAL 1224000 SECOND),NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -72000 SECOND)),
+('QA0000005',6,'双十二限时畅玩券',15,1,5,0,DATE_ADD(NOW(), INTERVAL 1227600 SECOND),NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -68400 SECOND)),
+('QA0000006',6,'双十二限时畅玩券',16,1,5,0,DATE_ADD(NOW(), INTERVAL 1231200 SECOND),NULL,NULL,NULL,'system',DATE_ADD(NOW(), INTERVAL -64800 SECOND));
+
+INSERT INTO `gd_sign_in` (`member_id`,`sign_date`,`streak`,`beans`,`create_by`,`create_time`) VALUES
+(1,DATE(DATE_ADD(NOW(), INTERVAL -4 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -352800 SECOND)),
+(1,DATE(DATE_ADD(NOW(), INTERVAL -3 DAY)),2,5,'system',DATE_ADD(NOW(), INTERVAL -266400 SECOND)),
+(1,DATE(DATE_ADD(NOW(), INTERVAL -2 DAY)),3,5,'system',DATE_ADD(NOW(), INTERVAL -180000 SECOND)),
+(1,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),4,5,'system',DATE_ADD(NOW(), INTERVAL -93600 SECOND)),
+(2,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(3,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(4,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(5,DATE(DATE_ADD(NOW(), INTERVAL -3 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -270000 SECOND)),
+(5,DATE(DATE_ADD(NOW(), INTERVAL -2 DAY)),2,5,'system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(5,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),3,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(6,DATE(DATE_ADD(NOW(), INTERVAL -2 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(6,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),2,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(7,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(8,DATE(DATE_ADD(NOW(), INTERVAL -3 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -270000 SECOND)),
+(8,DATE(DATE_ADD(NOW(), INTERVAL -2 DAY)),2,5,'system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(8,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),3,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(9,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(10,DATE(DATE_ADD(NOW(), INTERVAL -3 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -270000 SECOND)),
+(10,DATE(DATE_ADD(NOW(), INTERVAL -2 DAY)),2,5,'system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(10,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),3,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(11,DATE(DATE_ADD(NOW(), INTERVAL -3 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -270000 SECOND)),
+(11,DATE(DATE_ADD(NOW(), INTERVAL -2 DAY)),2,5,'system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(11,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),3,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(12,DATE(DATE_ADD(NOW(), INTERVAL -2 DAY)),1,5,'system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(12,DATE(DATE_ADD(NOW(), INTERVAL -1 DAY)),2,5,'system',DATE_ADD(NOW(), INTERVAL -97200 SECOND));
+
+INSERT INTO `gd_bean_log` (`member_id`,`change_beans`,`after_beans`,`source_type`,`task_code`,`biz_id`,`remark`,`create_by`,`create_time`) VALUES
+(1,10,10,2,'EVENT',5,'任务：报名赛事（太湖杯团体邀请赛）','system',DATE_ADD(NOW(), INTERVAL -1296000 SECOND)),
+(3,100,100,4,NULL,NULL,'新手掼豆礼包（运营活动发放）','system',DATE_ADD(NOW(), INTERVAL -1036800 SECOND)),
+(3,-100,0,3,NULL,5,'兑换【掼豆兑换畅玩券】','system',DATE_ADD(NOW(), INTERVAL -1033200 SECOND)),
+(1,100,110,4,NULL,NULL,'新手掼豆礼包（运营活动发放）','system',DATE_ADD(NOW(), INTERVAL -864000 SECOND)),
+(1,-100,10,3,NULL,5,'兑换【掼豆兑换畅玩券】','system',DATE_ADD(NOW(), INTERVAL -691200 SECOND)),
+(1,5,15,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -352800 SECOND)),
+(5,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -270000 SECOND)),
+(8,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -270000 SECOND)),
+(10,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -270000 SECOND)),
+(11,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -270000 SECOND)),
+(1,5,20,1,'SIGN',NULL,'每日签到（连续 2 天）','system',DATE_ADD(NOW(), INTERVAL -266400 SECOND)),
+(1,10,30,2,'MATCH',14,'任务：完成约局（周三夜场）','system',DATE_ADD(NOW(), INTERVAL -241200 SECOND)),
+(1,3,33,2,'REVIEW',4,'任务：评价牌友','system',DATE_ADD(NOW(), INTERVAL -237600 SECOND)),
+(5,5,10,1,'SIGN',NULL,'每日签到（连续 2 天）','system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(6,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(8,5,10,1,'SIGN',NULL,'每日签到（连续 2 天）','system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(10,5,10,1,'SIGN',NULL,'每日签到（连续 2 天）','system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(11,5,10,1,'SIGN',NULL,'每日签到（连续 2 天）','system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(12,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -183600 SECOND)),
+(1,5,38,1,'SIGN',NULL,'每日签到（连续 3 天）','system',DATE_ADD(NOW(), INTERVAL -180000 SECOND)),
+(1,2,40,2,'READ',1,'任务：学堂阅读（三分钟看懂掼蛋：牌具、座位与胜负）','system',DATE_ADD(NOW(), INTERVAL -172800 SECOND)),
+(1,2,42,2,'READ',2,'任务：学堂阅读（掼蛋全部牌型与大小一图看懂）','system',DATE_ADD(NOW(), INTERVAL -169200 SECOND)),
+(2,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(3,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(4,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(5,5,15,1,'SIGN',NULL,'每日签到（连续 3 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(6,5,10,1,'SIGN',NULL,'每日签到（连续 2 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(7,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(8,5,15,1,'SIGN',NULL,'每日签到（连续 3 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(9,5,5,1,'SIGN',NULL,'每日签到（连续 1 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(10,5,15,1,'SIGN',NULL,'每日签到（连续 3 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(11,5,15,1,'SIGN',NULL,'每日签到（连续 3 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(12,5,10,1,'SIGN',NULL,'每日签到（连续 2 天）','system',DATE_ADD(NOW(), INTERVAL -97200 SECOND)),
+(1,5,47,1,'SIGN',NULL,'每日签到（连续 4 天）','system',DATE_ADD(NOW(), INTERVAL -93600 SECOND)),
+(1,2,49,2,'READ',4,'任务：学堂阅读（记牌的三个层次：从记王到记炸弹）','system',DATE_ADD(NOW(), INTERVAL -86400 SECOND)),
+(1,10,59,2,'MATCH',13,'任务：完成约局（昨晚复盘局）','system',DATE_ADD(NOW(), INTERVAL -57600 SECOND));
+
+UPDATE `gd_member` SET `beans` = 59 WHERE `id` = 1;
+UPDATE `gd_member` SET `beans` = 5 WHERE `id` = 2;
+UPDATE `gd_member` SET `beans` = 5 WHERE `id` = 3;
+UPDATE `gd_member` SET `beans` = 5 WHERE `id` = 4;
+UPDATE `gd_member` SET `beans` = 15 WHERE `id` = 5;
+UPDATE `gd_member` SET `beans` = 10 WHERE `id` = 6;
+UPDATE `gd_member` SET `beans` = 5 WHERE `id` = 7;
+UPDATE `gd_member` SET `beans` = 15 WHERE `id` = 8;
+UPDATE `gd_member` SET `beans` = 5 WHERE `id` = 9;
+UPDATE `gd_member` SET `beans` = 15 WHERE `id` = 10;
+UPDATE `gd_member` SET `beans` = 15 WHERE `id` = 11;
+UPDATE `gd_member` SET `beans` = 10 WHERE `id` = 12;
+INSERT INTO `gd_message` (`member_id`,`msg_type`,`title`,`content`,`biz_id`,`read_flag`,`wx_status`,`create_by`,`create_time`) VALUES
+(1,3,'会员卡次数即将用完','【211元畅玩卡】仅剩 2 次，续费后可继续在本基地免费畅玩。',100,0,3,'system',DATE_ADD(NOW(), INTERVAL -7200 SECOND)),
+(1,3,'会员卡即将到期','【211元畅玩卡】5 天后到期，剩余 2 次，请尽快使用或续费。',100,0,3,'system',DATE_ADD(NOW(), INTERVAL -7200 SECOND)),
+(1,8,'双十二限时领券开始啦','每人限领 1 张免费畅玩券，数量有限，先到先得。',3,0,0,'system',DATE_ADD(NOW(), INTERVAL -72000 SECOND)),
+(5,8,'拼团支付成功','【三人拼团·211元畅玩卡】还差 1 人成团，快邀请牌友参团吧',1,0,0,'system',DATE_ADD(NOW(), INTERVAL -21600 SECOND)),
+(7,8,'拼团成功','【三人拼团·211元畅玩卡】已成团，会员卡已发放到“会员中心”',2,1,0,'system',DATE_ADD(NOW(), INTERVAL -158400 SECOND)),
+(8,8,'拼团成功','【三人拼团·211元畅玩卡】已成团，会员卡已发放到“会员中心”',2,1,0,'system',DATE_ADD(NOW(), INTERVAL -158400 SECOND)),
+(9,8,'拼团成功','【三人拼团·211元畅玩卡】已成团，会员卡已发放到“会员中心”',2,1,0,'system',DATE_ADD(NOW(), INTERVAL -158400 SECOND)),
+(10,8,'拼团未成功','【双人拼团·985元尊享卡】到期未成团，已支付的 ¥888.00 已原路退回',3,1,0,'system',DATE_ADD(NOW(), INTERVAL -259200 SECOND));
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -2,6 +2,11 @@
   <div class="page no-tab">
     <NavBar><template #right><span class="nav-act" @click="$router.push('/mine/orders')">开卡记录</span></template></NavBar>
     <van-pull-refresh v-model="refreshing" @refresh="load">
+      <div v-for="r in reminders" :key="r.cardId" class="renew" @click="renew(r)">
+        <van-icon name="warning" />
+        <div class="rm"><b>{{ r.cardName }} · {{ r.baseName }}</b><div>{{ r.reason }}，续费后继续免费畅玩</div></div>
+        <span class="rb">去续费</span>
+      </div>
       <div class="section-title">各基地剩余免费次数</div>
       <div v-if="bases.length" class="hs">
         <div v-for="b in bases" :key="b.baseId" class="rem" @click="$router.push('/base/' + b.baseId)">
@@ -51,7 +56,7 @@ import { fmt } from '@/utils'
 import { useUserStore } from '@/store/user'
 import NavBar from '@/components/NavBar.vue'
 const route = useRoute(), user = useUserStore()
-const bases = ref([]), types = ref([]), allBases = ref([]), refreshing = ref(false)
+const reminders = ref([]), bases = ref([]), types = ref([]), allBases = ref([]), refreshing = ref(false)
 const showBase = ref(false), showPay = ref(false), paying = ref(false), order = ref(null)
 const form = reactive({ cardTypeId: null, baseId: route.query.baseId ? Number(route.query.baseId) : null })
 const cur = computed(() => types.value.find(t => t.id === form.cardTypeId))
@@ -60,9 +65,13 @@ const baseName = computed(() => allBases.value.find(b => b.id === form.baseId)?.
 const onBase = ({ selectedValues }) => { form.baseId = selectedValues[0]; showBase.value = false }
 async function load() {
   const [c, t, b] = await Promise.all([get('/app/mine/cards'), get('/app/mine/cardTypes'), get('/app/bases', { pageSize: 50 })])
-  bases.value = c.data.bases; types.value = t.data; allBases.value = b.data.records
+  bases.value = c.data.bases; reminders.value = c.data.reminders || []; types.value = t.data; allBases.value = b.data.records
   if (!form.cardTypeId && types.value.length) form.cardTypeId = types.value[0].id
   refreshing.value = false
+}
+function renew(r) {
+  form.cardTypeId = r.cardTypeId; form.baseId = r.baseId
+  document.querySelector('.vcard.on')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 async function buy() {
   paying.value = true
@@ -81,6 +90,10 @@ onMounted(load)
 </script>
 <style scoped>
 .nav-act { color: var(--ios-red); font-size: 15px; }
+.renew { margin: 12px 16px 0; padding: 12px 14px; border-radius: 14px; display: flex; align-items: center; gap: 10px; background: rgba(255, 149, 0, .12); color: var(--ios-orange); }
+.renew > .van-icon { font-size: 22px; flex-shrink: 0; }
+.rm { flex: 1; min-width: 0; font-size: 12px; } .rm b { font-size: 14px; display: block; color: var(--ios-text); }
+.rb { flex-shrink: 0; white-space: nowrap; padding: 5px 12px; border-radius: 14px; background: var(--ios-orange); color: #fff; font-size: 13px; font-weight: 600; }
 .hs { display: flex; gap: 12px; overflow-x: auto; padding: 0 16px 4px; scrollbar-width: none; }
 .hs::-webkit-scrollbar { display: none; }
 .rem { flex: 0 0 46%; background: var(--ios-card); border-radius: 14px; padding: 12px 14px; min-width: 0; }

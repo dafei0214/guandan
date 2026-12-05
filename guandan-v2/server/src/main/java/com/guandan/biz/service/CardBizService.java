@@ -30,6 +30,8 @@ public class CardBizService {
     private final GdVerifyRecordMapper verifyMapper;
     private final GdBaseMapper baseMapper;
     private final NotifyService notifyService;
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
+    private GroupBuyService groupBuyService;
 
     @Transactional(rollbackFor = Exception.class)
     public GdCardOrder createOrder(Long memberId, Long cardTypeId, Long baseId) {
@@ -59,6 +61,14 @@ public class CardBizService {
                 .set(GdCardOrder::getPayStatus, 1).set(GdCardOrder::getPayChannel, channel)
                 .set(GdCardOrder::getPayTime, LocalDateTime.now()).set(GdCardOrder::getTransactionNo, transactionNo));
         if (n == 0) throw new BizException("订单已处理");
+        // 拼团订单：支付后占位，成团时统一发卡
+        if (o.getTeamId() != null) return groupBuyService.onPaid(orderMapper.selectById(o.getId()));
+        return issueCard(o);
+    }
+
+    /** 按订单发卡并通知 */
+    @Transactional(rollbackFor = Exception.class)
+    public GdMemberCard issueCard(GdCardOrder o) {
         GdCardType t = cardTypeMapper.selectById(o.getCardTypeId());
         GdMemberCard c = new GdMemberCard();
         c.setCardNo("C" + System.currentTimeMillis() + String.format("%03d", new Random().nextInt(1000)));
@@ -155,6 +165,7 @@ public class CardBizService {
         if (remain > c.getTotalTimes()) u.setTotalTimes(remain);
         if (remain == 0 && c.getStatus() == 0) u.setStatus(1);
         if (remain > 0 && c.getStatus() == 1) u.setStatus(0);
+        if (delta > 0) u.setRemindLow(0);
         memberCardMapper.updateById(u);
         notifyService.send(c.getMemberId(), NotifyService.TYPE_SYSTEM, "会员卡次数调整",
                 "【" + c.getCardName() + "】剩余次数" + (delta > 0 ? "增加 " : "减少 ") + Math.abs(delta) + " 次，当前剩余 " + remain + " 次。" + (reason == null || reason.isBlank() ? "" : "说明：" + reason), cardId, false);

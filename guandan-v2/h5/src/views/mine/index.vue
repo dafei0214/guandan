@@ -21,6 +21,11 @@
         <div @click="go('/mine/points')"><b>{{ m ? m.points : 0 }}</b><span>积分</span></div>
         <div @click="go('/mine/invite')"><b>{{ user.inviteCount }}</b><span>已邀请</span></div>
       </div>
+      <div class="card card-pad sign" @click="go(user.member ? '/mine/tasks' : '/login')">
+        <div class="si"><van-icon name="gold-coin" /></div>
+        <div class="info"><b>每日签到领掼豆</b><div class="footnote">掼豆 {{ m ? m.beans || 0 : 0 }} · 做任务攒豆，兑换免费畅玩券</div></div>
+        <span class="sb">去签到</span>
+      </div>
       <div class="vip" @click="go('/mine/member')">
         <div><div class="vt">掼蛋会员卡</div><div class="vs">985 元尊享卡 · 211 元畅玩卡，按基地享免费次数</div></div>
         <span class="vb">{{ user.cardRemain ? '查看' : '开通' }}</span>
@@ -66,7 +71,11 @@ const grids = [
   { t: '邀请有礼', i: 'gift-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/mine/invite' },
   { t: '优惠券', i: 'coupon-o', c: 'linear-gradient(135deg,#ff9f6b,#ff6b2c)', to: '/mine/coupons' },
   { t: '会员中心', i: 'vip-card-o', c: 'linear-gradient(135deg,#d4a35a,#a8742f)', to: '/mine/member' },
-  { t: '排行榜', i: 'bar-chart-o', c: 'linear-gradient(135deg,#64d2ff,#30b0c7)', to: '/ranking' }
+  { t: '排行榜', i: 'bar-chart-o', c: 'linear-gradient(135deg,#64d2ff,#30b0c7)', to: '/ranking' },
+  { t: '签到掼豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
+  { t: '活动专区', i: 'fire-o', c: 'linear-gradient(135deg,#ff6b8a,#ff2d55)', to: '/activity' },
+  { t: '我的拼团', i: 'cluster-o', c: 'linear-gradient(135deg,#ff8a65,#ff5722)', to: '/activity/my' },
+  { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' }
 ]
 async function refresh() { try { await user.load() } finally { refreshing.value = false } }
 onActivated(refresh)
@@ -81,6 +90,9 @@ onActivated(refresh)
 .stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .stats > div + div { border-left: .5px solid var(--ios-sep); }
 .stats b { font-size: 20px; font-variant-numeric: tabular-nums; } .stats span { font-size: 12px; color: var(--ios-text-2); }
+.sign { display: flex; align-items: center; gap: 12px; }
+.si { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 149, 0, .14); color: var(--ios-orange); font-size: 22px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.sb { flex-shrink: 0; white-space: nowrap; padding: 6px 14px; border-radius: 16px; background: linear-gradient(120deg, #ff9f0a, #ff3b30); color: #fff; font-weight: 600; font-size: 13px; }
 .vip { margin: 0 16px 12px; border-radius: 14px; padding: 14px 16px; display: flex; align-items: center; gap: 10px; background: linear-gradient(120deg, #2c2c2e, #48484a); color: #f5d9a8; }
 .vt { font-size: 17px; font-weight: 700; } .vs { font-size: 12px; opacity: .8; margin-top: 2px; }
 .vb { margin-left: auto; flex-shrink: 0; padding: 6px 14px; border-radius: 16px; background: linear-gradient(120deg, #f5d9a8, #d4a35a); color: #3a2a10; font-weight: 600; font-size: 13px; }
