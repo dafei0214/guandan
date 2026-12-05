@@ -20,7 +20,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class BalanceService {
-    public static final int T_RECHARGE = 1, T_GIFT = 2, T_CARD = 3, T_GOODS = 4, T_TABLE = 5, T_REFUND = 6, T_ADJUST = 7, T_RETURN = 8;
+    public static final int T_RECHARGE = 1, T_GIFT = 2, T_CARD = 3, T_GOODS = 4, T_TABLE = 5, T_REFUND = 6, T_ADJUST = 7, T_RETURN = 8, T_COACH = 9, T_SHOP = 10;
     /** 支付渠道：余额 */
     public static final int CH_BALANCE = 4, CH_MOCK = 1, CH_OFFLINE = 3;
     private static final DateTimeFormatter NO = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");

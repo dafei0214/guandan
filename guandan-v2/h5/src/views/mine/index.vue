@@ -40,6 +40,8 @@
         <van-cell icon="chart-trending-o" title="成长档案与年度战报" is-link :to="user.member ? '/mine/growth' : '/login'" value="曲线 · 证书 · 海报" />
         <van-cell icon="bag-o" title="我的订单与核销" is-link :to="user.member ? '/mine/merchant-orders' : '/login'" value="套餐码 · 退费" />
         <van-cell icon="good-job-o" title="集赞领券" is-link to="/activity/likes" value="好友助力" />
+        <van-cell icon="service-o" title="我的陪打预约" is-link :to="user.member ? '/mine/coach-bookings' : '/login'" value="预约 · 评价" />
+        <van-cell icon="medal-o" title="陪打工作台" is-link :to="user.member ? '/mine/coach' : '/login'" value="入驻 · 接单" />
         <van-cell icon="chat-o" title="消息通知" is-link to="/mine/messages"><template #value><van-badge v-if="user.unread" :content="user.unread" /></template></van-cell>
         <van-cell icon="shield-o" title="约局信用分" is-link :to="user.member ? '/mine/credit' : '/login'"><template #value><span :style="{ color: credit >= 90 ? 'var(--ios-green)' : credit >= 80 ? 'var(--ios-orange)' : 'var(--ios-red)' }">{{ user.member ? credit : '' }}</span></template></van-cell>
         <van-cell icon="friends-o" title="我的牌友" is-link :to="user.member ? '/mine/friends' : '/login'" value="关注 · 常约牌友" />

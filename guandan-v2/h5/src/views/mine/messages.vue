@@ -35,6 +35,7 @@ async function open(m) {
   else if (m.msgType === 4 && m.bizId) router.push('/event/' + m.bizId)
   else if (m.msgType === 7 && m.bizId) router.push('/member/' + m.bizId)
   else if (m.msgType === 8 && (m.title.includes('集赞') || m.title.includes('点赞')) && m.bizId) router.push('/like/' + m.bizId)
+  else if (m.title.includes('陪打')) router.push(m.title.includes('新的陪打预约') || m.msgType === 2 || (m.title.includes('取消') && m.content?.includes('被牌友取消')) ? '/mine/coach' : '/mine/coach-bookings')
   else if ((m.msgType === 2 && m.title.includes('商')) || m.title.includes('结算')) router.push('/mine/merchant')
   else if (m.title.includes('台费')) router.push('/mine/bookings')
   else if (m.title.includes('充值')) router.push('/mine/wallet')
