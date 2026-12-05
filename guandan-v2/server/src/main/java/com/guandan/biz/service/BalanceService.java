@@ -46,8 +46,9 @@ public class BalanceService {
     /** 变动余额（扣减时条件更新防止扣成负数），写流水，返回变动后余额 */
     @Transactional(rollbackFor = Exception.class)
     public BigDecimal change(Long memberId, BigDecimal delta, int type, String bizNo, String remark) {
-        if (delta == null || delta.signum() == 0) throw new BizException("变动金额不能为 0");
+        if (delta == null) throw new BizException("变动金额不能为 0");
         delta = delta.setScale(2, RoundingMode.HALF_UP);
+        if (delta.signum() == 0) throw new BizException("变动金额不能为 0");
         LambdaUpdateWrapper<GdMember> uw = new LambdaUpdateWrapper<GdMember>().eq(GdMember::getId, memberId)
                 .setSql("balance = IFNULL(balance,0) + " + delta.toPlainString());
         if (delta.signum() < 0) uw.apply("IFNULL(balance,0) >= {0}", delta.negate());

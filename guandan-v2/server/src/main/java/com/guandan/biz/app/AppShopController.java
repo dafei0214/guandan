@@ -21,6 +21,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class AppShopController {
     private final ShopService shopService;
+    private final com.guandan.biz.mapper.GdShopCartMapper cartMapper;
     private final GdShopCategoryService categoryService;
     private final GdShopGoodsService goodsService;
     private final GdShopOrderService orderService;
@@ -65,7 +66,7 @@ public class AppShopController {
             case "priceDesc" -> q.orderByDesc(GdShopGoods::getPrice);
             default -> q.orderByDesc(GdShopGoods::getRecommend).orderByAsc(GdShopGoods::getSort);
         }
-        Page<GdShopGoods> p = goodsService.page(new Page<>(pageNum, pageSize), q.orderByDesc(GdShopGoods::getId));
+        Page<GdShopGoods> p = goodsService.page(new Page<>(Math.max(1, pageNum), Math.min(Math.max(1, pageSize), 50)), q.orderByDesc(GdShopGoods::getId));
         shopService.fillGoods(p.getRecords(), false);
         return R.ok(PageResult.of(p));
     }
@@ -83,7 +84,12 @@ public class AppShopController {
     public R<List<GdShopCart>> cart() { return R.ok(shopService.cart(SecurityUtils.userId())); }
 
     @GetMapping("/cart/count")
-    public R<Integer> cartCount() { return R.ok(shopService.cart(SecurityUtils.userId()).stream().mapToInt(GdShopCart::getQuantity).sum()); }
+    public R<Integer> cartCount() {
+        List<GdShopCart> rows = cartMapper.selectList(new LambdaQueryWrapper<GdShopCart>()
+                .select(GdShopCart::getQuantity)
+                .eq(GdShopCart::getMemberId, SecurityUtils.userId()));
+        return R.ok(rows.stream().mapToInt(c -> c.getQuantity() == null ? 0 : c.getQuantity()).sum());
+    }
 
     @PostMapping("/cart")
     public R<Void> addCart(@RequestBody CartBody b) { shopService.addCart(SecurityUtils.userId(), b.getSkuId(), b.getQuantity() == null ? 1 : b.getQuantity()); return R.okMsg("已加入购物车"); }

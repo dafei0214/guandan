@@ -37,9 +37,13 @@
           </div>
         </div>
         <div v-for="c in info.cards" :key="'c' + c.id" class="card card-pad item">
-          <div class="main"><b>{{ c.cardName }}</b><div class="footnote">卡号 {{ c.cardNo }} · 剩余 {{ c.remainTimes }}/{{ c.totalTimes }} 次 · {{ fmt(c.expireTime, 'YYYY-MM-DD') }} 到期</div></div>
-          <van-stepper v-model="times[c.id]" :min="1" :max="c.remainTimes" integer button-size="24" />
-          <van-button size="small" round type="primary" @click="verify({ memberCardId: c.id, times: times[c.id] || 1 }, `${c.cardName} 扣减 ${times[c.id] || 1} 次`)">核销</van-button>
+          <div class="main">
+            <b>{{ c.cardName }}</b>
+            <div class="footnote" v-if="c.unlimitedFlag === 1 || c.remainTimes >= 9000">卡号 {{ c.cardNo }} · 有效期内不限次（自带茶）· {{ fmt(c.expireTime, 'YYYY-MM-DD') }} 到期</div>
+            <div class="footnote" v-else>卡号 {{ c.cardNo }} · 剩余 {{ c.remainTimes }}/{{ c.totalTimes }} 次 · {{ fmt(c.expireTime, 'YYYY-MM-DD') }} 到期</div>
+          </div>
+          <van-stepper v-if="c.unlimitedFlag !== 1 && c.remainTimes < 9000" v-model="times[c.id]" :min="1" :max="c.remainTimes" integer button-size="24" />
+          <van-button size="small" round type="primary" @click="verify({ memberCardId: c.id, times: (c.unlimitedFlag === 1 || c.remainTimes >= 9000) ? 1 : (times[c.id] || 1) }, (c.unlimitedFlag === 1 || c.remainTimes >= 9000) ? `${c.cardName} 到场登记（不限次）` : `${c.cardName} 扣减 ${times[c.id] || 1} 次`)">{{ (c.unlimitedFlag === 1 || c.remainTimes >= 9000) ? '签到' : '核销' }}</van-button>
         </div>
         <div v-for="c in info.coupons" :key="'q' + c.id" class="card card-pad item">
           <div class="main"><b>{{ c.couponName }}</b><div class="footnote">抵扣 {{ c.freeTimes }} 次 · {{ fmt(c.expireTime, 'YYYY-MM-DD') }} 到期</div></div>

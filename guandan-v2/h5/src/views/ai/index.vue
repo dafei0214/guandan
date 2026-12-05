@@ -53,10 +53,10 @@
                 </div>
               </div>
             </div>
-            <!-- 👍 👎 反馈与耗时 -->
-            <div v-if="m.role === 'assistant' && m.id" class="msg-ft">
-              <span class="model-tag">{{ m.modelName === 'local-rag' ? '本地权威RAG' : m.modelName }}{{ m.latencyMs ? ` · ${m.latencyMs}ms` : '' }}</span>
-              <span v-if="logged" class="fb-btns">
+            <!-- 👍 👎 反馈与耗时（游客/登录均展示真实算力模型徽标） -->
+            <div v-if="m.role === 'assistant' && (m.id || m.modelName)" class="msg-ft">
+              <span class="model-tag">{{ m.modelName === 'local-rag' ? '本地权威RAG' : m.modelName === 'compliance-guard' ? '合规护栏' : `WorkBuddy · ${m.modelName}` }}{{ m.latencyMs ? ` · ${m.latencyMs}ms` : '' }}</span>
+              <span v-if="logged && m.id" class="fb-btns">
                 <van-icon name="good-job-o" :color="m.feedback === 1 ? '#16a34a' : ''" @click="rate(m, 1)" />
                 <van-icon name="good-job-o" class="flip" :color="m.feedback === -1 ? '#dc2626' : ''" @click="rate(m, -1)" />
               </span>
@@ -124,7 +124,7 @@ function escHtml(s) {
 }
 function renderMd(raw) {
   let h = escHtml(raw)
-  h = h.replace(/^### (.+)$/gm, '<h4>$1</h4>')
+  h = h.replace(/^#{1,3} (.+)$/gm, '<h4>$1</h4>')
   h = h.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>')
   h = h.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
   h = h.replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -168,17 +168,19 @@ async function send(preset, presetScene) {
   scrollBottom()
   try {
     if (logged.value) {
-      const r = await post('/app/ai/chat', { sessionId: sessionId.value, question: q, scene: scene.value, rulePack: rulePack.value })
+      const r = await post('/app/ai/chat', { sessionId: sessionId.value, question: q, scene: scene.value, rulePack: rulePack.value }, { timeout: 60000 })
       const d = r.data || {}
       sessionId.value = d.session?.id || sessionId.value
       quota.value = d.quota || quota.value
       const am = d.assistantMessage || { role: 'assistant', content: '' }
       messages.value.push({ ...am, citations: d.citations || [], followUps: d.followUps || [], _open: true })
     } else {
-      const r = await post('/app/ai/guest-ask', { question: q, rulePack: rulePack.value })
+      const r = await post('/app/ai/guest-ask', { question: q, rulePack: rulePack.value }, { timeout: 60000 })
       const d = r.data || {}
       messages.value.push({ role: 'assistant', content: d.answer || '', modelName: d.modelName || 'local-rag', citations: d.citations || [], followUps: d.followUps || [], _open: true })
     }
+  } catch {
+    if (!draft.value) draft.value = q
   } finally {
     sending.value = false
     scrollBottom()

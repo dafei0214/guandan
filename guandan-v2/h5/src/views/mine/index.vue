@@ -35,7 +35,7 @@
         <div class="vip-stars">
           <van-icon v-for="i in 5" :key="i" name="star" :class="i <= vipStars ? 'st-on' : 'st-off'" />
           <span class="vip-title">会员</span>
-          <span class="vip-chip">{{ user.cardRemain ? `余 ${user.cardRemain} 次` : '开通会员卡' }} ›</span>
+          <span class="vip-chip">{{ user.cardRemain >= 9000 ? '不限次卡' : (user.cardRemain ? `余 ${user.cardRemain} 次` : '开通场馆卡') }} ›</span>
         </div>
         <div class="vip-lv-row">
           <span>lv.{{ vipLv }}</span>
@@ -95,7 +95,7 @@
       <div class="card assets">
         <div @click="go(authTo('/mine/wallet'))"><b>¥{{ m ? Number(m.balance || 0) : 0 }}</b><span>余额</span></div>
         <div @click="go(authTo('/mine/coupons'))"><b>{{ user.couponCount || 0 }}</b><span>优惠券</span></div>
-        <div @click="go(authTo('/mine/member'))"><b>{{ user.cardRemain || 0 }}</b><span>会员次卡</span></div>
+        <div @click="go(authTo('/mine/member'))"><b>{{ user.cardRemain >= 9000 ? '不限次' : (user.cardRemain || 0) }}</b><span>场馆卡</span></div>
         <div @click="go(authTo('/mine/code'))"><b style="color:#dc2626"><van-icon name="qr" /></b><span>核销码</span></div>
       </div>
 

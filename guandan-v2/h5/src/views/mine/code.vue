@@ -9,7 +9,7 @@
     </div>
     <div class="section-title">可用权益</div>
     <van-cell-group inset>
-      <van-cell v-for="b in bases" :key="b.baseId" :title="b.baseName" :value="'剩余 ' + b.remainTimes + ' 次'" icon="vip-card-o" />
+      <van-cell v-for="b in bases" :key="b.baseId" :title="b.baseName" :value="b.remainTimes >= 9000 ? '不限次（自带茶）' : ('剩余 ' + b.remainTimes + ' 次')" icon="vip-card-o" />
       <van-cell icon="coupon-o" title="免费畅玩券" :value="user.couponCount + ' 张'" is-link to="/mine/coupons" />
     </van-cell-group>
     <p class="footnote" style="margin:12px 32px">核销码 5 分钟内有效，仅限本人使用。基地老板核销后，剩余次数实时扣减并通知您。</p>

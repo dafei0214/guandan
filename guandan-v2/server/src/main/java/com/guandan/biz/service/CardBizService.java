@@ -176,16 +176,27 @@ public class CardBizService {
         if (delta == 0) throw new BizException("调整次数不能为 0");
         GdMemberCard c = memberCardMapper.selectById(cardId);
         if (c == null) throw new BizException("会员卡不存在");
-        int remain = c.getRemainTimes() + delta;
-        if (remain < 0) throw new BizException("调整后剩余次数不能小于 0");
-        GdMemberCard u = new GdMemberCard();
-        u.setId(cardId);
-        u.setRemainTimes(remain);
-        if (remain > c.getTotalTimes()) u.setTotalTimes(remain);
-        if (remain == 0 && c.getStatus() == 0) u.setStatus(1);
-        if (remain > 0 && c.getStatus() == 1) u.setStatus(0);
-        if (delta > 0) u.setRemindLow(0);
-        memberCardMapper.updateById(u);
+        if (Integer.valueOf(1).equals(c.getUnlimitedFlag())) {
+            throw new BizException("不限次场馆卡无需调整次数，请修改到期时间或状态");
+        }
+        LambdaUpdateWrapper<GdMemberCard> uw = new LambdaUpdateWrapper<GdMemberCard>()
+                .eq(GdMemberCard::getId, cardId)
+                .setSql("total_times = GREATEST(IFNULL(total_times,0), IFNULL(remain_times,0) + (" + delta + ")), remain_times = IFNULL(remain_times,0) + (" + delta + ")");
+        if (delta < 0) {
+            uw.apply("IFNULL(remain_times,0) >= {0}", -delta);
+        } else {
+            uw.set(GdMemberCard::getRemindLow, 0);
+        }
+        if (memberCardMapper.update(null, uw) == 0) {
+            throw new BizException("调整后剩余次数不能小于 0");
+        }
+        GdMemberCard after = memberCardMapper.selectById(cardId);
+        int remain = after.getRemainTimes();
+        if (remain == 0 && Integer.valueOf(0).equals(after.getStatus())) {
+            memberCardMapper.update(null, new LambdaUpdateWrapper<GdMemberCard>().eq(GdMemberCard::getId, cardId).set(GdMemberCard::getStatus, 1));
+        } else if (remain > 0 && Integer.valueOf(1).equals(after.getStatus())) {
+            memberCardMapper.update(null, new LambdaUpdateWrapper<GdMemberCard>().eq(GdMemberCard::getId, cardId).set(GdMemberCard::getStatus, 0));
+        }
         notifyService.send(c.getMemberId(), NotifyService.TYPE_SYSTEM, "会员卡次数调整",
                 "【" + c.getCardName() + "】剩余次数" + (delta > 0 ? "增加 " : "减少 ") + Math.abs(delta) + " 次，当前剩余 " + remain + " 次。" + (reason == null || reason.isBlank() ? "" : "说明：" + reason), cardId, false);
         return memberCardMapper.selectById(cardId);

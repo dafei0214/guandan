@@ -121,7 +121,7 @@ async function testCfg() {
   try {
     const r = await post('/admin/gd/aiLog/test', {
       baseUrl: cfg.form.baseUrl, model: cfg.form.model, apiKey: cfg.form.apiKey, probeChat: true
-    })
+    }, { timeout: 60000 })
     cfg.testResult = r.data
   } finally { cfg.testing = false }
 }

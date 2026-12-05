@@ -43,6 +43,8 @@ class V311IntegrationTest {
     @Autowired private CardBizService cardBizService;
     @Autowired private GdCardTypeService cardTypeService;
     @Autowired private GdMemberCardService memberCardService;
+    @Autowired private GdBaseTableService baseTableService;
+    @Autowired private BalanceService balanceService;
     @Autowired private GdMemberService memberService;
     @Autowired private ConfigService configService;
 
@@ -183,5 +185,11 @@ class V311IntegrationTest {
         int remainBefore = issued.getRemainTimes();
         cardBizService.verifyCard(issued.getId(), 1, 1, 7L, "店长", "BP月卡不限次测试");
         assertEquals(remainBefore, memberCardService.getById(issued.getId()).getRemainTimes());
+
+        // 4. v3.1.2：不限次卡禁止手动调次 + BalanceService 0.001 舍入后判零拦截 + 两江旗舰店 24 张赛台/包间
+        assertThrows(BizException.class, () -> cardBizService.adjustTimes(issued.getId(), -1, "测试"));
+        assertThrows(BizException.class, () -> balanceService.change(19L, new BigDecimal("0.001"), 1, "ZERO-TEST", "精度拦截"));
+        long cq7Tables = baseTableService.lambdaQuery().eq(GdBaseTable::getBaseId, 7L).count();
+        assertEquals(24L, cq7Tables);
     }
 }

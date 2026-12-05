@@ -93,7 +93,8 @@ public class DashboardController {
     @GetMapping("/marketing/stats")
     @Perm("gd:inviteRecord:list")
     public R<Map<String, Object>> marketing(@RequestParam(defaultValue = "30") int days) {
-        LocalDate start = LocalDate.now().minusDays(days - 1L);
+        int safeDays = Math.min(Math.max(days, 1), 365);
+        LocalDate start = LocalDate.now().minusDays(safeDays - 1L);
         Map<String, Object> r = new LinkedHashMap<>();
         long inviteTotal = inviteService.count();
         long invitedMembers = memberService.count(new QueryWrapper<GdMember>().isNotNull("inviter_id"));
@@ -105,12 +106,18 @@ public class DashboardController {
                 "couponIssued", couponIssued, "couponUsed", couponUsed,
                 "couponUseRate", couponIssued == 0 ? 0 : Math.round(couponUsed * 1000.0 / couponIssued) / 10.0,
                 "periodInvites", inviteService.count(new QueryWrapper<GdInviteRecord>().ge("create_time", start.atStartOfDay()))));
-        List<String> x = new ArrayList<>();
-        List<Long> y = new ArrayList<>();
-        for (int i = days - 1; i >= 0; i--) {
+        Map<String, Long> byDay = new HashMap<>();
+        for (Map<String, Object> row : jdbc.queryForList(
+                "select date_format(create_time, '%Y-%m-%d') d, count(*) cnt from gd_invite_record where create_time >= ? group by date_format(create_time, '%Y-%m-%d')",
+                start.atStartOfDay())) {
+            byDay.put(String.valueOf(row.get("d")), ((Number) row.get("cnt")).longValue());
+        }
+        List<String> x = new ArrayList<>(safeDays);
+        List<Long> y = new ArrayList<>(safeDays);
+        for (int i = safeDays - 1; i >= 0; i--) {
             LocalDate d = LocalDate.now().minusDays(i);
             x.add(d.toString().substring(5));
-            y.add(inviteService.count(new QueryWrapper<GdInviteRecord>().ge("create_time", d.atStartOfDay()).lt("create_time", d.plusDays(1).atStartOfDay())));
+            y.add(byDay.getOrDefault(d.toString(), 0L));
         }
         r.put("trend", Map.of("days", x, "counts", y));
         r.put("activity", groupBuyService.stats());

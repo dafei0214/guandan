@@ -58,6 +58,7 @@ public class AiAssistantService {
 
     public List<Map<String, Object>> hotQuestions() {
         return List.of(
+                Map.of("scene", "guide", "q", "山城约掼两江旗舰店在什么位置？有几张赛台？"),
                 Map.of("scene", "general", "q", "介绍一下山城约掼俱乐部？"),
                 Map.of("scene", "referee", "q", "比赛迟到 5~10 分钟怎么判罚？"),
                 Map.of("scene", "referee", "q", "贡错牌了，对手已跟牌和未跟牌分别怎么判？"),
@@ -66,8 +67,7 @@ public class AiAssistantService {
                 Map.of("scene", "coach", "q", "什么是唐氏 3W 炸弹原则和八大经典口诀？"),
                 Map.of("scene", "rank", "q", "淮安国标精细积分怎么算？过 A 是多少分？"),
                 Map.of("scene", "rank", "q", "GB-GP-2026-003 个人与团体等级分几级？江湖名号能印证书吗？"),
-                Map.of("scene", "coach", "q", "国际准导师 3T 教学法指什么？教练分几个等级？"),
-                Map.of("scene", "guide", "q", "瑞士制轮空记多少场分？如何在手机上使用裁判工作台？")
+                Map.of("scene", "guide", "q", "掼豆 10:1 与赛事报名费四向分配规则是什么？")
         );
     }
 
