@@ -13,10 +13,13 @@ const routes = [
   { path: '/match/create', component: v('match/create'), meta: { title: '发起约局', auth: true } },
   { path: '/match/my', component: v('match/my'), meta: { title: '我的约局', auth: true } },
   { path: '/match/:id', component: v('match/detail'), meta: { title: '约局详情' } },
+  { path: '/event/table/:id', component: v('event/table'), meta: { title: '现场录分' } },
+  { path: '/event/:id/live', component: v('event/live'), meta: { title: '实时榜单' } },
   { path: '/event/:id', component: v('event/detail'), meta: { title: '赛事详情' } },
   { path: '/course/:id', component: v('event/course'), meta: { title: '课程详情' } },
   { path: '/ranking', component: v('event/ranking'), meta: { title: '排行榜' } },
   { path: '/bases', component: v('base/list'), meta: { title: '合作基地' } },
+  { path: '/base/:id/book', component: v('base/book'), meta: { title: '预约牌桌' } },
   { path: '/base/:id', component: v('base/detail'), meta: { title: '基地详情' } },
   { path: '/mine/member', component: v('mine/member'), meta: { title: '会员中心', auth: true } },
   { path: '/mine/orders', component: v('mine/orders'), meta: { title: '开卡记录', auth: true } },
@@ -28,6 +31,8 @@ const routes = [
   { path: '/mine/code', component: v('mine/code'), meta: { title: '核销码', auth: true } },
   { path: '/mine/owner', component: v('mine/owner'), meta: { title: '基地核销', auth: true } },
   { path: '/mine/events', component: v('mine/events'), meta: { title: '我的赛事课程', auth: true } },
+  { path: '/mine/credit', component: v('mine/credit'), meta: { title: '我的信用分', auth: true } },
+  { path: '/mine/bookings', component: v('mine/bookings'), meta: { title: '我的牌桌预约', auth: true } },
   { path: '/mine/settings', component: v('mine/settings'), meta: { title: '设置', auth: true } },
   { path: '/:p(.*)*', redirect: '/home' }
 ]

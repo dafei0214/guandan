@@ -16,6 +16,12 @@
         <template v-if="scan.info">
           <el-alert :closable="false" type="success" style="margin-bottom:10px"
                     :title="`会员：${scan.info.member.nickname}（${scan.info.member.phone}）· 基地：${scan.info.baseName}`" />
+          <div v-if="scan.info.bookings?.length" class="bks">
+            <div class="bt">今日预约（勾选后一并完成到店签到）</div>
+            <el-checkbox v-for="b in scan.info.bookings" :key="b.id" :model-value="scan.bookingId === b.id" @change="v => (scan.bookingId = v ? b.id : null)">
+              {{ b.tableName }} · {{ b.slot }}（{{ b.bookingNo }}）
+            </el-checkbox>
+          </div>
           <el-table :data="items" border size="small" highlight-current-row @current-change="r => (scan.pick = r)" max-height="260">
             <el-table-column width="44" align="center"><template #default="{ row }"><el-radio :model-value="scan.pick?.key" :value="row.key" @click.prevent="scan.pick = row" /></template></el-table-column>
             <el-table-column prop="kind" label="类型" width="80" />
@@ -24,6 +30,7 @@
             <el-table-column prop="expire" label="到期" min-width="150" />
           </el-table>
           <el-empty v-if="!items.length" :image-size="60" description="该会员在本基地暂无可用会员卡/免费券" />
+          <el-button v-if="scan.bookingId && scan.pick && items.length" link type="primary" style="margin-top:6px" @click="scan.pick = null">不扣次，仅签到</el-button>
           <el-form v-if="scan.pick" label-width="90px" style="margin-top:12px" @submit.prevent>
             <el-form-item v-if="scan.pick.type === 'card'" label="扣减次数">
               <el-input-number v-model="scan.times" :min="1" :max="scan.pick.remain" />
@@ -33,12 +40,17 @@
         </template>
         <template #footer>
           <el-button @click="scan.visible = false">取消</el-button>
-          <el-button type="primary" :disabled="!scan.pick" :loading="scan.submitting" @click="submit(ctx)">确认核销</el-button>
+          <el-button type="primary" :disabled="!scan.pick && !scan.bookingId" :loading="scan.submitting" @click="submit(ctx)">确认核销</el-button>
         </template>
       </el-dialog>
     </template>
   </CrudPage>
 </template>
+
+<style scoped>
+.bks { background: var(--el-fill-color-light); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; }
+.bt { font-size: 12px; color: var(--gd-text-2); margin-bottom: 4px; }
+</style>
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
@@ -50,7 +62,7 @@ import { useUserStore } from '@/store/user'
 
 const crud = ref()
 const ownerBase = computed(() => useUserStore().user?.baseId)
-const scan = reactive({ visible: false, baseId: null, code: '', info: null, pick: null, times: 1, remark: '', loading: false, submitting: false })
+const scan = reactive({ visible: false, baseId: null, code: '', info: null, pick: null, bookingId: null, times: 1, remark: '', loading: false, submitting: false })
 const items = computed(() => {
   const i = scan.info
   if (!i) return []
@@ -59,12 +71,12 @@ const items = computed(() => {
     ...(i.coupons || []).map(c => ({ key: 'q' + c.id, type: 'coupon', id: c.id, kind: '免费券', name: c.couponName, remain: 1, expire: c.expireTime }))
   ]
 })
-function resetScan() { Object.assign(scan, { code: '', info: null, pick: null, times: 1, remark: '' }) }
+function resetScan() { Object.assign(scan, { code: '', info: null, pick: null, bookingId: null, times: 1, remark: '' }) }
 async function lookup() {
   if (!scan.code.trim()) return ElMessage.warning('请输入核销码')
   if (!ownerBase.value && !scan.baseId) return ElMessage.warning('请选择核销基地')
   scan.loading = true
-  try { const r = await post('/admin/gd/verifyRecord/lookup', { code: scan.code.trim(), baseId: scan.baseId }); scan.info = r.data; scan.pick = items.value[0] || null }
+  try { const r = await post('/admin/gd/verifyRecord/lookup', { code: scan.code.trim(), baseId: scan.baseId }); scan.info = r.data; scan.pick = items.value[0] || null; scan.bookingId = r.data.bookings?.[0]?.id || null }
   finally { scan.loading = false }
 }
 async function submit(ctx) {
@@ -72,7 +84,7 @@ async function submit(ctx) {
   scan.submitting = true
   try {
     const r = await post('/admin/gd/verifyRecord/scan', { code: scan.code.trim(), baseId: scan.baseId, times: scan.times, remark: scan.remark,
-      memberCardId: p.type === 'card' ? p.id : null, couponId: p.type === 'coupon' ? p.id : null })
+      memberCardId: p?.type === 'card' ? p.id : null, couponId: p?.type === 'coupon' ? p.id : null, bookingId: scan.bookingId })
     ElMessage.success(r.msg); scan.visible = false; ctx.load()
   } finally { scan.submitting = false }
 }

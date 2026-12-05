@@ -18,7 +18,8 @@
       <div style="height:80px" />
       <div class="bottom-bar">
         <van-button round plain type="primary" icon="friends-o" @click="$router.push({ path: '/match/create', query: { baseId: b.id } })">在此约局</van-button>
-        <van-button round block type="primary" @click="$router.push({ path: '/mine/member', query: { baseId: b.id } })">开通会员卡</van-button>
+        <van-button round plain type="primary" icon="vip-card-o" @click="$router.push({ path: '/mine/member', query: { baseId: b.id } })">开卡</van-button>
+        <van-button round block type="primary" icon="calendar-o" @click="$router.push('/base/' + b.id + '/book')">预约牌桌</van-button>
       </div>
     </template>
   </div>
@@ -44,5 +45,5 @@ onMounted(async () => { b.value = (await get('/app/bases/' + route.params.id)).d
 .hero { aspect-ratio: 16 / 9; } .hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .head { padding: 14px 20px 12px; } .head h2 { margin: 0 0 4px; font-size: 24px; }
 .text { line-height: 1.65; white-space: pre-wrap; }
-.bottom-bar .van-button:first-child { flex-shrink: 0; }
+.bottom-bar .van-button:not(.van-button--block) { flex-shrink: 0; }
 </style>

@@ -30,6 +30,8 @@ public class GdBase extends BaseEntity {
     @ExcelProperty("联系电话") private String phone;
     @ExcelProperty("营业时间") private String businessHours;
     @ExcelProperty("牌桌数") private Integer tableCount;
+    /** 可预约时段，如 10:00-14:00,14:00-18:00,18:00-22:00；为空时使用参数 gd.booking.slots */
+    @ExcelProperty("预约时段") private String bookingSlots;
     @ExcelProperty("基地介绍") private String intro;
     @ExcelProperty("负责人会员ID") private Long ownerId;
     @Dict("gd_base_status") @ExcelProperty(value = "营业状态", converter = DictConverter.class) private Integer status;

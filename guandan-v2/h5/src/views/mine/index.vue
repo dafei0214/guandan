@@ -33,6 +33,8 @@
       <van-cell-group inset>
         <van-cell v-if="user.ownerBases.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
         <van-cell icon="chat-o" title="消息通知" is-link to="/mine/messages"><template #value><van-badge v-if="user.unread" :content="user.unread" /></template></van-cell>
+        <van-cell icon="shield-o" title="约局信用分" is-link :to="user.member ? '/mine/credit' : '/login'"><template #value><span :style="{ color: credit >= 90 ? 'var(--ios-green)' : credit >= 80 ? 'var(--ios-orange)' : 'var(--ios-red)' }">{{ user.member ? credit : '' }}</span></template></van-cell>
+        <van-cell icon="calendar-o" title="我的牌桌预约" is-link to="/mine/bookings" />
         <van-cell icon="orders-o" title="开卡记录" is-link to="/mine/orders" />
         <van-cell icon="shop-o" title="基地入驻" is-link to="/mine/apply" />
         <van-cell icon="location-o" title="合作基地" is-link to="/bases" />
@@ -51,6 +53,7 @@ import { RANKS, RANK_COLORS } from '@/utils'
 import TabBar from '@/components/TabBar.vue'
 const router = useRouter(), user = useUserStore()
 const m = computed(() => user.member)
+const credit = computed(() => user.member?.creditScore ?? 100)
 const refreshing = ref(false)
 const maskPhone = p => (p ? p.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '')
 const go = to => router.push(to)

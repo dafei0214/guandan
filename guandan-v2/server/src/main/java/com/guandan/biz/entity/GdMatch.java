@@ -38,4 +38,8 @@ public class GdMatch extends BaseEntity {
     /** 后台详情：报名成员与订阅、推送状态 */
     @TableField(exist = false) private java.util.List<java.util.Map<String, Object>> playerDetails;
     @TableField(exist = false) private java.util.List<GdMember> players;
+    /** 已锁定的牌桌预约 */
+    @TableField(exist = false) private GdTableBooking booking;
+    /** 成员到场情况 memberId -> 0 未标记 1 已到场 2 未到场 */
+    @TableField(exist = false) private java.util.Map<Long, Integer> attendance;
 }

@@ -25,10 +25,13 @@ public class MatchBizService {
     private final GdMemberMapper memberMapper;
     private final ComplianceService complianceService;
     private final NotifyService notifyService;
+    private final CreditService creditService;
+    private final GdTableBookingMapper bookingMapper;
 
     @Transactional(rollbackFor = Exception.class)
     public GdMatch create(GdMatch m, Long creatorId) {
         complianceService.check(m.getTitle(), m.getDescription());
+        if (creatorId != null) creditService.checkCreate(creatorId);
         if (m.getBaseId() == null || baseMapper.selectById(m.getBaseId()) == null) throw new BizException("请选择约局基地");
         if (m.getStartTime() == null || m.getStartTime().isBefore(LocalDateTime.now())) throw new BizException("开局时间需晚于当前时间");
         if (m.getMaxPlayers() == null) m.setMaxPlayers(4);
@@ -56,6 +59,7 @@ public class MatchBizService {
         if (m == null) throw new BizException("约局不存在");
         if (m.getStatus() != RECRUITING) throw new BizException("该约局已停止报名");
         if (m.getStartTime().isBefore(LocalDateTime.now())) throw new BizException("约局已开始，无法报名");
+        if (!memberId.equals(m.getCreatorId())) creditService.checkJoin(memberId);
         GdMember mem = memberMapper.selectById(memberId);
         if (m.getLevelLimit() != null && mem.getRankLevel() != null && mem.getRankLevel() < m.getLevelLimit())
             throw new BizException("您的段位未达到该约局要求");
@@ -99,6 +103,7 @@ public class MatchBizService {
         if (n == 0) throw new BizException("您未报名该约局");
         matchMapper.update(null, new LambdaUpdateWrapper<GdMatch>().eq(GdMatch::getId, matchId)
                 .setSql("joined_count = GREATEST(joined_count - 1, 0)").set(GdMatch::getStatus, RECRUITING));
+        creditService.onQuit(m, memberId);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -111,6 +116,8 @@ public class MatchBizService {
         u.setId(matchId);
         u.setStatus(CANCELED);
         matchMapper.updateById(u);
+        bookingMapper.update(null, new LambdaUpdateWrapper<GdTableBooking>().eq(GdTableBooking::getMatchId, matchId).eq(GdTableBooking::getStatus, 0)
+                .set(GdTableBooking::getStatus, 2).set(GdTableBooking::getCancelReason, "约局取消，自动释放牌桌"));
         for (Long mid : players(matchId)) {
             if (mid.equals(operatorMemberId)) continue;
             notifyService.send(mid, NotifyService.TYPE_MATCH_FULL, "约局已取消",

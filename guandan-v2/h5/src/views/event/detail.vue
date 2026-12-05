@@ -7,6 +7,10 @@
         <div class="chips"><span class="chip" :class="EVENT_STATUS[e.status][1]">{{ EVENT_STATUS[e.status][0] }}</span><span class="chip blue">{{ dictLabel(dict, 'gd_event_type', e.eventType) }}</span></div>
         <h2>{{ e.name }}</h2>
       </div>
+      <div v-if="e.currentRound" class="card card-pad live" @click="$router.push(`/event/${e.id}/live`)">
+        <div><b>{{ e.status === 1 ? '比赛进行中 · 第 ' + e.currentRound + ' 轮' : '比赛已结束' }}</b><div class="caption">现场对阵、扫码录分与实时榜单</div></div>
+        <van-button size="small" round type="primary" icon="bar-chart-o">{{ e.status === 1 ? '实时榜单' : '最终榜单' }}</van-button>
+      </div>
       <van-cell-group inset>
         <van-cell icon="clock-o" title="比赛时间" :value="fmt(e.startTime, 'M月D日 HH:mm') + ' - ' + fmt(e.endTime, 'HH:mm')" />
         <van-cell icon="underway-o" title="报名截止" :value="friendlyTime(e.signupEndTime)" />
@@ -78,6 +82,7 @@ async function share() {
 onMounted(load)
 </script>
 <style scoped>
+.live { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1.5px solid var(--ios-red); }
 .hero { width: 100%; aspect-ratio: 16 / 8; object-fit: cover; display: block; }
 .head { padding: 14px 20px 12px; } .head h2 { margin: 8px 0 0; font-size: 24px; }
 .chips { display: flex; gap: 6px; }

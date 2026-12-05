@@ -35,11 +35,12 @@ public class VerifyRecordController extends BaseCrudController<GdVerifyRecordSer
     private final GdBaseService baseService;
     private final CardBizService cardBizService;
     private final RedisCache redisCache;
+    private final BookingService bookingService;
 
     @Override protected String scopeColumn() { return "base_id"; }
 
     @Data
-    public static class ScanBody { private String code; private Long baseId; private Long memberCardId; private Long couponId; private Integer times; private String remark; }
+    public static class ScanBody { private String code; private Long baseId; private Long memberCardId; private Long couponId; private Integer times; private Long bookingId; private String remark; }
 
     /** 基地馆长只能核销本基地；管理员需选择核销基地 */
     private Long resolveBase(Long baseId) {
@@ -71,6 +72,7 @@ public class VerifyRecordController extends BaseCrudController<GdVerifyRecordSer
                 .eq(GdMemberCard::getStatus, 0).gt(GdMemberCard::getRemainTimes, 0).gt(GdMemberCard::getExpireTime, LocalDateTime.now())));
         r.put("coupons", couponService.list(new LambdaQueryWrapper<GdMemberCoupon>().eq(GdMemberCoupon::getMemberId, mid).eq(GdMemberCoupon::getStatus, 0)
                 .gt(GdMemberCoupon::getExpireTime, LocalDateTime.now()).and(w -> w.isNull(GdMemberCoupon::getBaseId).or().eq(GdMemberCoupon::getBaseId, baseId))));
+        r.put("bookings", bookingService.todayOf(mid, baseId));
         return R.ok(r);
     }
 
@@ -78,22 +80,25 @@ public class VerifyRecordController extends BaseCrudController<GdVerifyRecordSer
     @PostMapping("/scan")
     @Perm("@:scan")
     @Log(title = "扫码核销", type = Log.BizType.UPDATE)
+    @Transactional(rollbackFor = Exception.class)
     public R<Void> scan(@RequestBody ScanBody b) {
         Long baseId = resolveBase(b.getBaseId());
         Long mid = memberByCode(b.getCode());
         String op = SecurityUtils.get().getNickname() + "（后台）";
         String remark = b.getRemark() == null || b.getRemark().isBlank() ? "扫码核销" : b.getRemark();
+        GdVerifyRecord rec = null;
         if (b.getMemberCardId() != null) {
             GdMemberCard c = cardService.getById(b.getMemberCardId());
             if (c == null || !c.getMemberId().equals(mid)) throw new BizException("会员卡与核销码不匹配");
-            cardBizService.verifyCard(c.getId(), b.getTimes() == null ? 1 : b.getTimes(), CardBizService.WAY_SCAN, baseId, op, remark);
+            rec = cardBizService.verifyCard(c.getId(), b.getTimes() == null ? 1 : b.getTimes(), CardBizService.WAY_SCAN, baseId, op, remark);
         } else if (b.getCouponId() != null) {
             GdMemberCoupon c = couponService.getById(b.getCouponId());
             if (c == null || !c.getMemberId().equals(mid)) throw new BizException("优惠券与核销码不匹配");
-            cardBizService.verifyCoupon(c.getId(), baseId, CardBizService.WAY_SCAN, op, remark);
-        } else throw new BizException("请选择要核销的会员卡或免费券");
+            rec = cardBizService.verifyCoupon(c.getId(), baseId, CardBizService.WAY_SCAN, op, remark);
+        } else if (b.getBookingId() == null) throw new BizException("请选择要核销的会员卡或免费券");
         redisCache.delete(AppMineController.VERIFY_KEY + b.getCode().replace("GDVERIFY:", "").trim());
-        return R.okMsg("核销成功");
+        if (b.getBookingId() != null) bookingService.checkIn(b.getBookingId(), mid, baseId, rec == null ? null : rec.getId(), op);
+        return R.okMsg(b.getBookingId() == null ? "核销成功" : rec == null ? "已完成到店签到" : "核销成功，已完成到店签到");
     }
 
     /** 撤销核销：退回次数 / 恢复免费券 */

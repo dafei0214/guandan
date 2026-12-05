@@ -26,6 +26,11 @@ public class AppMatchController {
     private final GdMemberService memberService;
     private final MatchBizService matchBizService;
     private final NameHelper nameHelper;
+    private final BookingService bookingService;
+    private final CreditService creditService;
+
+    @lombok.Data
+    public static class AttendBody { private Long memberId; private Integer attend; }
 
     /** 大厅：按日期、基地、状态筛选 */
     @Anonymous
@@ -55,10 +60,17 @@ public class AppMatchController {
         fill(new ArrayList<>(List.of(m)));
         List<Long> ids = matchBizService.players(id);
         List<GdMember> players = ids.isEmpty() ? new ArrayList<>() : memberService.list(new LambdaQueryWrapper<GdMember>()
-                .select(GdMember::getId, GdMember::getNickname, GdMember::getAvatar, GdMember::getRankLevel, GdMember::getPoints).in(GdMember::getId, ids));
+                .select(GdMember::getId, GdMember::getNickname, GdMember::getAvatar, GdMember::getRankLevel, GdMember::getPoints, GdMember::getCreditScore).in(GdMember::getId, ids));
         m.setPlayers(players);
         LoginUser u = SecurityUtils.get();
         m.setJoined(u != null && LoginUser.TYPE_APP.equals(u.getUserType()) && ids.contains(u.getUserId()));
+        Map<Long, Integer> att = new HashMap<>();
+        mmService.list(new LambdaQueryWrapper<GdMatchMember>().eq(GdMatchMember::getMatchId, id).eq(GdMatchMember::getStatus, 0))
+                .forEach(x -> att.put(x.getMemberId(), x.getAttend() == null ? 0 : x.getAttend()));
+        m.setAttendance(att);
+        GdTableBooking bk = bookingService.matchBooking(id);
+        if (bk != null) bookingService.fillTable(new ArrayList<>(List.of(bk)));
+        m.setBooking(bk);
         return R.ok(m);
     }
 
@@ -78,6 +90,22 @@ public class AppMatchController {
     public R<Void> cancel(@PathVariable Long id, @RequestParam(required = false) String reason) {
         matchBizService.cancel(id, SecurityUtils.userId(), reason);
         return R.okMsg("约局已取消，已通知参与者");
+    }
+
+    /** 满员后发起人一键锁桌：自动匹配开局时段的空闲牌桌（可指定 tableId） */
+    @PostMapping("/{id}/lockTable")
+    public R<GdTableBooking> lockTable(@PathVariable Long id, @RequestParam(required = false) Long tableId) {
+        GdTableBooking k = bookingService.lockForMatch(id, SecurityUtils.userId(), tableId);
+        bookingService.fillTable(new ArrayList<>(List.of(k)));
+        return R.ok("已锁定「" + k.getTableName() + "」" + k.getSlot() + "，已通知全部搭子", k);
+    }
+
+    /** 发起人标记成员到场情况：attend 1 已到场 / 2 未到场（爽约扣信用分） */
+    @PostMapping("/{id}/attend")
+    public R<Void> attend(@PathVariable Long id, @RequestBody AttendBody b) {
+        if (b.getMemberId() == null || b.getAttend() == null || (b.getAttend() != 1 && b.getAttend() != 2)) throw new BizException("参数不正确");
+        creditService.markAttend(id, SecurityUtils.userId(), b.getMemberId(), b.getAttend());
+        return R.okMsg(b.getAttend() == 2 ? "已标记未到场，对方信用分已扣减" : "已标记到场");
     }
 
     /** 我的约局：type=created 我发起的 / joined 我参与的 */

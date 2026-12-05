@@ -73,7 +73,7 @@ const config = {
   columns: [
     { prop: 'id', label: 'ID', link: true, minWidth: 70 }, { prop: 'nickname', label: '昵称', link: true },
     { prop: 'phone', label: '手机号', minWidth: 120 }, { prop: 'rankLevel', label: '段位', dict: 'gd_rank_level', minWidth: 80 },
-    { prop: 'points', label: '积分', minWidth: 80 }, { prop: 'cardRemainTimes', label: '剩余免费次数', sortable: false },
+    { prop: 'points', label: '积分', minWidth: 80 }, { prop: 'creditScore', label: '信用分', minWidth: 80 }, { prop: 'cardRemainTimes', label: '剩余免费次数', sortable: false },
     { prop: 'city', label: '城市', minWidth: 90 }, { prop: 'inviterName', label: '邀请人', sortable: false },
     { prop: 'status', label: '状态', dict: 'sys_normal_disable', minWidth: 80 }, { prop: 'createTime', label: '创建时间', minWidth: 160 }
   ],
@@ -89,7 +89,7 @@ const config = {
   detail: [
     { prop: 'id', label: 'ID' }, { prop: 'nickname', label: '昵称' }, { prop: 'phone', label: '手机号' }, { prop: 'realName', label: '真实姓名' },
     { prop: 'gender', label: '性别', dict: 'sys_user_gender' }, { prop: 'city', label: '城市' }, { prop: 'rankLevel', label: '段位', dict: 'gd_rank_level' },
-    { prop: 'points', label: '积分' }, { prop: 'matchCount', label: '参赛次数' }, { prop: 'cardRemainTimes', label: '剩余免费次数' },
+    { prop: 'points', label: '积分' }, { prop: 'creditScore', label: '约局信用分' }, { prop: 'matchCount', label: '参赛次数' }, { prop: 'cardRemainTimes', label: '剩余免费次数' },
     { prop: 'inviteCode', label: '邀请码' }, { prop: 'inviterName', label: '邀请人' }, { prop: 'status', label: '状态', dict: 'sys_normal_disable' },
     { prop: 'lastLoginTime', label: '最后登录' }, { prop: 'createTime', label: '注册时间' }, { prop: 'avatar', label: '头像', type: 'image' }, { prop: 'remark', label: '备注', long: true }
   ],

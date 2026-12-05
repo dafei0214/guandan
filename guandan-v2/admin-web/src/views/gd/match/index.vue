@@ -2,13 +2,17 @@
   <CrudPage ref="crud" :config="config">
     <template #detail="{ row }">
       <div v-if="row?.playerDetails" class="players">
-        <div class="pt">参与者与订阅消息授权（{{ row.playerDetails.length }}/{{ row.maxPlayers }}）</div>
+        <div class="pt">参与者与订阅消息授权（{{ row.playerDetails.length }}/{{ row.maxPlayers }}）
+          <span v-if="row.booking" class="lock">已锁桌：{{ row.booking.tableName }} · {{ row.booking.bookDate }} {{ row.booking.slot }}（<DictTag type="gd_booking_status" :value="row.booking.status" />）</span>
+        </div>
         <el-table :data="row.playerDetails" border size="small" max-height="260">
           <el-table-column type="index" label="#" width="44" align="center" />
           <el-table-column label="会员" min-width="120"><template #default="{ row: p }">{{ p.nickname }}<el-tag v-if="p.isCreator" size="small" type="danger" style="margin-left:6px">发起人</el-tag></template></el-table-column>
           <el-table-column prop="phone" label="手机号" min-width="120" />
           <el-table-column label="段位" min-width="80"><template #default="{ row: p }"><DictTag type="gd_rank_level" :value="p.rankLevel" /></template></el-table-column>
           <el-table-column prop="joinTime" label="加入时间" min-width="150" />
+          <el-table-column label="信用分" min-width="70" align="center"><template #default="{ row: p }"><span :style="p.creditScore < 80 ? 'color:#ff3b30' : ''">{{ p.creditScore }}</span></template></el-table-column>
+          <el-table-column label="到场" min-width="80" align="center"><template #default="{ row: p }"><DictTag type="gd_attend_status" :value="p.attend" /></template></el-table-column>
           <el-table-column label="订阅授权" min-width="90" align="center"><template #default="{ row: p }"><el-tag size="small" :type="p.subscribe ? 'success' : 'info'">{{ p.subscribe ? '已授权' : '未授权' }}</el-tag></template></el-table-column>
           <el-table-column label="满员通知" min-width="150"><template #default="{ row: p }">
             <template v-if="p.noticeTime"><DictTag type="gd_wx_status" :value="p.wxStatus" /> <span class="t2">{{ String(p.noticeTime).slice(5, 16) }}</span></template>
@@ -65,6 +69,7 @@ const config = {
 
 <style scoped>
 .players { margin-top: 14px; }
-.pt { font-weight: 600; margin-bottom: 8px; }
+.pt { font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+.lock { font-weight: 400; font-size: 13px; color: #34c759; }
 .t2 { color: var(--gd-text-2); font-size: 12px; }
 </style>

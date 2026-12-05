@@ -20,6 +20,14 @@
       </div>
       <template v-if="info">
         <div class="section-title">{{ info.member.nickname }} <span class="caption">{{ info.member.phone }}</span></div>
+        <div v-if="info.bookings?.length" class="card card-pad bk">
+          <div class="caption" style="margin-bottom:6px">今日牌桌预约 · 核销时一并完成到店签到</div>
+          <div v-for="b in info.bookings" :key="b.id" class="bk-row" @click="bookingId = bookingId === b.id ? null : b.id">
+            <van-checkbox :model-value="bookingId === b.id" icon-size="18" />
+            <div class="main"><b>{{ b.tableName }}</b> · {{ b.slot }}<div class="footnote">{{ b.bookingNo }}{{ b.matchId ? ' · 约局锁桌' : '' }}</div></div>
+            <van-button v-if="bookingId === b.id" size="small" round plain type="primary" @click.stop="verify({}, '仅签到（不扣次）：' + b.tableName + ' ' + b.slot)">仅签到</van-button>
+          </div>
+        </div>
         <div v-for="c in info.cards" :key="'c' + c.id" class="card card-pad item">
           <div class="main"><b>{{ c.cardName }}</b><div class="footnote">卡号 {{ c.cardNo }} · 剩余 {{ c.remainTimes }}/{{ c.totalTimes }} 次 · {{ fmt(c.expireTime, 'YYYY-MM-DD') }} 到期</div></div>
           <van-stepper v-model="times[c.id]" :min="1" :max="c.remainTimes" integer button-size="24" />
@@ -57,17 +65,18 @@ import { fmt } from '@/utils'
 import { useUserStore } from '@/store/user'
 import NavBar from '@/components/NavBar.vue'
 const user = useUserStore()
-const baseId = ref(null), showBase = ref(false), tab = ref('v'), code = ref(''), info = ref(null), times = reactive({})
+const bookingId = ref(null), baseId = ref(null), showBase = ref(false), tab = ref('v'), code = ref(''), info = ref(null), times = reactive({})
 const baseName = computed(() => user.ownerBases.find(b => b.id === baseId.value)?.name || '—')
 const { list, state, onLoad, onRefresh, reset } = useList('/app/owner/records', () => ({ baseId: baseId.value }), 15)
 async function lookup() {
   if (!baseId.value) return showToast('您还不是任何基地的负责人')
   info.value = (await post('/app/owner/lookup', { code: code.value, baseId: baseId.value })).data
+  bookingId.value = info.value.bookings?.[0]?.id || null
 }
 async function verify(body, desc) {
-  await showConfirmDialog({ title: '确认核销', message: `${info.value.member.nickname}：${desc}` })
-  await post('/app/owner/verify', { ...body, code: code.value, baseId: baseId.value })
-  showSuccessToast('核销成功'); info.value = null; code.value = ''
+  await showConfirmDialog({ title: '确认核销', message: `${info.value.member.nickname}：${desc}${bookingId.value && (body.memberCardId || body.couponId) ? '，并完成到店签到' : ''}` })
+  const r = await post('/app/owner/verify', { ...body, code: code.value, baseId: baseId.value, bookingId: bookingId.value })
+  showSuccessToast(r.msg); info.value = null; code.value = ''; bookingId.value = null
 }
 /* 浏览器原生扫码（支持 BarcodeDetector 的设备）；小程序版使用 wx.scanCode */
 const canScan = typeof window !== 'undefined' && 'BarcodeDetector' in window && !!navigator.mediaDevices
@@ -93,6 +102,7 @@ onUnmounted(stop)
 .inp { display: flex; gap: 8px; align-items: center; }
 .cf { flex: 1; background: var(--ios-fill); border-radius: 10px; padding: 8px 12px; font-size: 20px; letter-spacing: 3px; }
 .video { width: 100%; border-radius: 12px; margin-top: 10px; }
+.bk-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
 .item { display: flex; align-items: center; gap: 10px; } .main { flex: 1; min-width: 0; }
 .rec { display: flex; align-items: center; gap: 10px; padding: 12px 16px; position: relative; }
 .rec + .rec::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--ios-sep); }
