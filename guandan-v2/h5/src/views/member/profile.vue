@@ -20,8 +20,10 @@
           <van-button round size="small" :type="d.isFollowing ? 'default' : 'primary'" :plain="d.isFollowing" :icon="d.isFollowing ? 'success' : 'plus'" @click="toggle">
             {{ d.isFollowing ? (d.followsMe ? '互相关注' : '已关注') : (d.followsMe ? '回关' : '关注') }}
           </van-button>
-          <span v-if="d.gamesTogether" class="caption">一起打过 {{ d.gamesTogether }} 局</span>
+          <van-button round size="small" plain type="primary" color="#c81e1e" icon="friends-o" @click="addFriend">加好友</van-button>
+          <van-button round size="small" type="primary" color="#2563eb" icon="chat-o" @click="sendDm">私信</van-button>
         </div>
+        <div v-if="!d.self && d.gamesTogether" class="caption" style="margin-top:6px">一起打过 {{ d.gamesTogether }} 局</div>
         <div v-else class="ops"><van-button round size="small" plain type="primary" icon="friends-o" @click="$router.push('/mine/friends')">我的牌友</van-button></div>
       </div>
 
@@ -75,6 +77,16 @@ async function toggle() {
   if (!getToken()) return router.push({ path: '/login', query: { redirect: route.fullPath } })
   const r = await post(`/app/social/follow/${d.value.member.id}?on=${!d.value.isFollowing}`)
   showToast(r.msg); load()
+}
+async function addFriend() {
+  if (!getToken()) return router.push({ path: '/login', query: { redirect: route.fullPath } })
+  await post('/app/im/friends/apply', { toMemberId: d.value.member.id, helloMsg: '在牌友主页看到你，想加个好友约牌！', source: 'profile' })
+  showToast('好友申请已发送')
+}
+async function sendDm() {
+  if (!getToken()) return router.push({ path: '/login', query: { redirect: route.fullPath } })
+  const r = await post(`/app/im/convs/direct/${d.value.member.id}`)
+  router.push('/chat/room/' + r.data.id)
 }
 watch(() => route.params.id, v => v && load())
 onMounted(load)

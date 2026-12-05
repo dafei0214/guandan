@@ -2,6 +2,7 @@
   <van-tabbar route fixed placeholder safe-area-inset-bottom :border="true">
     <van-tabbar-item to="/home" icon="wap-home-o">首页</van-tabbar-item>
     <van-tabbar-item to="/match" icon="friends-o">约搭子</van-tabbar-item>
+    <van-tabbar-item to="/forum" icon="comment-o" :badge="((user.imUnread || 0) + (user.friendApplies || 0)) || ''">论坛</van-tabbar-item>
     <van-tabbar-item to="/event" icon="medal-o">赛事</van-tabbar-item>
     <van-tabbar-item to="/mine" icon="user-o" :badge="user.unread || ''">我的</van-tabbar-item>
   </van-tabbar>

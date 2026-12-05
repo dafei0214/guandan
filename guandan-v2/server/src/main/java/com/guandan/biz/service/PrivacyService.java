@@ -20,6 +20,8 @@ public class PrivacyService {
     public static final int PHOTOS = 4;
     /** 基本资料：性别、城市 */
     public static final int BASIC = 8;
+    /** 禁止陌生人私信 */
+    public static final int STRANGER_DM = 16;
     /** 新注册会员默认隐藏手机号 */
     public static final int DEFAULT_FLAGS = PHONE;
 

@@ -48,6 +48,7 @@ public class AppMineController {
     private final GdEventWorkerService eventWorkerService;
     private final GdOrgMemberService orgMemberService;
     private final GdMerchantService merchantService;
+    private final ImService imService;
 
     @GetMapping("/info")
     public R<Map<String, Object>> info() {
@@ -69,6 +70,8 @@ public class AppMineController {
         r.put("refereeCount", refCnt);
         r.put("orgCount", orgMemberService.count(new LambdaQueryWrapper<GdOrgMember>().eq(GdOrgMember::getMemberId, uid).eq(GdOrgMember::getJoinStatus, 1)));
         r.put("isMerchant", merchantService.count(new LambdaQueryWrapper<GdMerchant>().eq(GdMerchant::getOwnerId, uid).eq(GdMerchant::getStatus, 1)) > 0);
+        r.put("imUnread", imService.totalUnread(uid));
+        r.put("friendApplies", imService.pendingApplies(uid));
         return R.ok(r);
     }
 
@@ -82,7 +85,7 @@ public class AppMineController {
         u.setGender(b.getGender());
         u.setCity(b.getCity());
         u.setRealName(b.getRealName());
-        if (b.getPrivacyFlags() != null) u.setPrivacyFlags(b.getPrivacyFlags() & 0x0F);
+        if (b.getPrivacyFlags() != null) u.setPrivacyFlags(b.getPrivacyFlags() & 0x1F);
         memberService.updateById(u);
         return R.ok();
     }

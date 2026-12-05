@@ -103,6 +103,13 @@
       <van-cell-group inset style="margin-top:12px">
         <van-cell v-if="user.ownerBases?.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
         <van-cell v-if="user.agent" icon="share-o" title="代理工作台" is-link to="/mine/agent" :value="user.agent.city" />
+        <van-cell icon="chat-o" title="私信 · 好友 · 群组" is-link :to="authTo('/chat')">
+          <template #value>
+            <van-badge v-if="(user.imUnread || 0) + (user.friendApplies || 0)" :content="(user.imUnread || 0) + (user.friendApplies || 0)" max="99" />
+            <span v-else>私聊 · 建群</span>
+          </template>
+        </van-cell>
+        <van-cell icon="comment-o" title="掼蛋论坛（8 大专区）" is-link to="/forum" value="发帖 · 版主治理" />
         <van-cell icon="chat-o" title="掼蛋 AI 知识助手" is-link to="/ai" value="规则 · 判罚 · 算分" />
         <van-cell icon="notes-o" title="权威知识库与每日一题" is-link to="/kb" value="答题赚掼豆" />
         <van-cell icon="medal-o" title="关于山城约掼（平台简介）" is-link to="/about" value="沙坪坝区掼牌协会" />

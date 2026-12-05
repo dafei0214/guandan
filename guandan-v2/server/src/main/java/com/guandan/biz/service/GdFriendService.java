@@ -1,0 +1,6 @@
+package com.guandan.biz.service;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.guandan.biz.entity.GdFriend;
+import com.guandan.biz.mapper.GdFriendMapper;
+import org.springframework.stereotype.Service;
+@Service public class GdFriendService extends ServiceImpl<GdFriendMapper, GdFriend> {}
