@@ -26,13 +26,14 @@ import { useList } from '@/utils/useList'
 import { useUserStore } from '@/store/user'
 import NavBar from '@/components/NavBar.vue'
 const router = useRouter(), user = useUserStore()
-const ICON = { 1: ['friends', '#ff3b30'], 2: ['passed', '#ff9500'], 3: ['bell', '#8e8e93'], 4: ['flag-o', '#34c759'], 5: ['coupon', '#af52de'], 6: ['scan', '#007aff'] }
+const ICON = { 1: ['friends', '#ff3b30'], 2: ['passed', '#ff9500'], 3: ['bell', '#8e8e93'], 4: ['flag-o', '#34c759'], 5: ['coupon', '#af52de'], 6: ['scan', '#007aff'], 7: ['like-o', '#ff2d55'] }
 const { list, state, onLoad, onRefresh } = useList('/app/mine/messages', () => ({}), 15)
 const friendly = t => { const d = dayjs(t); return d.isSame(dayjs(), 'day') ? d.format('HH:mm') : d.format('M月D日') }
 async function open(m) {
   if (m.readFlag === 0) { post('/app/mine/messages/read', null, { params: { id: m.id } }); m.readFlag = 1; user.unread = Math.max(0, user.unread - 1) }
   if (m.msgType === 1 && m.bizId) router.push('/match/' + m.bizId)
   else if (m.msgType === 4 && m.bizId) router.push('/event/' + m.bizId)
+  else if (m.msgType === 7 && m.bizId) router.push('/member/' + m.bizId)
   else if (m.msgType === 5) router.push('/mine/coupons')
   else if (m.msgType === 2) router.push('/mine/apply')
 }

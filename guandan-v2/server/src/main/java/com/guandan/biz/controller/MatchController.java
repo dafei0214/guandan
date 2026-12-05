@@ -66,6 +66,8 @@ public class MatchController extends BaseCrudController<GdMatchService, GdMatch>
                 d.put("noticeTime", n == null ? null : n.getCreateTime());
                 d.put("wxStatus", n == null ? null : n.getWxStatus());
                 d.put("attend", x.getAttend() == null ? 0 : x.getAttend());
+                d.put("result", x.getResult() == null ? 0 : x.getResult());
+                d.put("resultPoints", x.getResultPoints());
                 d.put("creditScore", mem == null || mem.getCreditScore() == null ? 100 : mem.getCreditScore());
                 details.add(d);
             }

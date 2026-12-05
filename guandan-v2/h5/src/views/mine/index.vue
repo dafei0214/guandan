@@ -2,13 +2,13 @@
   <div class="page">
     <div class="large-title">我的<van-icon name="setting-o" size="24" color="var(--ios-red)" @click="go('/mine/settings')" /></div>
     <van-pull-refresh v-model="refreshing" @refresh="refresh">
-      <div class="card card-pad me" @click="go(user.member ? '/mine/settings' : '/login')">
+      <div class="card card-pad me" @click="go(user.member ? '/member/' + user.member.id : '/login')">
         <div class="av" :style="{ background: m ? RANK_COLORS[m.rankLevel] : 'var(--ios-fill)' }">
           <img v-if="m && m.avatar" :src="m.avatar" /><template v-else>{{ m ? m.nickname.slice(0, 1) : '' }}</template><van-icon v-if="!m" name="user-o" />
         </div>
         <div class="info">
           <template v-if="m">
-            <div class="nm">{{ m.nickname }}</div>
+            <div class="nm">{{ m.nickname }} <span class="footnote">个人主页</span></div>
             <div class="chips"><span class="chip" :style="{ color: RANK_COLORS[m.rankLevel] }"><van-icon name="medal" />&nbsp;{{ RANKS[m.rankLevel] }}</span><span class="footnote">{{ maskPhone(m.phone) }}</span></div>
           </template>
           <template v-else><div class="nm">登录 / 注册</div><div class="caption">登录后约搭子、报名赛事、开通会员</div></template>
@@ -34,6 +34,7 @@
         <van-cell v-if="user.ownerBases.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
         <van-cell icon="chat-o" title="消息通知" is-link to="/mine/messages"><template #value><van-badge v-if="user.unread" :content="user.unread" /></template></van-cell>
         <van-cell icon="shield-o" title="约局信用分" is-link :to="user.member ? '/mine/credit' : '/login'"><template #value><span :style="{ color: credit >= 90 ? 'var(--ios-green)' : credit >= 80 ? 'var(--ios-orange)' : 'var(--ios-red)' }">{{ user.member ? credit : '' }}</span></template></van-cell>
+        <van-cell icon="friends-o" title="我的牌友" is-link :to="user.member ? '/mine/friends' : '/login'" value="关注 · 常约牌友" />
         <van-cell icon="calendar-o" title="我的牌桌预约" is-link to="/mine/bookings" />
         <van-cell icon="orders-o" title="开卡记录" is-link to="/mine/orders" />
         <van-cell icon="shop-o" title="基地入驻" is-link to="/mine/apply" />

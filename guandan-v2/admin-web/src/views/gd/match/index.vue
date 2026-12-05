@@ -13,6 +13,7 @@
           <el-table-column prop="joinTime" label="加入时间" min-width="150" />
           <el-table-column label="信用分" min-width="70" align="center"><template #default="{ row: p }"><span :style="p.creditScore < 80 ? 'color:#ff3b30' : ''">{{ p.creditScore }}</span></template></el-table-column>
           <el-table-column label="到场" min-width="80" align="center"><template #default="{ row: p }"><DictTag type="gd_attend_status" :value="p.attend" /></template></el-table-column>
+          <el-table-column label="战绩" min-width="90" align="center"><template #default="{ row: p }"><DictTag type="gd_match_result" :value="p.result" /><span v-if="p.resultPoints" class="rp">+{{ p.resultPoints }}</span></template></el-table-column>
           <el-table-column label="订阅授权" min-width="90" align="center"><template #default="{ row: p }"><el-tag size="small" :type="p.subscribe ? 'success' : 'info'">{{ p.subscribe ? '已授权' : '未授权' }}</el-tag></template></el-table-column>
           <el-table-column label="满员通知" min-width="150"><template #default="{ row: p }">
             <template v-if="p.noticeTime"><DictTag type="gd_wx_status" :value="p.wxStatus" /> <span class="t2">{{ String(p.noticeTime).slice(5, 16) }}</span></template>
@@ -68,6 +69,7 @@ const config = {
 </script>
 
 <style scoped>
+.rp { margin-left: 4px; color: #34c759; font-size: 12px; }
 .players { margin-top: 14px; }
 .pt { font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
 .lock { font-weight: 400; font-size: 13px; color: #34c759; }

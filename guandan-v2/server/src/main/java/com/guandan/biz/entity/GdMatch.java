@@ -40,6 +40,14 @@ public class GdMatch extends BaseEntity {
     @TableField(exist = false) private java.util.List<GdMember> players;
     /** 已锁定的牌桌预约 */
     @TableField(exist = false) private GdTableBooking booking;
+    /** 推荐：距离(km)、推荐理由、推荐分 */
+    @TableField(exist = false) private Double distance;
+    @TableField(exist = false) private java.util.List<String> reasons;
+    @TableField(exist = false) private Integer recommendScore;
+    /** 成员战绩 memberId -> 0 未登记 1 胜 2 负 3 平 */
+    @TableField(exist = false) private java.util.Map<Long, Integer> results;
+    /** 当前用户已评价过的成员 */
+    @TableField(exist = false) private java.util.List<Long> reviewed;
     /** 成员到场情况 memberId -> 0 未标记 1 已到场 2 未到场 */
     @TableField(exist = false) private java.util.Map<Long, Integer> attendance;
 }

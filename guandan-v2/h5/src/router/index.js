@@ -32,6 +32,8 @@ const routes = [
   { path: '/mine/owner', component: v('mine/owner'), meta: { title: '基地核销', auth: true } },
   { path: '/mine/events', component: v('mine/events'), meta: { title: '我的赛事课程', auth: true } },
   { path: '/mine/credit', component: v('mine/credit'), meta: { title: '我的信用分', auth: true } },
+  { path: '/mine/friends', component: v('mine/friends'), meta: { title: '我的牌友', auth: true } },
+  { path: '/member/:id', component: v('member/profile'), meta: { title: '牌友主页' } },
   { path: '/mine/bookings', component: v('mine/bookings'), meta: { title: '我的牌桌预约', auth: true } },
   { path: '/mine/settings', component: v('mine/settings'), meta: { title: '设置', auth: true } },
   { path: '/:p(.*)*', redirect: '/home' }

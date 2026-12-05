@@ -50,16 +50,27 @@ public class EventArrangeService {
         return signupMapper.selectList(new LambdaQueryWrapper<GdEventSignup>().eq(GdEventSignup::getEventId, eventId).eq(GdEventSignup::getStatus, 0).orderByAsc(GdEventSignup::getId));
     }
 
+    /** 报名对应的参赛会员：报名人 + 已确认的搭档 */
+    public static List<Long> members(GdEventSignup s) {
+        List<Long> r = new ArrayList<>();
+        if (s == null) return r;
+        r.add(s.getMemberId());
+        if (s.getPartnerId() != null && Integer.valueOf(2).equals(s.getPartnerStatus())) r.add(s.getPartnerId());
+        return r;
+    }
+
     /** 报名ID -> 显示名（个人赛为昵称，队伍赛为队名，未填队名时为“昵称队”） */
     public Map<Long, String> names(GdEvent e, List<GdEventSignup> list) {
-        Set<Long> mids = list.stream().map(GdEventSignup::getMemberId).collect(Collectors.toSet());
+        Set<Long> mids = list.stream().flatMap(x -> members(x).stream()).collect(Collectors.toSet());
         Map<Long, String> mn = new HashMap<>();
         if (!mids.isEmpty()) memberMapper.selectBatchIds(mids).forEach(m -> mn.put(m.getId(), m.getNickname()));
         boolean ind = individual(e);
         Map<Long, String> r = new LinkedHashMap<>();
         for (GdEventSignup s : list) {
             String nick = mn.getOrDefault(s.getMemberId(), "选手" + s.getMemberId());
-            r.put(s.getId(), ind || s.getTeamName() == null || s.getTeamName().isBlank() ? (ind ? nick : nick + "队") : s.getTeamName());
+            List<Long> ms = members(s);
+            String team = ms.size() > 1 ? nick + "&" + mn.getOrDefault(ms.get(1), "搭档") : nick + "队";
+            r.put(s.getId(), ind || s.getTeamName() == null || s.getTeamName().isBlank() ? (ind ? nick : team) : s.getTeamName());
         }
         return r;
     }
@@ -80,7 +91,7 @@ public class EventArrangeService {
     public void fill(GdEvent e, List<GdEventTable> list, Long memberId) {
         List<GdEventSignup> all = signupMapper.selectList(new LambdaQueryWrapper<GdEventSignup>().eq(GdEventSignup::getEventId, e.getId()));
         Map<Long, String> nm = names(e, all);
-        Map<Long, Long> owner = all.stream().collect(Collectors.toMap(GdEventSignup::getId, GdEventSignup::getMemberId, (a, b) -> a));
+        Map<Long, List<Long>> owner = all.stream().collect(Collectors.toMap(GdEventSignup::getId, EventArrangeService::members, (a, b) -> a));
         Set<Long> mids = new HashSet<>();
         list.forEach(t -> { if (t.getSubmitMemberId() != null) mids.add(t.getSubmitMemberId()); if (t.getConfirmMemberId() != null) mids.add(t.getConfirmMemberId()); });
         Map<Long, String> mn = new HashMap<>();
@@ -91,8 +102,8 @@ public class EventArrangeService {
             t.setSubmitName(mn.get(t.getSubmitMemberId()));
             t.setConfirmName(mn.get(t.getConfirmMemberId()));
             if (memberId != null) {
-                if (ids(t.getSideA()).stream().anyMatch(i -> memberId.equals(owner.get(i)))) t.setMySide("A");
-                else if (ids(t.getSideB()).stream().anyMatch(i -> memberId.equals(owner.get(i)))) t.setMySide("B");
+                if (ids(t.getSideA()).stream().anyMatch(i -> owner.getOrDefault(i, List.of()).contains(memberId))) t.setMySide("A");
+                else if (ids(t.getSideB()).stream().anyMatch(i -> owner.getOrDefault(i, List.of()).contains(memberId))) t.setMySide("B");
             }
         }
     }
@@ -102,8 +113,8 @@ public class EventArrangeService {
         List<GdEventSignup> list = entries(e.getId());
         Map<Long, String> nm = names(e, list);
         Map<Long, long[]> acc = new LinkedHashMap<>(); // point, score, against, wins, played
-        Map<Long, Long> owner = new HashMap<>();
-        for (GdEventSignup s : list) { acc.put(s.getId(), new long[5]); owner.put(s.getId(), s.getMemberId()); }
+        Map<Long, List<Long>> owner = new HashMap<>();
+        for (GdEventSignup s : list) { acc.put(s.getId(), new long[5]); owner.put(s.getId(), members(s)); }
         for (GdEventTable t : tables(e.getId(), null)) {
             if (t.getStatus() == T_BYE) { for (Long i : ids(t.getSideA())) add(acc, i, nz(t.getPointA()), 0, 0, false); continue; }
             if (t.getStatus() != T_CONFIRMED) continue;
@@ -114,7 +125,8 @@ public class EventArrangeService {
         List<Map<String, Object>> rows = new ArrayList<>();
         acc.forEach((id, v) -> {
             Map<String, Object> r = new LinkedHashMap<>();
-            r.put("signupId", id); r.put("memberId", owner.get(id)); r.put("name", nm.get(id));
+            List<Long> ms = owner.get(id);
+            r.put("signupId", id); r.put("memberId", ms.get(0)); r.put("memberIds", ms); r.put("name", nm.get(id));
             r.put("point", v[0]); r.put("score", v[1]); r.put("against", v[2]); r.put("net", v[1] - v[2]); r.put("wins", v[3]); r.put("played", v[4]);
             rows.add(r);
         });
@@ -192,10 +204,10 @@ public class EventArrangeService {
         u.setId(eventId); u.setCurrentRound(round);
         if (e.getStatus() == null || e.getStatus() == 0) u.setStatus(1);
         eventMapper.updateById(u);
-        Map<Long, Long> owner = list.stream().collect(Collectors.toMap(GdEventSignup::getId, GdEventSignup::getMemberId, (x, y) -> x));
+        Map<Long, List<Long>> owner = list.stream().collect(Collectors.toMap(GdEventSignup::getId, EventArrangeService::members, (x, y) -> x));
         for (GdEventTable t : created) {
             List<Long> all = new ArrayList<>(ids(t.getSideA())); all.addAll(ids(t.getSideB()));
-            for (Long sid : all) notifyService.send(owner.get(sid), NotifyService.TYPE_EVENT, "第 " + round + " 轮对阵已出",
+            for (Long sid : all) for (Long mid : owner.getOrDefault(sid, List.of())) notifyService.send(mid, NotifyService.TYPE_EVENT, "第 " + round + " 轮对阵已出",
                     "【" + e.getName() + "】第 " + round + " 轮" + (t.getStatus() == T_BYE ? "您本轮轮空（记场分 " + BYE + "）" : "您在 " + t.getTableNo() + " 号桌，请就位；赛后扫描桌牌二维码录分"), eventId, false);
         }
         return round;
@@ -277,7 +289,7 @@ public class EventArrangeService {
         String other = "A".equals(t.getMySide()) ? t.getSideB() : t.getSideA();
         for (Long sid : ids(other)) {
             GdEventSignup su = signupMapper.selectById(sid);
-            if (su != null) notifyService.send(su.getMemberId(), NotifyService.TYPE_EVENT, "请确认本桌成绩",
+            for (Long mid : members(su)) notifyService.send(mid, NotifyService.TYPE_EVENT, "请确认本桌成绩",
                     "【" + e.getName() + "】第 " + t.getRoundNo() + " 轮 " + t.getTableNo() + " 号桌成绩已提交（" + s[0] + ":" + s[1] + "），请核对确认", e.getId(), false);
         }
         return t;
@@ -338,7 +350,8 @@ public class EventArrangeService {
             int rank = (int) r.get("rank");
             double pct = rank == 1 ? 1 : rank == 2 ? 0.7 : rank == 3 ? 0.5 : 0.2;
             int pts = Math.max(1, (int) Math.round(champ * pct));
-            Long mid = (Long) r.get("memberId");
+            @SuppressWarnings("unchecked") List<Long> ms = (List<Long>) r.get("memberIds");
+            for (Long mid : ms) {
             GdEventScore s = new GdEventScore();
             s.setEventId(eventId); s.setMemberId(mid); s.setRanking(rank); s.setPoints(pts);
             s.setRemark("场分 " + r.get("point") + "，小分 " + r.get("score") + "（现场计分自动生成）");
@@ -347,6 +360,7 @@ public class EventArrangeService {
             GdMember m = memberMapper.selectById(mid);
             if (m != null) { GdMember u = new GdMember(); u.setId(mid); u.setMatchCount(nz(m.getMatchCount()) + 1); memberMapper.updateById(u); }
             notifyService.send(mid, NotifyService.TYPE_EVENT, "赛事成绩已公布", "【" + e.getName() + "】您获得第 " + rank + " 名，积分 +" + pts, eventId, false);
+            }
         }
         GdEvent u = new GdEvent(); u.setId(eventId); u.setStatus(2);
         eventMapper.updateById(u);
