@@ -142,7 +142,7 @@ onMounted(async () => {
   g.value = r.data
   const firstAvail = (g.value.skus || []).find(s => (s.stock || 0) > 0) || g.value.skus?.[0]
   if (firstAvail) selSkuId.value = firstAvail.id
-  try { freeFreight.value = (await get('/app/shop/home', null, { silent: true })).data?.freeFreight || '199' } catch { /* ignore */ }
+  try { freeFreight.value = (await get('/app/shop/config', null, { silent: true })).data?.freeFreight || '199' } catch { /* ignore */ }
   if (getToken()) {
     try { cartCount.value = (await get('/app/shop/cart/count', null, { silent: true })).data || 0 } catch { /* ignore */ }
   }

@@ -33,6 +33,14 @@ public class FileController {
         String name = Optional.ofNullable(file.getOriginalFilename()).orElse("file");
         String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase() : "";
         if (!ALLOWED.contains(ext)) throw new BizException("不支持的文件类型：" + ext);
+        byte[] head = new byte[12];
+        int nRead;
+        try (InputStream probe = file.getInputStream()) {
+            nRead = probe.read(head);
+        }
+        if (!matchesMagicBytes(ext, head, Math.max(0, nRead))) {
+            throw new BizException("文件内容与扩展名 ." + ext + " 不匹配，已拒绝上传");
+        }
         String objectName = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd")) + "/"
                 + UUID.randomUUID().toString().replace("-", "") + "." + ext;
         try (InputStream in = file.getInputStream()) {
@@ -83,5 +91,25 @@ public class FileController {
         try (InputStream in = storage.get(objectName)) {
             in.transferTo(resp.getOutputStream());
         }
+    }
+
+    /** 校验常见二进制文件头魔数，防止伪造后缀上传 HTML/脚本/可执行文件 */
+    public static boolean matchesMagicBytes(String ext, byte[] h, int len) {
+        if ("txt".equals(ext)) return len > 0;
+        if (len < 2) return false;
+        int b0 = h[0] & 0xFF, b1 = h[1] & 0xFF;
+        int b2 = len > 2 ? (h[2] & 0xFF) : -1, b3 = len > 3 ? (h[3] & 0xFF) : -1;
+        return switch (ext) {
+            case "jpg", "jpeg" -> len >= 3 && b0 == 0xFF && b1 == 0xD8 && b2 == 0xFF;
+            case "png" -> len >= 4 && b0 == 0x89 && b1 == 0x50 && b2 == 0x4E && b3 == 0x47;
+            case "gif" -> len >= 4 && b0 == 0x47 && b1 == 0x49 && b2 == 0x46 && b3 == 0x38;
+            case "bmp" -> b0 == 0x42 && b1 == 0x4D;
+            case "webp" -> len >= 12 && b0 == 0x52 && b1 == 0x49 && b2 == 0x46 && b3 == 0x46
+                    && (h[8] & 0xFF) == 0x57 && (h[9] & 0xFF) == 0x45 && (h[10] & 0xFF) == 0x42 && (h[11] & 0xFF) == 0x50;
+            case "pdf" -> len >= 4 && b0 == 0x25 && b1 == 0x50 && b2 == 0x44 && b3 == 0x46;
+            case "zip", "docx", "xlsx" -> len >= 4 && b0 == 0x50 && b1 == 0x4B && (b2 == 0x03 || b2 == 0x05 || b2 == 0x07);
+            case "doc", "xls" -> len >= 4 && b0 == 0xD0 && b1 == 0xCF && b2 == 0x11 && b3 == 0xE0;
+            default -> false;
+        };
     }
 }

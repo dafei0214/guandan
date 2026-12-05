@@ -392,4 +392,22 @@ class V32IntegrationTest {
         cb.setChecked(0);
         assertEquals(200, appShop.checkAllCart(cb).getCode());
     }
+
+    @Test
+    void uploadFileMagicBytesValidation() {
+        byte[] png = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A};
+        byte[] jpg = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0};
+        byte[] pdf = "%PDF-1.7".getBytes();
+        byte[] html = "<html><script>alert(1)</script></html>".getBytes();
+        byte[] zip = new byte[]{0x50, 0x4B, 0x03, 0x04};
+        assertTrue(com.guandan.system.controller.FileController.matchesMagicBytes("png", png, png.length));
+        assertTrue(com.guandan.system.controller.FileController.matchesMagicBytes("jpg", jpg, jpg.length));
+        assertTrue(com.guandan.system.controller.FileController.matchesMagicBytes("pdf", pdf, pdf.length));
+        assertTrue(com.guandan.system.controller.FileController.matchesMagicBytes("docx", zip, zip.length));
+        assertFalse(com.guandan.system.controller.FileController.matchesMagicBytes("png", html, html.length));
+        assertFalse(com.guandan.system.controller.FileController.matchesMagicBytes("jpg", html, html.length));
+        assertFalse(com.guandan.system.controller.FileController.matchesMagicBytes("pdf", html, html.length));
+        assertFalse(com.guandan.system.controller.FileController.matchesMagicBytes("xlsx", html, html.length));
+        assertFalse(com.guandan.system.controller.FileController.matchesMagicBytes("exe", html, html.length));
+    }
 }

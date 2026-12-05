@@ -229,6 +229,7 @@
 </template>
 
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
@@ -285,7 +286,7 @@ async function arrangeNext() {
 }
 async function copyLiveUrl() {
   const url = `${location.origin}${location.pathname}#/event/${curId.value}/live`
-  try { await navigator.clipboard.writeText(url); showSuccessToast('已复制实时榜链接') } catch { showToast(url) }
+  await copyText(url, '已复制实时榜链接')
 }
 async function checkConflicts() {
   if (!round.value) return showToast('尚未编排轮次')

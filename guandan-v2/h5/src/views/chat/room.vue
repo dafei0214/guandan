@@ -94,6 +94,7 @@
 </template>
 
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
@@ -183,7 +184,8 @@ async function openGroupDrawer() {
 }
 async function copyCode() {
   const c = grpDetail.value.group?.inviteCode || ''
-  try { await navigator.clipboard.writeText(c); showSuccessToast('邀请码已复制：' + c) } catch { showToast(c) }
+  if (!c) return
+  await copyText(c, '邀请码已复制：' + c)
 }
 async function toggleMuteAll(v) {
   await put(`/app/im/groups/${group.value.id}`, { muteAll: v ? 1 : 0 })

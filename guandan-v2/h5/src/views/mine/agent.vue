@@ -38,7 +38,7 @@
           <van-empty v-if="!d.channels.length" description="还没有创建专属渠道码" />
         </van-tab>
 
-        <van-tab :title="`区域会员(${d.members.length})`" name="mem">
+        <van-tab :title="`区域会员(${d.regionTotal ?? d.members.length})`" name="mem">
           <div style="height:10px" />
           <div class="card">
             <div v-for="m in d.members" :key="m.memberId" class="row">
@@ -96,6 +96,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { onMounted, reactive, ref } from 'vue'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
 import { del, get, post } from '@/api/request'
@@ -116,39 +117,45 @@ async function load() {
 async function createCh(action) {
   if (action !== 'confirm') return true
   if (!chForm.name.trim()) { showToast('请填写渠道名称'); return false }
-  await post('/app/promo/channels', { name: chForm.name.trim(), scene: chForm.scene.trim() || 'home' })
-  showSuccessToast('渠道已创建')
-  chForm.name = ''
-  load()
-  return true
+  try {
+    await post('/app/promo/channels', { name: chForm.name.trim(), scene: chForm.scene.trim() || 'home' })
+    showSuccessToast('渠道已创建')
+    chForm.name = ''
+    load()
+    return true
+  } catch { return false }
 }
 
 async function delCh(ch) {
-  await showConfirmDialog({ title: '删除渠道', message: `确定删除渠道「${ch.name}」吗？` })
+  try { await showConfirmDialog({ title: '删除渠道', message: `确定删除渠道「${ch.name}」吗？` }) } catch { return }
   await del('/app/promo/channels/' + ch.id)
   showSuccessToast('已删除'); load()
 }
 
 async function copyCh(ch) {
+  if (!user.member?.inviteCode) { try { await user.load() } catch { /* ignore */ } }
   const code = user.member?.inviteCode || ''
   const url = `${location.origin}${location.pathname}#/promo?c=${code}&ch=${ch.code}&s=${ch.scene || 'home'}`
-  try { await navigator.clipboard.writeText(url); showToast('渠道链接已复制') } catch { showToast({ message: url, duration: 4000 }) }
+  await copyText(url, '渠道链接已复制')
 }
 
 async function reviewL2(ap, approve) {
-  await showConfirmDialog({ title: approve ? '同意初审' : '拒绝申请', message: `确认${approve ? '同意' : '拒绝'}【${ap.realName}】加入您的区域推广团队？` })
+  try { await showConfirmDialog({ title: approve ? '同意初审' : '拒绝申请', message: `确认${approve ? '同意' : '拒绝'}【${ap.realName}】加入您的区域推广团队？` }) } catch { return }
   await post(`/app/promo/agent/l2-review/${ap.id}`, { approve, remark: approve ? '一级代理同意' : '暂不招募' })
   showSuccessToast('已处理'); load()
 }
 
 async function toggleL2(s) {
   const enable = s.status !== 0
-  await showConfirmDialog({ title: enable ? '启用代理' : '停用代理', message: `确认${enable ? '启用' : '停用'}【${s.nickname}】的二级代理身份？` })
+  try { await showConfirmDialog({ title: enable ? '启用代理' : '停用代理', message: `确认${enable ? '启用' : '停用'}【${s.nickname}】的二级代理身份？` }) } catch { return }
   await post(`/app/promo/agent/l2-toggle/${s.id}`, null, { params: { enable } })
   showSuccessToast('已更新'); load()
 }
 
-onMounted(load)
+onMounted(() => {
+  if (!user.member) user.load().catch(() => {})
+  load()
+})
 </script>
 <style scoped>
 .hero { margin: 10px 16px 12px; border-radius: 18px; padding: 16px; color: #f5d9a8; background: linear-gradient(135deg,#1c1c1e,#3a3a3c); }

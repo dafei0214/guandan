@@ -321,7 +321,9 @@ async function submit() {
 
 async function remove(list) {
   const name = config.nameField ? list.map(r => r[config.nameField]).slice(0, 3).join('、') + (list.length > 3 ? ' 等' : '') : `${list.length} 条数据`
-  await ElMessageBox.confirm(`确定删除【${name}】吗？删除后不可恢复。`, '删除确认', { type: 'warning', closeOnClickModal: false })
+  try {
+    await ElMessageBox.confirm(`确定删除【${name}】吗？删除后不可恢复。`, '删除确认', { type: 'warning', closeOnClickModal: false })
+  } catch { return }
   const r = await del(`${config.api}/${list.map(x => x.id).join(',')}`)
   ElMessage.success(r.msg || '删除成功')
   if (rows.value.length === list.length && pageNum.value > 1) pageNum.value--

@@ -121,8 +121,13 @@ public class DashboardController {
         }
         r.put("trend", Map.of("days", x, "counts", y));
         r.put("activity", groupBuyService.stats());
-        r.put("topInviters", jdbc.queryForList("select m.id, m.nickname, m.phone, count(i.id) cnt, max(i.create_time) lastTime from gd_invite_record i " +
-                "join gd_member m on m.id=i.inviter_id group by m.id, m.nickname, m.phone order by cnt desc limit 10"));
+        List<Map<String, Object>> topInviters = jdbc.queryForList("select m.id, m.nickname, m.phone, count(i.id) cnt, max(i.create_time) lastTime from gd_invite_record i " +
+                "join gd_member m on m.id=i.inviter_id group by m.id, m.nickname, m.phone order by cnt desc limit 10");
+        for (Map<String, Object> row : topInviters) {
+            Object ph = row.get("phone");
+            if (ph != null) row.put("phone", PrivacyService.maskPhone(String.valueOf(ph)));
+        }
+        r.put("topInviters", topInviters);
         return R.ok(r);
     }
 }

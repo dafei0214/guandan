@@ -173,6 +173,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
@@ -282,12 +283,11 @@ async function confirmMockPay(action) {
   } catch { return false }
 }
 
-async function cancel() { await showConfirmDialog({ title: '取消报名', message: '确定取消该赛事报名吗？' }); await post(`/app/events/${e.value.id}/cancel`); showSuccessToast('已取消'); load() }
+async function cancel() { try { await showConfirmDialog({ title: '取消报名', message: '确定取消该赛事报名吗？' }) } catch { return } await post(`/app/events/${e.value.id}/cancel`); showSuccessToast('已取消'); load() }
 async function share() {
   const url = location.origin + location.pathname + '#/event/' + e.value.id
-  if (navigator.share) { try { await navigator.share({ title: e.value.name, url }) } catch { /* cancel */ } return }
-  try { await navigator.clipboard.writeText(e.value.name + ' ' + url) } catch { /* ignore */ }
-  showToast('链接已复制')
+  if (navigator.share) { try { await navigator.share({ title: e.value.name, url }); return } catch { /* fallback */ } }
+  await copyText(e.value.name + ' ' + url, '链接已复制')
 }
 const evPoster = reactive({ show: false, url: '' })
 async function makeEventPoster() {

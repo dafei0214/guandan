@@ -60,6 +60,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showSuccessToast, showToast } from 'vant'
@@ -110,8 +111,7 @@ async function boost(code) {
 
 async function copyCode(tk) {
   const url = location.origin + location.pathname + '#/like/' + tk.id
-  try { await navigator.clipboard.writeText(`帮我在山城约掼点个赞！助力码：${tk.shareCode}，或打开 ${url}`) } catch { /* ignore */ }
-  showToast('助力码已复制：' + tk.shareCode)
+  await copyText(`帮我在山城约掼点个赞！助力码：${tk.shareCode}，或打开 ${url}`, '助力码已复制：' + tk.shareCode)
 }
 
 onMounted(load)

@@ -25,18 +25,18 @@ export function clearToken() {
   sessionStorage.removeItem(TOKEN)
 }
 
-// 简单混淆存储（避免明文），保存 30 天
-const enc = s => btoa(unescape(encodeURIComponent(s))).split('').reverse().join('')
-const dec = s => decodeURIComponent(escape(atob(s.split('').reverse().join(''))))
-
-export function saveRemember(username, password) {
-  localStorage.setItem(REMEMBER, JSON.stringify({ u: username, p: enc(password), expire: Date.now() + 30 * DAY }))
+// 仅记住登录账号（禁止在 localStorage 持久化密码或可逆 Base64 密码，降低 XSS 泄露风险）
+export function saveRemember(username) {
+  if (!username) return clearRemember()
+  localStorage.setItem(REMEMBER, JSON.stringify({ u: username, expire: Date.now() + 30 * DAY }))
 }
 export function loadRemember() {
   try {
     const o = JSON.parse(localStorage.getItem(REMEMBER))
     if (!o || o.expire < Date.now()) { localStorage.removeItem(REMEMBER); return null }
-    return { username: o.u, password: dec(o.p) }
+    // 自动清理历史版本遗留的 p 字段
+    if (o.p !== undefined) localStorage.setItem(REMEMBER, JSON.stringify({ u: o.u, expire: o.expire }))
+    return { username: o.u || '', password: '' }
   } catch { return null }
 }
 export function clearRemember() { localStorage.removeItem(REMEMBER) }

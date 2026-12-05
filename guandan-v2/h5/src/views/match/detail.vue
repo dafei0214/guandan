@@ -133,6 +133,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { computed, onMounted, reactive, ref } from 'vue'
 import dayjs from 'dayjs'
 import { useRoute } from 'vue-router'
@@ -198,8 +199,7 @@ async function onShare(o) {
   const text = `【掼蛋约局】${m.value.title}｜${friendlyTime(m.value.startTime)}｜${m.value.baseName}｜还差${m.value.maxPlayers - m.value.joinedCount}人`
   if (o.name === '系统分享' && navigator.share) { try { await navigator.share({ title: m.value.title, text, url: link() }) } catch { /* cancel */ } }
   else {
-    try { await navigator.clipboard.writeText(text + ' ' + link()) } catch { /* ignore */ }
-    showToast(o.name === '微信好友' ? '链接已复制，打开微信粘贴发送给好友（小程序版可直接转发）' : '链接已复制')
+    await copyText(text + ' ' + link(), o.name === '微信好友' ? '链接已复制，打开微信粘贴发送给好友（小程序版可直接转发）' : '链接已复制')
   }
   showShare.value = false
 }

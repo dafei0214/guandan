@@ -40,6 +40,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { showDialog, showToast } from 'vant'
@@ -65,7 +66,8 @@ async function share() {
   const url = location.href.split('#')[0] + '#/group/' + t.value.id
   const text = `我在拼【${a.value.name}】，¥${Number(a.value.groupPrice)} 开通${a.value.cardName}，还差 ${t.value.groupSize - t.value.joinedCount} 人：${url}`
   try { if (navigator.share) { await navigator.share({ title: a.value.name, text, url }); return } } catch { /* 用户取消 */ }
-  try { await navigator.clipboard.writeText(text); showToast('链接已复制，发给牌友吧') } catch { showDialog({ title: '复制下方链接分享', message: text }) }
+  const ok = await copyText(text, '链接已复制，发给牌友吧')
+  if (!ok) showDialog({ title: '复制下方链接分享', message: text })
 }
 onMounted(load)
 </script>

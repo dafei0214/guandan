@@ -109,6 +109,7 @@
   </div>
 </template>
 <script setup>
+import { copyText } from '@/utils/clipboard'
 import { onMounted, ref } from 'vue'
 import QRCode from 'qrcode'
 import { showToast } from 'vant'
@@ -176,12 +177,12 @@ function save() {
   showToast('海报已生成下载，手机上可长按保存')
 }
 async function copyCode() {
-  try { await navigator.clipboard.writeText(c.value.inviteCode); showToast('推广码已复制：' + c.value.inviteCode) } catch { showToast('推广码：' + c.value.inviteCode) }
+  await copyText(c.value.inviteCode, '推广码已复制：' + c.value.inviteCode)
 }
 async function copyLink() {
   logShare()
   const text = `我在山城约掼约搭子打比赛，免实名注册送免费畅玩券和掼豆：${shareLink()}`
-  try { await navigator.clipboard.writeText(text); showToast('推广链接已复制') } catch { showToast({ message: text, duration: 5000 }) }
+  await copyText(text, '推广链接已复制')
 }
 
 onMounted(async () => {
