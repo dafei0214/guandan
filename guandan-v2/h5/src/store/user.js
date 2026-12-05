@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { get, post } from '@/api/request'
 import { getToken, clearToken } from '@/utils/auth'
 export const useUserStore = defineStore('user', {
-  state: () => ({ member: null, cardRemain: 0, couponCount: 0, unread: 0, inviteCount: 0, ownerBases: [], agent: null }),
+  state: () => ({ member: null, cardRemain: 0, couponCount: 0, unread: 0, inviteCount: 0, ownerBases: [], agent: null, inviteBannerBeans: 100, refereeCount: 0, orgCount: 0, isMerchant: false }),
   getters: { logged: () => !!getToken() },
   actions: {
     async load() {

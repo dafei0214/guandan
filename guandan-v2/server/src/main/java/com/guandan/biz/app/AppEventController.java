@@ -46,10 +46,13 @@ public class AppEventController {
     @Anonymous
     @GetMapping("/events")
     public R<PageResult<GdEvent>> events(@RequestParam(defaultValue = "1") long pageNum, @RequestParam(defaultValue = "10") long pageSize,
-                                         @RequestParam(required = false) Integer status) {
+                                         @RequestParam(required = false) Integer status,
+                                         @RequestParam(required = false) Integer eventTag) {
         LambdaQueryWrapper<GdEvent> qw = new LambdaQueryWrapper<GdEvent>().ne(GdEvent::getStatus, 3)
-                .eq(status != null, GdEvent::getStatus, status).orderByAsc(GdEvent::getStatus).orderByDesc(GdEvent::getStartTime);
-        Page<GdEvent> p = eventService.page(new Page<>(pageNum, pageSize), qw);
+                .eq(status != null, GdEvent::getStatus, status)
+                .eq(eventTag != null, GdEvent::getEventTag, eventTag)
+                .orderByAsc(GdEvent::getStatus).orderByDesc(GdEvent::getStartTime);
+        Page<GdEvent> p = eventService.page(new Page<>(pageNum, Math.min(pageSize, 50)), qw);
         nameHelper.bases(p.getRecords(), GdEvent::getBaseId, GdEvent::setBaseName);
         return R.ok(PageResult.of(p));
     }

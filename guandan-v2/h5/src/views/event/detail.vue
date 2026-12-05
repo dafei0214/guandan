@@ -7,6 +7,7 @@
         <div class="chips">
           <span class="chip" :class="EVENT_STATUS[e.status][1]">{{ EVENT_STATUS[e.status][0] }}</span>
           <span class="chip blue">{{ dictLabel(dict, 'gd_event_type', e.eventType) }}</span>
+          <span v-if="e.eventTag" class="chip" style="background:rgba(185,28,28,.12);color:#991b1b">{{ ({ 1:'新手场', 2:'精英赛', 3:'主题赛', 4:'联谊赛', 5:'企业定制' })[e.eventTag] }}</span>
           <span class="chip" :class="isPaid ? 'red' : 'green'">{{ isPaid ? `报名费 ¥${feeNum.toFixed(2)}` : '免费积分赛' }}</span>
           <span v-if="e.scoringRuleVersion" class="chip orange">{{ e.scoringRuleVersion }}</span>
         </div>
@@ -42,7 +43,8 @@
         <van-cell v-if="e.orgId" icon="cluster-o" title="主办组织" value="查看主页" is-link :to="'/org/' + e.orgId" />
         <van-cell icon="friends-o" title="报名人数" :value="e.signupCount + ' / ' + e.maxPlayers" />
         <van-cell icon="balance-o" title="报名服务费" :value="isPaid ? `¥${feeNum.toFixed(2)}（支持叠加券）` : '免费'" />
-        <van-cell icon="label-o" title="赛制 / 规则" :value="`${FORMAT_MAP[e.format] || '积分编排赛'} · ${e.scoringRuleVersion || 'V2026.1'}`" />
+        <van-cell icon="label-o" title="赛制 / 规则" :value="`${FORMAT_MAP[e.format] || '积分编排赛'} · ${e.dealsPerRound || 9}副/${e.roundMinutes || 50}分`" />
+        <van-cell v-if="e.contactName || e.contactPhone" icon="phone-o" title="赛事咨询" :value="[e.contactName, e.contactPhone].filter(Boolean).join(' · ')" :is-link="!!e.contactPhone" :url="e.contactPhone ? 'tel:' + e.contactPhone : undefined" />
         <van-cell icon="medal-o" title="冠军积分" :value="'+' + e.championPoints" />
       </van-cell-group>
 
@@ -62,6 +64,10 @@
       <div class="card card-pad text">{{ e.intro || '暂无介绍' }}</div>
       <div class="section-title">赛事规则</div>
       <div class="card card-pad text">{{ e.rules || '按照中国掼蛋竞赛规则执行。' }}</div>
+      <template v-if="e.safetyNotice">
+        <div class="section-title">安全告知书</div>
+        <div class="card card-pad text" style="border-left:3px solid #c81e1e">{{ e.safetyNotice }}</div>
+      </template>
       <template v-if="scores.length">
         <div class="section-title">成绩积分</div>
         <div class="card">

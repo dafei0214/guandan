@@ -26,6 +26,7 @@ public class AppShopController {
     private final GdShopOrderService orderService;
     private final com.guandan.system.service.ConfigService configService;
     private final PaymentGuard paymentGuard;
+    private final GdMemberService memberService;
 
     @Data public static class CartBody { private Long skuId; private Integer quantity; private Integer checked; }
     @Data public static class OrderBody { private List<Long> cartIds; private List<ShopService.Line> items; private Long addressId; private String remark; private String reason; }
@@ -40,6 +41,14 @@ public class AppShopController {
         shopService.fillGoods(rec, false); shopService.fillGoods(ip, false);
         r.put("recommend", rec); r.put("ip", ip);
         r.put("freight", configService.get("gd.shop.freight", "10")); r.put("freeFreight", configService.get("gd.shop.freeFreight", "199"));
+        r.put("beanRate", configService.getLong("gd.shop.beanRate", 10L));
+        com.guandan.framework.auth.LoginUser lu = SecurityUtils.get();
+        int myBeans = 0;
+        if (lu != null && com.guandan.framework.auth.LoginUser.TYPE_APP.equals(lu.getUserType())) {
+            GdMember gm = memberService.getById(lu.getUserId());
+            if (gm != null && gm.getBeans() != null) myBeans = gm.getBeans();
+        }
+        r.put("memberBeans", myBeans);
         return R.ok(r);
     }
 

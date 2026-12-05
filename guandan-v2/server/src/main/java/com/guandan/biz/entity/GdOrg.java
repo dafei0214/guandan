@@ -27,6 +27,8 @@ public class GdOrg extends BaseEntity {
     @ExcelProperty("负责人会员ID") private Long ownerMemberId;
     @ExcelProperty("组织简介") private String intro;
     @ExcelProperty("成员数") private Integer memberCount;
+    @ExcelProperty("评级") private String ratingGrade;
+    @QueryType(QueryType.Type.IGNORE) private String benefitConfig;
     @Dict("gd_audit_status") @ExcelProperty(value = "审核状态", converter = DictConverter.class) private Integer auditStatus;
     @ExcelProperty("审核意见") private String auditRemark;
     @ExcelProperty("审核时间") private LocalDateTime auditTime;

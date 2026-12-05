@@ -45,6 +45,8 @@ const routes = [
   { path: '/mine/messages', component: v('mine/messages'), meta: { title: '消息', auth: true } },
   { path: '/mine/code', component: v('mine/code'), meta: { title: '核销码', auth: true } },
   { path: '/mine/owner', component: v('mine/owner'), meta: { title: '基地核销', auth: true } },
+  { path: '/mine/referee', component: v('mine/referee'), meta: { title: '裁判工作台', auth: true } },
+  { path: '/organize', redirect: '/mine/referee' },
   { path: '/mine/events', component: v('mine/events'), meta: { title: '我的赛事课程', auth: true } },
   { path: '/mine/credit', component: v('mine/credit'), meta: { title: '我的信用分', auth: true } },
   { path: '/mine/friends', component: v('mine/friends'), meta: { title: '我的牌友', auth: true } },

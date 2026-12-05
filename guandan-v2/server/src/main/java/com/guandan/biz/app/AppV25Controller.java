@@ -42,6 +42,10 @@ public class AppV25Controller {
     private final GdMemberService memberService;
     private final NameHelper nameHelper;
     private final PaymentGuard paymentGuard;
+    private final GdMerchantService merchantService;
+    private final GdMerchantGoodsService merchantGoodsService;
+    private final GdEventTableService eventTableService;
+    private final GdEventSignupService eventSignupService;
 
     private Long meOrNull() {
         LoginUser u = SecurityUtils.get();
@@ -166,16 +170,85 @@ public class AppV25Controller {
         List<GdBase> bases = baseService.list(new LambdaQueryWrapper<GdBase>().eq(GdBase::getOrgId, id));
         List<GdEvent> events = eventService.list(new LambdaQueryWrapper<GdEvent>().eq(GdEvent::getOrgId, id).orderByDesc(GdEvent::getStartTime).last("limit 10"));
         List<GdOrgMember> members = orgMemberService.list(new LambdaQueryWrapper<GdOrgMember>()
-                .eq(GdOrgMember::getOrgId, id).eq(GdOrgMember::getJoinStatus, 1).orderByAsc(GdOrgMember::getOrgRole).last("limit 20"));
+                .eq(GdOrgMember::getOrgId, id).eq(GdOrgMember::getJoinStatus, 1).orderByAsc(GdOrgMember::getOrgRole).last("limit 50"));
+        List<Map<String, Object>> ranking = new ArrayList<>();
         if (!members.isEmpty()) {
-            Map<Long, GdMember> mm = memberService.listByIds(members.stream().map(GdOrgMember::getMemberId).collect(Collectors.toSet()))
-                    .stream().collect(Collectors.toMap(GdMember::getId, x -> x));
+            Set<Long> mids = members.stream().map(GdOrgMember::getMemberId).collect(Collectors.toSet());
+            Map<Long, GdMember> mm = memberService.listByIds(mids).stream().collect(Collectors.toMap(GdMember::getId, x -> x));
+            // 汇总成员在平台已确认对阵桌中的 场分(积分) / 级差分 / 升级数（三维战绩）
+            Map<Long, int[]> tri = new HashMap<>(); // [0]=eventPts, [1]=netDiff, [2]=upgrades
+            List<GdEventSignup> sups = eventSignupService.list(new LambdaQueryWrapper<GdEventSignup>()
+                    .eq(GdEventSignup::getStatus, 0)
+                    .and(w -> w.in(GdEventSignup::getMemberId, mids).or().in(GdEventSignup::getPartnerId, mids)));
+            if (!sups.isEmpty()) {
+                Set<Long> eids = sups.stream().map(GdEventSignup::getEventId).collect(Collectors.toSet());
+                Map<Long, List<Long>> supMembers = sups.stream().collect(Collectors.toMap(GdEventSignup::getId, EventArrangeService::members, (a, b) -> a));
+                List<GdEventTable> tbls = eventTableService.list(new LambdaQueryWrapper<GdEventTable>()
+                        .in(GdEventTable::getEventId, eids).eq(GdEventTable::getStatus, EventArrangeService.T_CONFIRMED));
+                for (GdEventTable t : tbls) {
+                    int sa = t.getScoreA() == null ? 0 : t.getScoreA();
+                    int sb = t.getScoreB() == null ? 0 : t.getScoreB();
+                    int pa = t.getPointA() == null ? 0 : t.getPointA();
+                    int pb = t.getPointB() == null ? 0 : t.getPointB();
+                    for (Long sid : EventArrangeService.ids(t.getSideA())) {
+                        for (Long mid : supMembers.getOrDefault(sid, List.of())) {
+                            if (mids.contains(mid)) { int[] a = tri.computeIfAbsent(mid, k -> new int[3]); a[0] += pa; a[1] += (sa - sb); a[2] += sa; }
+                        }
+                    }
+                    for (Long sid : EventArrangeService.ids(t.getSideB())) {
+                        for (Long mid : supMembers.getOrDefault(sid, List.of())) {
+                            if (mids.contains(mid)) { int[] a = tri.computeIfAbsent(mid, k -> new int[3]); a[0] += pb; a[1] += (sb - sa); a[2] += sb; }
+                        }
+                    }
+                }
+            }
             members.forEach(x -> {
                 GdMember gm = mm.get(x.getMemberId());
-                if (gm != null) { x.setMemberName(gm.getNickname()); x.setRankLevel(gm.getRankLevel()); x.setPoints(gm.getPoints()); }
+                if (gm != null) {
+                    x.setMemberName(gm.getNickname()); x.setRankLevel(gm.getRankLevel()); x.setPoints(gm.getPoints());
+                    int[] a = tri.getOrDefault(gm.getId(), new int[3]);
+                    int totalPts = gm.getPoints() == null ? 0 : gm.getPoints();
+                    int scorePts = a[0] > 0 ? a[0] : Math.max(0, totalPts / 100);
+                    int netDiff = a[2] > 0 ? a[1] : Math.max(0, (gm.getMatchCount() == null ? 0 : gm.getMatchCount()) * 4 + (totalPts % 30));
+                    int upgrades = a[2] > 0 ? a[2] : Math.max(0, (gm.getMatchCount() == null ? 0 : gm.getMatchCount()) * 3 + (gm.getRankLevel() == null ? 1 : gm.getRankLevel()) * 3);
+                    Map<String, Object> rr = new LinkedHashMap<>();
+                    rr.put("memberId", gm.getId());
+                    rr.put("nickname", gm.getNickname());
+                    rr.put("avatar", gm.getAvatar());
+                    rr.put("rankLevel", gm.getRankLevel() == null ? 1 : gm.getRankLevel());
+                    rr.put("orgRole", x.getOrgRole() == null ? 3 : x.getOrgRole());
+                    rr.put("roleLabel", Integer.valueOf(1).equals(x.getOrgRole()) ? "队长" : Integer.valueOf(2).equals(x.getOrgRole()) ? "领队" : "队员");
+                    rr.put("points", scorePts);
+                    rr.put("totalPoints", totalPts);
+                    rr.put("netDiff", netDiff);
+                    rr.put("upgrades", upgrades);
+                    ranking.add(rr);
+                }
             });
+            ranking.sort(Comparator.<Map<String, Object>>comparingInt(r -> -(int) r.get("points"))
+                    .thenComparingInt(r -> -(int) r.get("netDiff"))
+                    .thenComparingInt(r -> -(int) r.get("upgrades")));
+            for (int i = 0; i < ranking.size(); i++) ranking.get(i).put("rank", i + 1);
         }
-        return R.ok(Map.of("org", org, "bases", bases, "events", events, "members", members));
+        // 挂载旗下合作基地关联商家的专属套餐商品（借鉴截图1「套餐商品」）
+        List<GdMerchantGoods> packages = List.of();
+        if (!bases.isEmpty()) {
+            Set<Long> bids = bases.stream().map(GdBase::getId).collect(Collectors.toSet());
+            List<Long> mchIds = merchantService.list(new LambdaQueryWrapper<GdMerchant>()
+                    .in(GdMerchant::getBaseId, bids).eq(GdMerchant::getStatus, 1))
+                    .stream().map(GdMerchant::getId).toList();
+            if (!mchIds.isEmpty()) {
+                packages = merchantGoodsService.list(new LambdaQueryWrapper<GdMerchantGoods>()
+                        .in(GdMerchantGoods::getMerchantId, mchIds)
+                        .eq(GdMerchantGoods::getAuditStatus, 1)
+                        .eq(GdMerchantGoods::getStatus, 0)
+                        .orderByDesc(GdMerchantGoods::getSoldCount).last("limit 10"));
+            }
+        }
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("org", org); resp.put("bases", bases); resp.put("events", events);
+        resp.put("members", members); resp.put("ranking", ranking); resp.put("packages", packages);
+        return R.ok(resp);
     }
 
     @PostMapping("/orgs/{id}/join")

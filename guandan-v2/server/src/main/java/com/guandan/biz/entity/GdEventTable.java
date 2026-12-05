@@ -29,6 +29,15 @@ public class GdEventTable extends BaseEntity {
     @ExcelProperty("B方小分") private Integer scoreB;
     @ExcelProperty("A方场分") private Integer pointA;
     @ExcelProperty("B方场分") private Integer pointB;
+    @ExcelProperty("A方级数") private String levelA;
+    @ExcelProperty("B方级数") private String levelB;
+    @Dict("gd_table_penalty") private Integer penaltyA;
+    @Dict("gd_table_penalty") private Integer penaltyB;
+    private BigDecimal adjPointA;
+    private BigDecimal adjPointB;
+    private Integer adjNetA;
+    private Integer adjNetB;
+    private Integer locked;
     /** 每副结果 JSON：[{"w":"A","t":1}]，t=1双上6:0 2头游+三游5:1 3头游+末游4:2 */
     @QueryType(QueryType.Type.IGNORE) private String deals;
     @Dict("gd_table_status") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;

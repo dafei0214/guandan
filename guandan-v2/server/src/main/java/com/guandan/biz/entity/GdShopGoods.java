@@ -31,6 +31,8 @@ public class GdShopGoods extends BaseEntity {
     @ExcelProperty("单位") private String unit;
     @Dict("gd_shop_tag") @ExcelProperty(value = "标签", converter = DictConverter.class) private Integer tag;
     @ExcelProperty("推荐") private Integer recommend;
+    @Dict("gd_shop_fulfill") @ExcelProperty(value = "履约类型", converter = DictConverter.class) private Integer fulfillType;
+    @ExcelProperty("可抵掼豆") private Integer beanPrice;
     @QueryType(QueryType.Type.IGNORE) private String detail;
     @ExcelProperty("排序") private Integer sort;
     @Dict("gd_shop_goods_status") @ExcelProperty(value = "状态", converter = DictConverter.class) private Integer status;

@@ -45,6 +45,9 @@ public class AppMineController {
     private final RedisCache redisCache;
     private final PromoBizService promoBizService;
     private final PaymentGuard paymentGuard;
+    private final GdEventWorkerService eventWorkerService;
+    private final GdOrgMemberService orgMemberService;
+    private final GdMerchantService merchantService;
 
     @GetMapping("/info")
     public R<Map<String, Object>> info() {
@@ -61,6 +64,11 @@ public class AppMineController {
         r.put("ownerBases", baseService.list(new LambdaQueryWrapper<GdBase>().eq(GdBase::getOwnerId, uid).select(GdBase::getId, GdBase::getName)));
         GdAgent ag = promoBizService.activeAgent(uid);
         r.put("agent", ag);
+        r.put("inviteBannerBeans", configService.getLong("gd.promo.inviteBannerBeans", 100L));
+        long refCnt = eventWorkerService.count(new LambdaQueryWrapper<GdEventWorker>().eq(GdEventWorker::getMemberId, uid));
+        r.put("refereeCount", refCnt);
+        r.put("orgCount", orgMemberService.count(new LambdaQueryWrapper<GdOrgMember>().eq(GdOrgMember::getMemberId, uid).eq(GdOrgMember::getJoinStatus, 1)));
+        r.put("isMerchant", merchantService.count(new LambdaQueryWrapper<GdMerchant>().eq(GdMerchant::getOwnerId, uid).eq(GdMerchant::getStatus, 1)) > 0);
         return R.ok(r);
     }
 
