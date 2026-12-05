@@ -155,9 +155,9 @@ async function generatePoster(download) {
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H)
 
     ctx.fillStyle = '#f5d9a8'; ctx.font = '600 30px "PingFang SC", sans-serif'
-    ctx.fillText(`ZHIYI GUANDAN · ${sum.value.year} 年度竞技战报`, 76, 128)
+    ctx.fillText(`SHANCHENG YUEGUAN · ${sum.value.year} 年度竞技战报`, 76, 128)
     ctx.fillStyle = '#ffffff'; ctx.font = '700 72px "PingFang SC", sans-serif'
-    ctx.fillText(m.value.nickname || '智弈选手', 76, 232)
+    ctx.fillText(m.value.nickname || '山城约掼选手', 76, 232)
     ctx.fillStyle = '#d1d1d6'; ctx.font = '500 32px "PingFang SC", sans-serif'
     ctx.fillText(`当前段位：${RANKS[sum.value.rankLevel] || '新手'}  ·  超越 ${sum.value.beatPct}% 平台牌友`, 76, 294)
 
@@ -217,11 +217,11 @@ async function generatePoster(download) {
       })
     } else {
       ctx.fillStyle = '#98989f'; ctx.font = '400 28px "PingFang SC", sans-serif'
-      ctx.fillText('新赛季已开启，期待在智弈赛场斩获首座荣誉！', 76, 1255)
+      ctx.fillText('新赛季已开启，期待在山城约掼赛场斩获首座荣誉！', 76, 1255)
     }
 
     ctx.fillStyle = '#7c7c84'; ctx.font = '400 24px "PingFang SC", sans-serif'
-    ctx.fillText('智弈掼蛋竞技平台 · 倡导健康绿色智力竞技 · 纯积分段位服务', 76, 1485)
+    ctx.fillText('山城约掼 · 倡导健康绿色智力竞技 · 纯积分段位服务', 76, 1485)
 
     const url = canvas.toDataURL('image/png')
     if (download) {

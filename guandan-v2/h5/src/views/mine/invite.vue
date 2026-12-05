@@ -121,10 +121,11 @@ import NavBar from '@/components/NavBar.vue'
 const BIZ = { 1: '注册奖励', 2: '首单奖励', 3: '消费奖励' }
 const ROLE = { 1: '新人', 2: '直属会员', 3: '直属代理', 4: '区域代理' }
 const ST = { 0: ['待入账', 'orange'], 1: ['已入账', 'green'], 2: ['已冲回', 'gray'] }
+const BASE = import.meta.env.BASE_URL || '/h5/'
 const THEMES = [
-  { name: '经典中国红', c1: '#ff5e4d', c2: '#c8102e', accent: '#ff3b30', title: '一起来掼蛋', sub: '约搭子 · 打比赛 · 冲段位' },
-  { name: '黑金尊享版', c1: '#2c2c2e', c2: '#111113', accent: '#d4a35a', title: '智弈掼蛋', sub: '官方认证赛事 · 专业竞技馆' },
-  { name: '山城翡翠版', c1: '#1d976c', c2: '#0f4c3a', accent: '#1d976c', title: '好友约局馆', sub: '免实名快捷加入 · 新人送畅玩券' }
+  { name: '经典山城红', c1: '#d91a36', c2: '#7a091b', accent: '#c8102e', title: '山城约掼', sub: '约搭子 · 打比赛 · 冲段位', logo: BASE + 'logo.png' },
+  { name: '黑金尊享版', c1: '#232a3d', c2: '#0f131d', accent: '#d4a35a', title: '山城约掼', sub: '官方认证赛事 · 专业竞技馆', logo: BASE + 'logo-dark.png' },
+  { name: '山城翡翠版', c1: '#1d976c', c2: '#0f4c3a', accent: '#1d976c', title: '山城约掼', sub: '免实名快捷加入 · 新人送畅玩券', logo: BASE + 'logo.png' }
 ]
 
 const c = ref(null), tab = ref('poster'), poster = ref(''), themeIdx = ref(0)
@@ -145,9 +146,14 @@ async function draw() {
   g.save(); g.globalAlpha = 0.1; g.fillStyle = '#fff'
   ;[[570, 90, 0.28], [90, 170, -0.22], [610, 500, 0.18]].forEach(([x, y, r]) => { g.save(); g.translate(x, y); g.rotate(r); rr(g, -68, -96, 136, 192, 16); g.fill(); g.restore() })
   g.restore()
+  try {
+    const lg = await loadImg(th.logo || (BASE + 'logo.png'))
+    g.save(); rr(g, (W - 92) / 2, 56, 92, 92, 22); g.clip(); g.drawImage(lg, (W - 92) / 2, 56, 92, 92); g.restore()
+    g.strokeStyle = 'rgba(246,213,142,0.75)'; g.lineWidth = 3; rr(g, (W - 92) / 2, 56, 92, 92, 22); g.stroke()
+  } catch { /* ignore */ }
   g.fillStyle = '#fff'; g.textAlign = 'center'
-  g.font = 'bold 72px -apple-system, "PingFang SC", sans-serif'; g.fillText(th.title, W / 2, 188)
-  g.font = '32px -apple-system, "PingFang SC", sans-serif'; g.fillText(th.sub, W / 2, 248)
+  g.font = 'bold 64px -apple-system, "PingFang SC", sans-serif'; g.fillText(th.title, W / 2, 222)
+  g.font = '30px -apple-system, "PingFang SC", sans-serif'; g.fillText(th.sub, W / 2, 272)
   g.fillStyle = '#fff'; rr(g, 66, 310, W - 132, 680, 32); g.fill()
   g.fillStyle = '#1c1c1e'; g.font = 'bold 36px -apple-system, "PingFang SC", sans-serif'; g.fillText(`${c.value.nickname} 邀请你加入`, W / 2, 392)
   g.fillStyle = th.accent; g.font = 'bold 28px -apple-system, "PingFang SC", sans-serif'; g.fillText(`注册送新人畅玩券 + ${c.value.rule?.newUserBeans || 20} 掼豆`, W / 2, 444)
@@ -158,7 +164,7 @@ async function draw() {
   poster.value = cv.toDataURL('image/png')
 }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath() }
-const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = src })
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src })
 
 function switchTheme(i) { themeIdx.value = i; draw() }
 function logShare() {
@@ -166,7 +172,7 @@ function logShare() {
 }
 function save() {
   logShare()
-  const a = document.createElement('a'); a.href = poster.value; a.download = `掼蛋推广海报-${c.value.inviteCode}.png`; a.click()
+  const a = document.createElement('a'); a.href = poster.value; a.download = `山城约掼推广海报-${c.value.inviteCode}.png`; a.click()
   showToast('海报已生成下载，手机上可长按保存')
 }
 async function copyCode() {
@@ -174,7 +180,7 @@ async function copyCode() {
 }
 async function copyLink() {
   logShare()
-  const text = `我在智弈掼蛋约搭子打比赛，免实名注册送免费畅玩券和掼豆：${shareLink()}`
+  const text = `我在山城约掼约搭子打比赛，免实名注册送免费畅玩券和掼豆：${shareLink()}`
   try { await navigator.clipboard.writeText(text); showToast('推广链接已复制') } catch { showToast({ message: text, duration: 5000 }) }
 }
 

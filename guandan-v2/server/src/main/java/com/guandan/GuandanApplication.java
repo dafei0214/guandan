@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableAsync;
 
 /**
- * 掼蛋小程序 后端启动类
+ * 山城约掼 后端启动类
  */
 @EnableAsync
 @SpringBootApplication
@@ -16,6 +16,6 @@ public class GuandanApplication {
         System.setProperty("java.awt.headless", "true");
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Shanghai"));
         SpringApplication.run(GuandanApplication.class, args);
-        System.out.println("====== 掼蛋小程序服务启动成功 ======");
+        System.out.println("====== 山城约掼服务启动成功 ======");
     }
 }

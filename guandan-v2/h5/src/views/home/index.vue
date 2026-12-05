@@ -1,7 +1,10 @@
 <template>
   <div class="page">
     <div class="large-title">
-      <div><div class="caption" style="font-size:13px;font-weight:600">{{ today }}</div>掼蛋</div>
+      <div>
+        <div class="caption" style="font-size:13px;font-weight:600">{{ today }}</div>
+        <div class="brand-row"><img src="/logo.png" class="brand-logo" alt="山城约掼" /><span>山城约掼</span></div>
+      </div>
       <van-icon name="search" size="24" color="var(--ios-red)" @click="$router.push('/bases')" />
     </div>
     <van-pull-refresh v-model="refreshing" @refresh="load">
@@ -108,6 +111,8 @@ async function load() {
 onMounted(load)
 </script>
 <style scoped>
+.brand-row { display: flex; align-items: center; gap: 9px; margin-top: 2px; }
+.brand-logo { width: 32px; height: 32px; border-radius: 9px; object-fit: cover; box-shadow: 0 3px 10px rgba(200, 16, 46, .28); }
 .banner { margin: 4px 16px 0; border-radius: 16px; overflow: hidden; aspect-ratio: 750 / 320; }
 .banner-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .quick { display: grid; grid-template-columns: repeat(5, 1fr); row-gap: 14px; padding: 18px 8px 10px; }

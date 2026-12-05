@@ -2,7 +2,7 @@
   <div class="page no-tab">
     <NavBar title="入驻与合作中心" />
     <div class="hero">
-      <div class="ht">成为智弈掼蛋生态合伙人</div>
+      <div class="ht">成为山城约掼生态合伙人</div>
       <div class="hs">零入门费，统一审核、独立角色工作台，助力本地棋牌馆、俱乐部、商家、陪打师与区域推广共赢。</div>
     </div>
 

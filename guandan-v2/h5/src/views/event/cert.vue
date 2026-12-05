@@ -4,14 +4,14 @@
     <div v-if="a" class="wrap">
       <div class="cert-card">
         <div class="frame-inner">
-          <div class="brand">ZHIYI GUANDAN · 官方荣誉认证</div>
+          <div class="brand"><img src="/logo-dark.png" alt="山城约掼" style="width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-right:6px" />SHANCHENG YUEGUAN · 官方荣誉认证</div>
           <div class="cn-title">荣誉证书</div>
           <div class="en-sub">CERTIFICATE OF HONOR</div>
           <div class="divider" />
           <div class="holder">{{ a.memberName || '参赛选手' }}</div>
           <div v-if="a.teamName" class="team">代表队伍：{{ a.teamName }}</div>
           <p class="desc">
-            在 <b>「{{ a.eventName || '智弈官方竞技赛事' }}」</b> 中表现卓越、技艺精湛，经裁判组正式核验，特授予：
+            在 <b>「{{ a.eventName || '山城约掼官方竞技赛事' }}」</b> 中表现卓越、技艺精湛，经裁判组正式核验，特授予：
           </p>
           <div class="award-pill">{{ a.awardTitle }}</div>
           <div class="metrics">
@@ -25,7 +25,7 @@
               <div class="meta-line">证书编号：{{ a.certNo }}</div>
               <div class="meta-line">颁发日期：{{ fmt(a.issueTime, 'YYYY年M月D日') }}</div>
             </div>
-            <div class="seal">智弈掼蛋<br />赛事组委会</div>
+            <div class="seal">山城约掼<br />赛事组委会</div>
           </div>
         </div>
       </div>
@@ -35,7 +35,7 @@
         <van-button round block plain type="primary" icon="eye-o" @click="exportPoster(false)">预览长按分享图片</van-button>
         <van-button round block plain icon="description" @click="copyCertNo">复制证书编号 {{ a.certNo }}</van-button>
       </div>
-      <p class="footnote tip">本证书由智弈掼蛋竞技平台电子签发，仅用于绿色智力竞技荣誉与积分段位证明。</p>
+      <p class="footnote tip">本证书由山城约掼竞技平台电子签发，仅用于绿色智力竞技荣誉与积分段位证明。</p>
     </div>
     <van-empty v-else-if="loaded" description="未找到该荣誉证书" />
   </div>
@@ -102,7 +102,7 @@ async function exportPoster(download) {
     ctx.textAlign = 'center'
     ctx.fillStyle = '#c8a66a'
     ctx.font = '600 28px "PingFang SC", "Microsoft YaHei", sans-serif'
-    ctx.fillText('ZHIYI GUANDAN · 官方荣誉认证', W / 2, 165)
+    ctx.fillText('SHANCHENG YUEGUAN · 官方荣誉认证', W / 2, 165)
 
     const goldGrad = ctx.createLinearGradient(300, 220, 780, 320)
     goldGrad.addColorStop(0, '#f8e6be'); goldGrad.addColorStop(0.5, '#d4a35a'); goldGrad.addColorStop(1, '#f5d9a8')
@@ -129,7 +129,7 @@ async function exportPoster(download) {
 
     ctx.fillStyle = '#d8d8dc'
     ctx.font = '400 32px "PingFang SC", "Microsoft YaHei", sans-serif'
-    wrapText(ctx, `在「${a.value.eventName || '智弈官方竞技赛事'}」中表现卓越、技艺精湛，经裁判组正式核验，特授予：`, W / 2, 660, 780, 52)
+    wrapText(ctx, `在「${a.value.eventName || '山城约掼官方竞技赛事'}」中表现卓越、技艺精湛，经裁判组正式核验，特授予：`, W / 2, 660, 780, 52)
 
     const pillW = 600, pillH = 112, px = (W - pillW) / 2, py = 785
     ctx.fillStyle = 'rgba(212, 163, 90, 0.22)'
@@ -171,7 +171,7 @@ async function exportPoster(download) {
     ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 64, 0, Math.PI * 2); ctx.stroke()
     ctx.fillStyle = 'rgba(255, 69, 58, 0.9)'; ctx.textAlign = 'center'
     ctx.font = '700 22px "PingFang SC", sans-serif'
-    ctx.fillText('智弈掼蛋', 0, -4)
+    ctx.fillText('山城约掼', 0, -4)
     ctx.font = '600 18px "PingFang SC", sans-serif'
     ctx.fillText('赛事组委会', 0, 24)
     ctx.restore()

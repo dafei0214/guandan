@@ -5,7 +5,8 @@
         <span class="badge-live" :class="{ done: ev?.status === 2 }">
           <i class="dot" />{{ ev?.status === 1 ? 'LIVE 实时投屏' : ev?.status === 2 ? '已完赛 · 终榜' : '赛前准备中' }}
         </span>
-        <h1 class="scr-title">{{ ev?.name || '智弈掼蛋竞技大屏' }}</h1>
+        <img src="/logo.png" alt="山城约掼" style="width:32px;height:32px;border-radius:8px;object-fit:cover;flex-shrink:0" />
+        <h1 class="scr-title">{{ ev?.name || '山城约掼竞技大屏' }}</h1>
       </div>
       <div class="scr-meta">
         <span class="pill">{{ FORMAT_MAP[ev?.format] || '积分编排赛' }}</span>

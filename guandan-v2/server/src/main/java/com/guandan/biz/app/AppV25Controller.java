@@ -57,7 +57,7 @@ public class AppV25Controller {
         GdEvent ev = eventService.getById(eventId);
         if (ev != null) {
             GdBase b = ev.getBaseId() == null ? null : baseService.getById(ev.getBaseId());
-            list.forEach(a -> { a.setEventName(ev.getName()); a.setBaseName(b != null ? b.getName() : "智弈官方合作基地"); });
+            list.forEach(a -> { a.setEventName(ev.getName()); a.setBaseName(b != null ? b.getName() : "山城约掼官方合作基地"); });
         }
         return R.ok(list);
     }
@@ -72,7 +72,7 @@ public class AppV25Controller {
         if (ev != null) {
             a.setEventName(ev.getName());
             GdBase b = ev.getBaseId() == null ? null : baseService.getById(ev.getBaseId());
-            a.setBaseName(b != null ? b.getName() : "智弈官方合作基地");
+            a.setBaseName(b != null ? b.getName() : "山城约掼官方合作基地");
         }
         return R.ok(a);
     }

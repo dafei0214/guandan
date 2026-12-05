@@ -2,8 +2,11 @@
   <div class="layout" :class="{ collapsed: app.collapse }">
     <aside class="sider">
       <div class="logo" @click="$router.push('/')">
-        <span class="logo-icon">♠</span>
-        <span v-show="!app.collapse" class="logo-text">掼蛋管理平台</span>
+        <img src="/logo.png" class="logo-img" alt="山城约掼" />
+        <div v-show="!app.collapse" class="logo-title">
+          <span class="logo-text">山城约掼</span>
+          <span class="logo-sub">运营管理台</span>
+        </div>
       </div>
       <el-scrollbar class="menu-scroll">
         <el-menu :default-active="$route.path" :collapse="app.collapse" :collapse-transition="false" router unique-opened
@@ -108,9 +111,11 @@ function onUserCmd(cmd) {
 .layout { display: flex; height: 100vh; }
 .sider { width: 216px; background: var(--gd-sider); border-right: 1px solid var(--gd-border); display: flex; flex-direction: column; transition: width .2s; }
 .collapsed .sider { width: 64px; }
-.logo { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 18px; cursor: pointer; border-bottom: 1px solid var(--gd-border); }
-.logo-icon { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #ff6a5b, #e8453c); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
-.logo-text { font-weight: 700; font-size: 16px; white-space: nowrap; }
+.logo { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 16px; cursor: pointer; border-bottom: 1px solid var(--gd-border); }
+.logo-img { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; flex-shrink: 0; box-shadow: 0 2px 8px rgba(200, 16, 46, .24); }
+.logo-title { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.logo-text { font-weight: 700; font-size: 16px; letter-spacing: .5px; white-space: nowrap; }
+.logo-sub { font-size: 10px; color: var(--gd-text-2); letter-spacing: .8px; white-space: nowrap; margin-top: 1px; }
 .menu-scroll { flex: 1; }
 .side-menu { border-right: none; background: transparent; --el-menu-bg-color: transparent; --el-menu-item-height: 44px; --el-menu-sub-item-height: 42px; }
 .side-menu :deep(.el-menu-item.is-active) { background: var(--el-color-primary-light-9); border-radius: 8px; font-weight: 600; }

@@ -2,9 +2,9 @@
   <div class="login page no-tab">
     <div class="close" @click="$router.replace('/home')"><van-icon name="cross" /></div>
     <div class="hero">
-      <div class="logo">♠</div>
-      <h1>{{ mode === 'register' ? '免实名加入掼蛋' : mode === 'sms' ? '验证码快捷登录' : '欢迎回来' }}</h1>
-      <p class="caption">约搭子 · 打比赛 · 升段位 · 攒掼豆</p>
+      <div class="logo"><img src="/logo.png" alt="山城约掼" /></div>
+      <h1>{{ mode === 'register' ? '免实名加入山城约掼' : mode === 'sms' ? '验证码快捷登录' : '欢迎回到山城约掼' }}</h1>
+      <p class="caption">山城约掼 · 约搭子 · 打比赛 · 升段位 · 攒掼豆</p>
     </div>
 
     <div class="segment">
@@ -193,7 +193,8 @@ onBeforeUnmount(() => clearInterval(cdTimer))
 <style scoped>
 .close { position: absolute; top: 14px; right: 16px; width: 32px; height: 32px; border-radius: 50%; background: var(--ios-fill); display: flex; align-items: center; justify-content: center; color: var(--ios-text-2); }
 .hero { text-align: center; padding: 52px 0 20px; }
-.logo { width: 68px; height: 68px; margin: 0 auto 14px; border-radius: 18px; background: linear-gradient(135deg, #ff6b5e, #ff3b30); color: #fff; font-size: 38px; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px rgba(255,59,48,.3); }
+.logo { width: 78px; height: 78px; margin: 0 auto 14px; border-radius: 20px; overflow: hidden; box-shadow: 0 12px 28px rgba(200,16,46,.32); border: 1.5px solid rgba(246,213,142,.55); }
+.logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .hero h1 { margin: 0 0 6px; font-size: 26px; }
 .cap { width: 96px; height: 32px; border-radius: 6px; display: block; }
 .opts { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px 18px; font-size: 13px; }

@@ -30,7 +30,7 @@
       </van-cell-group>
 
       <div class="section-title">个人履历与简介</div>
-      <div class="card card-pad text">{{ ins.bio || '经智弈掼蛋竞技平台官方核验认证，长期深耕智力竞技教学与执裁工作。' }}</div>
+      <div class="card card-pad text">{{ ins.bio || '经山城约掼官方核验认证，长期深耕智力竞技教学与执裁工作。' }}</div>
 
       <div class="section-title">主讲课程（{{ courses.length }}）</div>
       <div v-if="courses.length" class="card">

@@ -2257,7 +2257,7 @@ INSERT INTO `sys_dict_data` (`dict_type`,`dict_label`,`dict_value`,`tag_type`,`s
 ('gd_score_result','头游+末游(升1级)','3','primary',3,0,'system',NOW());
 
 INSERT INTO `sys_config` (`config_name`,`config_key`,`config_value`,`config_type`,`config_group`,`remark`,`create_by`,`create_time`) VALUES
-('系统名称','sys.app.name','掼蛋小程序管理平台',1,'系统','显示在登录页与左上角','system',NOW()),
+('系统名称','sys.app.name','山城约掼管理平台',1,'系统','显示在登录页与左上角','system',NOW()),
 ('会话超时(分钟)','sys.session.timeout','720',1,'安全','未勾选“记住我”时登录状态保持时长；勾选后保持30天','system',NOW()),
 ('登录验证码开关','sys.login.captcha','true',1,'安全','true 开启 4 位数字图形验证码','system',NOW()),
 ('登录失败锁定次数','sys.login.maxRetry','5',1,'安全','连续输错密码达到次数后锁定账号','system',NOW()),
@@ -3605,7 +3605,7 @@ INSERT INTO `gd_payment_order` (`order_no`,`biz_type`,`biz_id`,`biz_title`,`memb
 ('PAY202612050003',2,1,'雨花茶双人竞技畅饮套餐',1,39.90,0.00,39.90,NULL,1,1,'SIM_WX_202612050003',DATE_ADD(NOW(), INTERVAL -18000 SECOND),NULL,DATE_ADD(NOW(), INTERVAL -17100 SECOND),'商家引流套餐','13800000001',DATE_ADD(NOW(), INTERVAL -18000 SECOND));
 
 INSERT INTO `gd_growth_event` (`member_id`,`event_type`,`title`,`subtitle`,`rank_level`,`points_snapshot`,`biz_id`,`happen_time`,`create_by`,`create_time`) VALUES
-(1,4,'加入智弈掼蛋竞技平台','完成实名认证，开启绿色智力竞技之旅',1,0,NULL,DATE_ADD(NOW(), INTERVAL -15552000 SECOND),'system',NOW()),
+(1,4,'加入山城约掼','完成实名认证，开启绿色智力竞技之旅',1,0,NULL,DATE_ADD(NOW(), INTERVAL -15552000 SECOND),'system',NOW()),
 (1,1,'晋升为「青铜」段位','累计竞技积分突破 100 分',2,120,NULL,DATE_ADD(NOW(), INTERVAL -12096000 SECOND),'system',NOW()),
 (1,3,'完成《掼蛋入门与规范》认证学习','考核通过，掌握标准竞赛规则与逢人配运用',3,340,1,DATE_ADD(NOW(), INTERVAL -9504000 SECOND),'system',NOW()),
 (1,1,'晋升为「黄金」段位','累计竞技积分突破 600 分',4,650,NULL,DATE_ADD(NOW(), INTERVAL -6048000 SECOND),'system',NOW()),
@@ -3954,7 +3954,7 @@ CREATE TABLE `gd_shop_goods` (
   `stock` int DEFAULT 0 COMMENT '总库存(规格合计)',
   `sold_count` int DEFAULT 0 COMMENT '已售',
   `unit` varchar(10) DEFAULT '件' COMMENT '单位',
-  `tag` tinyint DEFAULT 0 COMMENT '标签：0无 1山城掼蛋IP 2新品 3热卖',
+  `tag` tinyint DEFAULT 0 COMMENT '标签：0无 1山城约掼IP 2新品 3热卖',
   `recommend` tinyint DEFAULT 0 COMMENT '首页推荐 1是',
   `detail` text COMMENT '商品详情',
   `sort` int DEFAULT 0 COMMENT '排序',
@@ -4088,12 +4088,12 @@ CREATE TABLE `gd_shop_logistics` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='商城物流轨迹';
 
 INSERT INTO `sys_dict_type` (`id`,`dict_name`,`dict_type`,`status`,`remark`,`create_by`,`create_time`) VALUES
-(79,'商城商品标签','gd_shop_tag',0,'山城掼蛋IP/新品/热卖','system',NOW()),
+(79,'商城商品标签','gd_shop_tag',0,'山城约掼IP/新品/热卖','system',NOW()),
 (80,'商城商品状态','gd_shop_goods_status',0,'上架/下架','system',NOW()),
 (81,'商城订单状态','gd_shop_order_status',0,'商城订单状态','system',NOW());
 INSERT INTO `sys_dict_data` (`dict_type`,`dict_label`,`dict_value`,`tag_type`,`sort`,`status`,`create_by`,`create_time`) VALUES
 ('gd_shop_tag','无','0','info',1,0,'system',NOW()),
-('gd_shop_tag','山城掼蛋IP','1','danger',2,0,'system',NOW()),
+('gd_shop_tag','山城约掼IP','1','danger',2,0,'system',NOW()),
 ('gd_shop_tag','新品','2','success',3,0,'system',NOW()),
 ('gd_shop_tag','热卖','3','warning',4,0,'system',NOW()),
 ('gd_shop_goods_status','上架','0','success',1,0,'system',NOW()),
@@ -4143,7 +4143,7 @@ INSERT INTO `gd_shop_category` (`id`,`name`,`icon`,`description`,`sort`,`status`
 (2,'扑克牌','/api/files/seed/shopc2.png','比赛用牌、防水扑克',2,0,'system',NOW()),
 (3,'报牌器','/api/files/seed/shopc3.png','语音/翻页报牌器',3,0,'system',NOW()),
 (4,'计分器','/api/files/seed/shopc4.png','电子计分、级数翻牌',4,0,'system',NOW()),
-(5,'山城掼蛋IP','/api/files/seed/shopc5.png','公仔、帆布包、周边',5,0,'system',NOW()),
+(5,'山城约掼IP','/api/files/seed/shopc5.png','公仔、帆布包、周边',5,0,'system',NOW()),
 (6,'工作服','/api/files/seed/shopc6.png','POLO 衫、裁判马甲',6,0,'system',NOW()),
 (7,'海报物料','/api/files/seed/shopc7.png','海报、LOGO、广告贴',7,0,'system',NOW());
 INSERT INTO `gd_shop_goods` (`id`,`category_id`,`name`,`subtitle`,`cover`,`images`,`price`,`origin_price`,`stock`,`sold_count`,`unit`,`tag`,`recommend`,`detail`,`sort`,`status`,`create_by`,`create_time`) VALUES
@@ -4155,14 +4155,14 @@ INSERT INTO `gd_shop_goods` (`id`,`category_id`,`name`,`subtitle`,`cover`,`image
 (6,3,'桌面翻页报牌器','手动翻页显示剩牌，无需充电','/api/files/seed/shop6.png','/api/files/seed/shop6.png',0,49,0,40,'只',0,0,'手动翻页显示剩牌，无需充电。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',6,0,'system',DATE_SUB(NOW(),INTERVAL 34 DAY)),
 (7,4,'掼蛋电子计分器','双方级数、局数一键记录，比赛结束自动出成绩','/api/files/seed/shop7.png','/api/files/seed/shop7.png',0,169,0,75,'台',0,1,'双方级数、局数一键记录，比赛结束自动出成绩。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',7,0,'system',DATE_SUB(NOW(),INTERVAL 33 DAY)),
 (8,4,'级数翻牌计分架','2 到 A 级数翻牌，木质底座','/api/files/seed/shop8.png','/api/files/seed/shop8.png',0,39,0,58,'个',0,0,'2 到 A 级数翻牌，木质底座。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',8,0,'system',DATE_SUB(NOW(),INTERVAL 32 DAY)),
-(9,5,'山城掼蛋 IP 公仔','山城掼蛋吉祥物“蛋蛋”，牌桌摆件','/api/files/seed/shop9.png','/api/files/seed/shop9.png',0,99,0,188,'个',1,1,'山城掼蛋吉祥物“蛋蛋”，牌桌摆件。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',9,0,'system',DATE_SUB(NOW(),INTERVAL 31 DAY)),
-(10,5,'山城掼蛋 IP 帆布包','装得下牌具和计分器的通勤包','/api/files/seed/shop10.png','/api/files/seed/shop10.png',0,69,0,64,'个',1,0,'装得下牌具和计分器的通勤包。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',10,0,'system',DATE_SUB(NOW(),INTERVAL 30 DAY)),
-(11,5,'山城掼蛋 IP 马克杯','“打出精彩 赢在配合”字样，陶瓷大容量','/api/files/seed/shop11.png','/api/files/seed/shop11.png',0,59,0,92,'只',1,0,'“打出精彩 赢在配合”字样，陶瓷大容量。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',11,0,'system',DATE_SUB(NOW(),INTERVAL 29 DAY)),
-(12,6,'山城掼蛋工作服（POLO 衫）','门店、赛事工作人员统一着装，可加印门店名','/api/files/seed/shop12.png','/api/files/seed/shop12.png',0,129,0,140,'件',1,1,'门店、赛事工作人员统一着装，可加印门店名。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',12,0,'system',DATE_SUB(NOW(),INTERVAL 28 DAY)),
-(13,6,'山城掼蛋裁判马甲','赛事裁判、工作人员专用，反光条设计','/api/files/seed/shop13.png','/api/files/seed/shop13.png',0,99,0,35,'件',1,0,'赛事裁判、工作人员专用，反光条设计。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',13,0,'system',DATE_SUB(NOW(),INTERVAL 27 DAY)),
-(14,7,'山城掼蛋赛事海报','门店宣传、赛事预热，高清铜版纸印刷','/api/files/seed/shop14.png','/api/files/seed/shop14.png',0,NULL,0,260,'张',1,0,'门店宣传、赛事预热，高清铜版纸印刷。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',14,0,'system',DATE_SUB(NOW(),INTERVAL 26 DAY)),
-(15,7,'山城掼蛋 LOGO 亚克力门牌','合作门店授权标识，含安装配件','/api/files/seed/shop15.png','/api/files/seed/shop15.png',0,NULL,0,22,'块',1,1,'合作门店授权标识，含安装配件。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',15,0,'system',DATE_SUB(NOW(),INTERVAL 25 DAY)),
-(16,7,'山城掼蛋广告贴纸','桌角贴、门贴、窗贴，防水耐晒','/api/files/seed/shop16.png','/api/files/seed/shop16.png',0,NULL,0,310,'套',1,0,'桌角贴、门贴、窗贴，防水耐晒。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',16,0,'system',DATE_SUB(NOW(),INTERVAL 24 DAY));
+(9,5,'山城约掼 IP 公仔','山城约掼吉祥物“蛋蛋”，牌桌摆件','/api/files/seed/shop9.png','/api/files/seed/shop9.png',0,99,0,188,'个',1,1,'山城约掼吉祥物“蛋蛋”，牌桌摆件。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',9,0,'system',DATE_SUB(NOW(),INTERVAL 31 DAY)),
+(10,5,'山城约掼 IP 帆布包','装得下牌具和计分器的通勤包','/api/files/seed/shop10.png','/api/files/seed/shop10.png',0,69,0,64,'个',1,0,'装得下牌具和计分器的通勤包。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',10,0,'system',DATE_SUB(NOW(),INTERVAL 30 DAY)),
+(11,5,'山城约掼 IP 马克杯','“打出精彩 赢在配合”字样，陶瓷大容量','/api/files/seed/shop11.png','/api/files/seed/shop11.png',0,59,0,92,'只',1,0,'“打出精彩 赢在配合”字样，陶瓷大容量。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',11,0,'system',DATE_SUB(NOW(),INTERVAL 29 DAY)),
+(12,6,'山城约掼工作服（POLO 衫）','门店、赛事工作人员统一着装，可加印门店名','/api/files/seed/shop12.png','/api/files/seed/shop12.png',0,129,0,140,'件',1,1,'门店、赛事工作人员统一着装，可加印门店名。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',12,0,'system',DATE_SUB(NOW(),INTERVAL 28 DAY)),
+(13,6,'山城约掼裁判马甲','赛事裁判、工作人员专用，反光条设计','/api/files/seed/shop13.png','/api/files/seed/shop13.png',0,99,0,35,'件',1,0,'赛事裁判、工作人员专用，反光条设计。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',13,0,'system',DATE_SUB(NOW(),INTERVAL 27 DAY)),
+(14,7,'山城约掼赛事海报','门店宣传、赛事预热，高清铜版纸印刷','/api/files/seed/shop14.png','/api/files/seed/shop14.png',0,NULL,0,260,'张',1,0,'门店宣传、赛事预热，高清铜版纸印刷。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',14,0,'system',DATE_SUB(NOW(),INTERVAL 26 DAY)),
+(15,7,'山城约掼 LOGO 亚克力门牌','合作门店授权标识，含安装配件','/api/files/seed/shop15.png','/api/files/seed/shop15.png',0,NULL,0,22,'块',1,1,'合作门店授权标识，含安装配件。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',15,0,'system',DATE_SUB(NOW(),INTERVAL 25 DAY)),
+(16,7,'山城约掼广告贴纸','桌角贴、门贴、窗贴，防水耐晒','/api/files/seed/shop16.png','/api/files/seed/shop16.png',0,NULL,0,310,'套',1,0,'桌角贴、门贴、窗贴，防水耐晒。\n\n· 平台自营，正品保障\n· 满 199 元包邮，不满收 10 元运费\n· 未发货可随时取消，全额退款',16,0,'system',DATE_SUB(NOW(),INTERVAL 24 DAY));
 INSERT INTO `gd_shop_sku` (`goods_id`,`spec_name`,`price`,`stock`,`sold_count`,`sort`,`create_by`,`create_time`) VALUES
 (1,'80×80cm 墨绿',59,120,0,1,'system',NOW()),
 (1,'100×100cm 墨绿',79,200,0,2,'system',NOW()),
@@ -4211,8 +4211,8 @@ INSERT INTO `gd_shop_address` (`member_id`,`receiver`,`phone`,`province`,`city`,
 INSERT INTO `gd_shop_order` (`id`,`order_no`,`member_id`,`goods_amount`,`freight`,`pay_amount`,`item_count`,`goods_summary`,`receiver`,`receiver_phone`,`receiver_address`,`remark`,`status`,`pay_channel`,`pay_time`,`transaction_no`,`express_company`,`express_no`,`ship_time`,`receive_time`,`create_by`,`create_time`) VALUES
 (1,'S202611180930000001',1,216.00,0.00,216.00,4,'掼蛋专用加厚绒面桌布 等 2 种','张先生','13800000001','江苏省南京市秦淮区 中山南路 88 号 新街口掼蛋竞技馆 5 楼前台',NULL,3,1,DATE_SUB(NOW(),INTERVAL 17 DAY),'MOCKS00001','顺丰速运','SF1460238895512',DATE_SUB(NOW(),INTERVAL 16 DAY),DATE_SUB(NOW(),INTERVAL 14 DAY),'13800000001',DATE_SUB(NOW(),INTERVAL 17 DAY)),
 (2,'S202612031015000002',1,199.00,0.00,199.00,1,'掼蛋智能报牌器（语音版）','张先生','13800000001','江苏省南京市秦淮区 中山南路 88 号 新街口掼蛋竞技馆 5 楼前台','工作日送达',2,4,DATE_SUB(NOW(),INTERVAL 2 DAY),'BALS00002','中通快递','ZT78812345690',DATE_SUB(NOW(),INTERVAL 1 DAY),NULL,'13800000001',DATE_SUB(NOW(),INTERVAL 2 DAY)),
-(3,'S202612051120000003',1,118.00,10.00,128.00,2,'山城掼蛋 IP 公仔 等 2 种','张先生','13800000001','江苏省南京市鼓楼区 湖南路 1 号 茶語棋牌',NULL,1,1,DATE_SUB(NOW(),INTERVAL 5 HOUR),'MOCKS00003',NULL,NULL,NULL,NULL,'13800000001',DATE_SUB(NOW(),INTERVAL 5 HOUR)),
-(4,'S202612041600000004',2,445.00,0.00,445.00,5,'山城掼蛋工作服（POLO 衫）','江女士','13800000002','江苏省南京市建邺区 江东中路 300 号','印门店名：江南牌社',1,1,DATE_SUB(NOW(),INTERVAL 20 HOUR),'MOCKS00004',NULL,NULL,NULL,NULL,'13800000002',DATE_SUB(NOW(),INTERVAL 20 HOUR));
+(3,'S202612051120000003',1,118.00,10.00,128.00,2,'山城约掼 IP 公仔 等 2 种','张先生','13800000001','江苏省南京市鼓楼区 湖南路 1 号 茶語棋牌',NULL,1,1,DATE_SUB(NOW(),INTERVAL 5 HOUR),'MOCKS00003',NULL,NULL,NULL,NULL,'13800000001',DATE_SUB(NOW(),INTERVAL 5 HOUR)),
+(4,'S202612041600000004',2,445.00,0.00,445.00,5,'山城约掼工作服（POLO 衫）','江女士','13800000002','江苏省南京市建邺区 江东中路 300 号','印门店名：江南牌社',1,1,DATE_SUB(NOW(),INTERVAL 20 HOUR),'MOCKS00004',NULL,NULL,NULL,NULL,'13800000002',DATE_SUB(NOW(),INTERVAL 20 HOUR));
 INSERT INTO `gd_shop_order_item` (`order_id`,`goods_id`,`sku_id`,`goods_name`,`spec_name`,`cover`,`price`,`quantity`,`amount`,`create_by`,`create_time`)
 SELECT 1,s.goods_id,s.id,g.name,s.spec_name,g.cover,s.price,2,s.price*2,'system',NOW() FROM gd_shop_sku s JOIN gd_shop_goods g ON g.id=s.goods_id WHERE s.goods_id=1 AND s.spec_name='100×100cm 墨绿'
 UNION ALL SELECT 1,s.goods_id,s.id,g.name,s.spec_name,g.cover,s.price,2,s.price*2,'system',NOW() FROM gd_shop_sku s JOIN gd_shop_goods g ON g.id=s.goods_id WHERE s.goods_id=4 AND s.spec_name='2副装'
@@ -4257,7 +4257,7 @@ INSERT INTO `sys_dict_data` (`dict_type`,`dict_label`,`dict_value`,`tag_type`,`s
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================================================
--- 智弈掼蛋竞技平台 v2.8 增量迁移脚本
+-- 山城约掼竞技平台 v2.8 增量迁移脚本
 -- 1. 统一支付中心补齐业务类型字典（牌桌台费/储值充值）与历史流水回填（幂等）
 -- 2. 两级代理与分享推广体系（8 张核心表，奖励统一发放掼豆 beans）
 -- 3. 历史 gd_invite_record 迁移至 gd_promo_relation（原表只读保留）

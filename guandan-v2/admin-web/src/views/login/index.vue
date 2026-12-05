@@ -6,16 +6,16 @@
     <div class="login-box">
       <div class="brand">
         <div class="brand-inner">
-          <div class="logo"><span>♠</span></div>
-          <h1>掼蛋小程序管理平台</h1>
-          <p>约搭子 · 赛事课程 · 会员积分 · 基地运营</p>
+          <div class="logo"><img src="/logo.png" alt="山城约掼" /></div>
+          <h1>山城约掼</h1>
+          <p>全域运营管理平台 · 约搭子 · 赛事 · 基地 · 推广</p>
           <div class="cards">
             <div class="pc c1">A<span>♠</span></div>
             <div class="pc c2 red">K<span>♥</span></div>
             <div class="pc c3">Q<span>♣</span></div>
             <div class="pc c4 red">J<span>♦</span></div>
           </div>
-          <div class="slogan">健康竞技 · 以牌会友</div>
+          <div class="slogan">山城竞技 · 以牌会友</div>
         </div>
       </div>
       <div class="form-side">
@@ -132,10 +132,11 @@ onMounted(() => {
 .login-page { height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 20% 20%, rgba(232,69,60,.18), transparent 40%), radial-gradient(circle at 80% 80%, rgba(88,86,214,.15), transparent 40%), var(--gd-bg); position: relative; }
 .theme-switch { position: absolute; top: 18px; right: 24px; }
 .login-box { width: 920px; height: 540px; display: flex; border-radius: 20px; overflow: hidden; background: var(--gd-card); box-shadow: 0 20px 60px rgba(0,0,0,.12); border: 1px solid var(--gd-border); }
-.brand { flex: 1.1; background: linear-gradient(140deg, #ff6a5b 0%, #e8453c 45%, #b8322b 100%); color: #fff; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+.brand { flex: 1.1; background: linear-gradient(145deg, #c8102e 0%, #9b0b22 55%, #5f0615 100%); color: #fff; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
 .brand-inner { text-align: center; }
-.logo { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 18px; background: rgba(255,255,255,.2); display: flex; align-items: center; justify-content: center; font-size: 36px; backdrop-filter: blur(4px); }
-.brand h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 2px; }
+.logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 22px; overflow: hidden; border: 2px solid rgba(246, 213, 142, .65); box-shadow: 0 14px 34px rgba(0, 0, 0, .32); }
+.logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.brand h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 4px; }
 .brand p { margin: 0; opacity: .85; }
 .cards { position: relative; height: 170px; margin-top: 30px; }
 .pc { position: absolute; left: 50%; width: 82px; height: 116px; background: #fff; border-radius: 10px; color: #222; font-size: 26px; font-weight: 700; padding: 8px 10px; text-align: left; box-shadow: 0 10px 24px rgba(0,0,0,.25); display: flex; flex-direction: column; justify-content: space-between; }

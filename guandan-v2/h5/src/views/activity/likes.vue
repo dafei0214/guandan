@@ -110,7 +110,7 @@ async function boost(code) {
 
 async function copyCode(tk) {
   const url = location.origin + location.pathname + '#/like/' + tk.id
-  try { await navigator.clipboard.writeText(`帮我在智弈掼蛋点个赞！助力码：${tk.shareCode}，或打开 ${url}`) } catch { /* ignore */ }
+  try { await navigator.clipboard.writeText(`帮我在山城约掼点个赞！助力码：${tk.shareCode}，或打开 ${url}`) } catch { /* ignore */ }
   showToast('助力码已复制：' + tk.shareCode)
 }
 

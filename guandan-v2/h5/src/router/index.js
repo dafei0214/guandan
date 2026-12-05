@@ -7,7 +7,7 @@ const routes = [
   { path: '/', redirect: '/home' },
   { path: '/login', component: v('login/index'), meta: { title: '登录' } },
   { path: '/promo', component: v('promo/landing'), meta: { title: '推广邀请' } },
-  { path: '/home', component: v('home/index'), meta: { title: '掼蛋', keepKey: 'home' } },
+  { path: '/home', component: v('home/index'), meta: { title: '山城约掼', keepKey: 'home' } },
   { path: '/match', component: v('match/index'), meta: { title: '约搭子', keepKey: 'match' } },
   { path: '/event', component: v('event/index'), meta: { title: '赛事', keepKey: 'event' } },
   { path: '/mine', component: v('mine/index'), meta: { title: '我的', keepKey: 'mine' } },
@@ -84,7 +84,7 @@ const routes = [
 ]
 const router = createRouter({ history: createWebHashHistory(), routes, scrollBehavior: (to, from, saved) => saved || { top: 0 } })
 router.beforeEach(to => {
-  document.title = to.meta.title || '掼蛋'
+  document.title = to.meta.title ? (to.meta.title === '山城约掼' ? '山城约掼' : `${to.meta.title} - 山城约掼`) : '山城约掼'
   if (to.meta.auth && !getToken()) return { path: '/login', query: { redirect: to.fullPath } }
 })
 export default router

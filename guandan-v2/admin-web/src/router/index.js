@@ -27,7 +27,7 @@ function addDynamic(menus) {
 }
 
 router.beforeEach(async to => {
-  document.title = (to.meta.title ? to.meta.title + ' - ' : '') + '掼蛋小程序管理平台'
+  document.title = (to.meta.title ? to.meta.title + ' - ' : '') + '山城约掼管理平台'
   if (to.path === '/login') return true
   if (!getToken()) return { path: '/login', query: { redirect: to.fullPath } }
   const store = useUserStore()

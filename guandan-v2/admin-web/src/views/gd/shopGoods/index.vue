@@ -25,7 +25,7 @@ const cats = reactive([])
 get('/admin/gd/shopCategory/list').then(r => { cats.push(...(r.data || []).map(c => ({ label: c.name, value: c.id }))) })
 const config = {
   title: '商城商品', api: '/admin/gd/shopGoods', perm: 'gd:shopGoods', nameField: 'name', formWidth: '920px',
-  help: '平台自营的掼蛋供应商城：桌布、扑克牌、报牌器、计分器、山城掼蛋 IP 商品、工作服、海报/LOGO/广告贴等。\n每个商品至少一个规格，按规格设置价格与库存；会员下单即锁定库存，超时未支付或取消时自动释放。打“山城掼蛋IP”标签的商品会在商城首页 IP 专区展示。',
+  help: '平台自营的掼蛋供应商城：桌布、扑克牌、报牌器、计分器、山城约掼 IP 商品、工作服、海报/LOGO/广告贴等。\n每个商品至少一个规格，按规格设置价格与库存；会员下单即锁定库存，超时未支付或取消时自动释放。打“山城约掼IP”标签的商品会在商城首页 IP 专区展示。',
   search: [{ prop: 'name', label: '商品名称' }, { prop: 'categoryId', label: '分类', type: 'select', options: () => cats }, { prop: 'tag', label: '标签', type: 'dict', dict: 'gd_shop_tag' }, { prop: 'status', label: '状态', type: 'dict', dict: 'gd_shop_goods_status' }],
   columns: [
     { prop: 'id', label: 'ID', minWidth: 60 }, { prop: 'cover', label: '封面', type: 'image', minWidth: 70 }, { prop: 'name', label: '商品名称', link: true, minWidth: 200 },

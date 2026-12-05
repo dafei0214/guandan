@@ -19,7 +19,7 @@
     <van-pull-refresh v-model="refreshing" @refresh="load">
       <div class="hero-card" @click="$router.push('/shop/list?tag=1')">
         <div class="hero-tag">平台自营 · 正品直发</div>
-        <div class="hero-title">山城掼蛋 IP 联名馆</div>
+        <div class="hero-title">山城约掼 IP 联名馆</div>
         <div class="hero-sub">专业赛事牌具 · 静音桌布 · 发牌器 · 文创周边</div>
         <div class="hero-foot">
           <span>满 ¥{{ home.freeFreight }} 包邮（基础运费 ¥{{ home.freight }}）</span>
@@ -43,7 +43,7 @@
 
       <template v-if="home.ip.length">
         <div class="section-title">
-          山城掼蛋 IP 款
+          山城约掼 IP 款
           <span class="more" @click="$router.push('/shop/list?tag=1')">全部</span>
         </div>
         <div class="hscroll">
