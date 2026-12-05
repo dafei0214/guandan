@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { getToken } from '@/utils/auth'
+import { clearToken, getToken } from '@/utils/auth'
 import { useUserStore } from '@/store/user'
 import Layout from '@/layout/Layout.vue'
 
@@ -37,10 +37,10 @@ router.beforeEach(async to => {
       addDynamic(store.menus)
       return { ...to, replace: true }
     } catch {
-      return { path: '/login' }
+      clearToken()
+      return { path: '/login', query: { redirect: to.fullPath } }
     }
   }
-  if (to.path === '/home/dashboard' && !router.hasRoute && !to.matched.length) return true
   return true
 })
 

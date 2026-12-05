@@ -26,7 +26,10 @@
       <div v-for="x in list" :key="x.id" class="row">
         <div class="rt"><b>{{ x.invoiceTitle }}</b><van-tag :type="x.status === 1 ? 'success' : x.status === 2 ? 'danger' : 'warning'">{{ ['待开票','已开票','已驳回'][x.status] }}</van-tag></div>
         <div class="footnote">{{ x.applyNo }} · ¥{{ Number(x.amount).toFixed(2) }} · {{ x.email }}</div>
-        <div v-if="x.invoiceNo" class="footnote" style="color:#16a34a">发票号：{{ x.invoiceNo }}</div>
+        <div v-if="x.invoiceNo" class="footnote" style="color:#16a34a;display:flex;align-items:center;gap:6px">
+          <span>发票号：{{ x.invoiceNo }}</span>
+          <span style="text-decoration:underline;cursor:pointer" @click="copyNo(x.invoiceNo)">复制</span>
+        </div>
         <div v-if="x.status === 2 && x.auditRemark" class="footnote" style="color:#dc2626">原因：{{ x.auditRemark }}</div>
       </div>
     </div>
@@ -35,7 +38,7 @@
 </template>
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { showSuccessToast } from 'vant'
+import { showFailToast, showSuccessToast } from 'vant'
 import { get, post } from '@/api/request'
 import NavBar from '@/components/NavBar.vue'
 
@@ -43,11 +46,26 @@ const form = reactive({ titleType: 2, invoiceTitle: '', taxNo: '', amount: '', e
 const list = ref([]), saving = ref(false)
 async function load() { list.value = (await get('/app/ops/invoices/my')).data || [] }
 async function submit() {
+  if (!form.invoiceTitle.trim()) return showFailToast('请填写发票抬头')
+  if (form.titleType === 2 && form.taxNo.trim().length < 15) return showFailToast('请填写 15~20 位纳税人税号')
+  if (!(Number(form.amount) > 0)) return showFailToast('请填写大于 0 的开票金额')
   saving.value = true
   try {
     await post('/app/ops/invoices', { ...form, amount: Number(form.amount) })
     showSuccessToast('开票申请已提交'); form.amount = ''; form.orderNos = ''; load()
   } finally { saving.value = false }
+}
+async function copyNo(txt) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(txt)
+    } else {
+      const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); document.body.removeChild(ta)
+      if (!ok) throw new Error('copy-failed')
+    }
+    showSuccessToast('发票号已复制')
+  } catch { showFailToast('复制失败，请长按手动复制') }
 }
 onMounted(load)
 </script>

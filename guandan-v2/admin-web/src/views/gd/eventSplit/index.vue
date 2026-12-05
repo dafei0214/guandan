@@ -38,9 +38,11 @@ async function loadPool() {
   pool.value = (await get('/admin/gd/eventSplit/preview-pool', { eventId: evId.value, players: players.value || undefined })).data
 }
 async function settlePool() {
-  await ElMessageBox.confirm(`确认将赛事 #${evId.value} 待核发名次奖池标记为已发放？（遵循审资分离校验）`, '核发奖池', { type: 'warning' })
-  const r = await post(`/admin/gd/eventSplit/settle-pool/${evId.value}`)
-  ElMessage.success(r.msg || '核发完成'); crud.value?.load?.(); loadPool()
+  try {
+    await ElMessageBox.confirm(`确认将赛事 #${evId.value} 待核发名次奖池标记为已发放？（遵循审资分离校验）`, '核发奖池', { type: 'warning' })
+    const r = await post(`/admin/gd/eventSplit/settle-pool/${evId.value}`)
+    ElMessage.success(r.msg || '核发完成'); crud.value?.load?.(); loadPool()
+  } catch {}
 }
 
 const config = {

@@ -1,6 +1,5 @@
 package com.guandan.biz.controller;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.guandan.biz.entity.GdDailyReconcile;
 import com.guandan.biz.entity.GdStoreAssessment;
 import com.guandan.biz.service.GdDailyReconcileService;
@@ -13,7 +12,6 @@ import com.guandan.framework.crud.BaseCrudController;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -42,15 +40,9 @@ public class ReconcileController extends BaseCrudController<GdDailyReconcileServ
     @PostMapping("/{id}/check")
     @Perm("@:edit")
     @Log(title = "人工核销对账差异", type = Log.BizType.UPDATE)
-    public R<Void> check(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
+    public R<GdDailyReconcile> check(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         String note = body == null ? "人工复核一致" : body.getOrDefault("note", "人工复核一致");
-        service.update(null, new LambdaUpdateWrapper<GdDailyReconcile>()
-                .eq(GdDailyReconcile::getId, id)
-                .set(GdDailyReconcile::getStatus, 2)
-                .set(GdDailyReconcile::getAlertMsg, note)
-                .set(GdDailyReconcile::getCheckedBy, SecurityUtils.username())
-                .set(GdDailyReconcile::getCheckedTime, LocalDateTime.now()));
-        return R.okMsg("已人工核销");
+        return R.ok("已人工核销", ops.checkDailyReconcile(id, note, SecurityUtils.username()));
     }
 
     @GetMapping("/monthly")

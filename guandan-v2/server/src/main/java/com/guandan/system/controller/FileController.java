@@ -46,7 +46,8 @@ public class FileController {
         f.setFileSize(file.getSize());
         f.setContentType(file.getContentType());
         f.setStorage(storage.type());
-        f.setBizType(bizType);
+        String safeBiz = bizType == null ? "common" : bizType.replaceAll("[^A-Za-z0-9_-]", "");
+        f.setBizType(safeBiz.isEmpty() ? "common" : (safeBiz.length() > 32 ? safeBiz.substring(0, 32) : safeBiz));
         f.setUploader(SecurityUtils.username());
         fileService.save(f);
         Map<String, String> r = new HashMap<>();
@@ -58,13 +59,18 @@ public class FileController {
     @Anonymous
     @GetMapping("/api/files/**")
     public void view(HttpServletRequest req, HttpServletResponse resp) throws Exception {
-        String objectName = req.getRequestURI().substring("/api/files/".length());
+        String objectName = storage.sanitizeObjectName(req.getRequestURI().substring("/api/files/".length()));
         String lower = objectName.toLowerCase();
         String ct = lower.endsWith(".png") ? "image/png" : lower.endsWith(".gif") ? "image/gif" : lower.endsWith(".webp") ? "image/webp"
                 : (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) ? "image/jpeg" : lower.endsWith(".pdf") ? "application/pdf" : "application/octet-stream";
         resp.setContentType(ct);
+        resp.setHeader("X-Content-Type-Options", "nosniff");
         resp.setHeader("Cache-Control", "max-age=604800");
-        if (objectName.startsWith("seed/") && !objectName.contains("..")) {
+        if ("application/octet-stream".equals(ct)) {
+            String fname = objectName.contains("/") ? objectName.substring(objectName.lastIndexOf('/') + 1) : objectName;
+            resp.setHeader("Content-Disposition", "attachment; filename=\"" + fname.replace("\"", "") + "\"");
+        }
+        if (objectName.startsWith("seed/")) {
             // 内置演示图片（随程序打包）
             try (InputStream in = new org.springframework.core.io.ClassPathResource(objectName).getInputStream()) {
                 in.transferTo(resp.getOutputStream());

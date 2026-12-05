@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +21,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * v3.2 三套账风控与经营治理服务（对齐 BP §8.2 / §7.5 / §15）：
@@ -38,6 +39,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class ThreeLedgerOpsService {
     private static final DateTimeFormatter NO_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final Set<String> VALID_RULING_ACTIONS = Set.of("WARN", "REFUND", "UNBAN", "DEDUCT_CREDIT", "BAN", "REJECT");
 
     private final GdEventSplitLedgerMapper splitMapper;
     private final GdDailyReconcileMapper reconcileMapper;
@@ -197,18 +199,37 @@ public class ThreeLedgerOpsService {
 
     /* ===================== 三套账每日对账 + 月结三表（BP §15.5） ===================== */
 
-    @Scheduled(cron = "0 5 2 * * ?")
-    public void scheduledYesterdayReconcile() {
-        try {
-            runDailyReconcile(LocalDate.now().minusDays(1).toString(), "cron-0205");
-        } catch (Exception ex) {
-            log.warn("daily reconcile job error: {}", ex.getMessage());
+    /** 由 JobManager (sys_job: gdTask.dailyReconcile()) 每日 02:05 统一调度 */
+    public GdDailyReconcile runYesterdayReconcile(String operator) {
+        return runDailyReconcile(LocalDate.now().minusDays(1).toString(), operator);
+    }
+
+    /** 人工核销对账异常（带审资分离检查，并追加核销说明以保留原始差异审计痕迹） */
+    @Transactional(rollbackFor = Exception.class)
+    public GdDailyReconcile checkDailyReconcile(Long id, String noteRaw, String operator) {
+        GdDailyReconcile rec = reconcileMapper.selectById(id);
+        if (rec == null) throw new BizException("对账记录不存在");
+        if (!Integer.valueOf(1).equals(rec.getStatus())) {
+            throw new BizException("仅差异告警（异常）状态的对账单需要人工核销");
         }
+        assertSegregation(rec.getCreateBy(), operator, "人工核销对账差异");
+        String note = (noteRaw == null || noteRaw.isBlank()) ? "人工复核一致" : noteRaw.trim();
+        String origin = rec.getAlertMsg() == null ? "" : rec.getAlertMsg();
+        String merged = origin.isBlank() ? ("【核销】" + note) : (origin + " ｜ 【核销】" + note);
+        if (merged.length() > 480) merged = merged.substring(0, 480);
+        int updated = reconcileMapper.update(null, new LambdaUpdateWrapper<GdDailyReconcile>()
+                .eq(GdDailyReconcile::getId, id).eq(GdDailyReconcile::getStatus, 1)
+                .set(GdDailyReconcile::getStatus, 2)
+                .set(GdDailyReconcile::getAlertMsg, merged)
+                .set(GdDailyReconcile::getCheckedBy, operator)
+                .set(GdDailyReconcile::getCheckedTime, LocalDateTime.now()));
+        if (updated == 0) throw new BizException("该对账记录已被核销");
+        return reconcileMapper.selectById(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public GdDailyReconcile runDailyReconcile(String bizDateRaw, String operator) {
-        LocalDate d = (bizDateRaw == null || bizDateRaw.isBlank()) ? LocalDate.now() : LocalDate.parse(bizDateRaw.trim());
+        LocalDate d = parseDate(bizDateRaw);
         LocalDateTime start = d.atStartOfDay();
         LocalDateTime end = d.plusDays(1).atStartOfDay();
 
@@ -279,7 +300,7 @@ public class ThreeLedgerOpsService {
 
     /** 月结三表（收入表 / 分账表 / 预收款专户备付表） */
     public Map<String, Object> monthlyThreeReports(String periodRaw) {
-        YearMonth ym = (periodRaw == null || periodRaw.isBlank()) ? YearMonth.now() : YearMonth.parse(periodRaw.trim());
+        YearMonth ym = parsePeriod(periodRaw);
         LocalDateTime start = ym.atDay(1).atStartOfDay();
         LocalDateTime end = ym.plusMonths(1).atDay(1).atStartOfDay();
 
@@ -366,7 +387,7 @@ public class ThreeLedgerOpsService {
 
     @Transactional(rollbackFor = Exception.class)
     public List<GdStoreAssessment> runStoreAssessment(String periodRaw) {
-        YearMonth ym = (periodRaw == null || periodRaw.isBlank()) ? YearMonth.now() : YearMonth.parse(periodRaw.trim());
+        YearMonth ym = parsePeriod(periodRaw);
         String prevPeriod = ym.minusMonths(1).toString();
         LocalDateTime start = ym.atDay(1).atStartOfDay();
         LocalDateTime end = ym.plusMonths(1).atDay(1).atStartOfDay();
@@ -387,7 +408,10 @@ public class ThreeLedgerOpsService {
             BigDecimal cmpRate = cmp == 0 ? BigDecimal.ZERO.setScale(2) : pct(cmp, tx);
 
             long sAll = nvl(jdbc.queryForObject("SELECT COUNT(*) FROM gd_table_session WHERE base_id = ? AND status = 1 AND create_time >= ? AND create_time < ?", Long.class, b.getId(), start, end));
-            BigDecimal onlineRate = sAll == 0 ? new BigDecimal("100.00") : new BigDecimal("100.00");
+            long sOnline = sAll == 0 ? 0L : nvl(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM gd_table_session WHERE base_id = ? AND status = 1 AND pay_method IN ('BALANCE','SILVER','MOCK_WX','CARD_FREE','WX') AND create_time >= ? AND create_time < ?",
+                    Long.class, b.getId(), start, end));
+            BigDecimal onlineRate = sAll == 0 ? new BigDecimal("100.00") : pct(sOnline, sAll);
 
             List<String> fails = new ArrayList<>();
             if (fill.compareTo(new BigDecimal("70")) < 0) fails.add("成局率<70%");
@@ -472,17 +496,24 @@ public class ThreeLedgerOpsService {
 
     @Transactional(rollbackFor = Exception.class)
     public GdComplaint submitComplaint(Long memberId, GdComplaint in) {
+        if (in == null) throw new BizException("请填写投诉/申诉内容");
+        int tt = in.getTicketType() == null ? 1 : in.getTicketType();
+        if (tt < 1 || tt > 4) throw new BizException("工单类型不合法（1~4）");
         if (in.getTitle() == null || in.getTitle().isBlank()) throw new BizException("请填写投诉/申诉标题");
+        String title = in.getTitle().trim();
+        if (title.length() > 100) throw new BizException("标题不能超过 100 字");
         if (in.getContent() == null || in.getContent().trim().length() < 6) throw new BizException("请填写至少 6 个字的详细说明");
-        int slaHours = (int) configService.getLong("gd.complaint.slaHours", 24);
+        String content = in.getContent().trim();
+        if (content.length() > 1000) throw new BizException("详细说明不能超过 1000 字");
+        int slaHours = Math.max(1, (int) configService.getLong("gd.complaint.slaHours", 24));
         GdComplaint c = new GdComplaint();
-        c.setTicketNo("CMP" + LocalDateTime.now().format(NO_FMT) + String.format("%04d", new Random().nextInt(10000)));
-        c.setTicketType(in.getTicketType() == null ? 1 : in.getTicketType());
+        c.setTicketNo("CMP" + LocalDateTime.now().format(NO_FMT) + String.format("%04d", ThreadLocalRandom.current().nextInt(10000)));
+        c.setTicketType(tt);
         c.setMemberId(memberId);
-        c.setTargetType(in.getTargetType());
+        c.setTargetType(in.getTargetType() == null ? null : in.getTargetType().trim().toUpperCase(Locale.ROOT));
         c.setTargetId(in.getTargetId());
-        c.setTitle(in.getTitle().trim());
-        c.setContent(in.getContent().trim());
+        c.setTitle(title);
+        c.setContent(content);
         c.setEvidenceImages(in.getEvidenceImages());
         c.setSlaDeadline(LocalDateTime.now().plusHours(slaHours));
         c.setMemberConfirmed(0);
@@ -501,12 +532,13 @@ public class ThreeLedgerOpsService {
         GdComplaint c = complaintMapper.selectById(id);
         if (c == null) throw new BizException("工单不存在");
         if (note == null || note.isBlank()) throw new BizException("请填写首次响应说明");
-        complaintMapper.update(null, new LambdaUpdateWrapper<GdComplaint>()
+        int updated = complaintMapper.update(null, new LambdaUpdateWrapper<GdComplaint>()
                 .eq(GdComplaint::getId, id).in(GdComplaint::getStatus, 0, 1)
                 .set(GdComplaint::getStatus, 1)
                 .set(GdComplaint::getFirstReplyBy, operator)
                 .set(GdComplaint::getFirstReplyTime, c.getFirstReplyTime() == null ? LocalDateTime.now() : c.getFirstReplyTime())
                 .set(GdComplaint::getFirstReplyNote, note.trim()));
+        if (updated == 0) throw new BizException("该工单已裁定或已归档，无法重复响应");
         notifyService.send(c.getMemberId(), NotifyService.TYPE_SYSTEM, "投诉/申诉已受理响应",
                 "工单 " + c.getTicketNo() + " 回复：" + note.trim(), c.getId(), false);
         return complaintMapper.selectById(id);
@@ -518,17 +550,21 @@ public class ThreeLedgerOpsService {
         if (c == null) throw new BizException("工单不存在");
         assertSegregation(c.getFirstReplyBy(), operator, "工单最终裁定");
         String act = action == null ? "WARN" : action.trim().toUpperCase(Locale.ROOT);
+        if (!VALID_RULING_ACTIONS.contains(act)) {
+            throw new BizException("不支持的裁定动作：" + act + "（可选：" + String.join("/", VALID_RULING_ACTIONS) + "）");
+        }
+        int updated = complaintMapper.update(null, new LambdaUpdateWrapper<GdComplaint>()
+                .eq(GdComplaint::getId, id).in(GdComplaint::getStatus, 0, 1)
+                .set(GdComplaint::getStatus, 2)
+                .set(GdComplaint::getRulingAction, act)
+                .set(GdComplaint::getRulingNote, (note == null || note.isBlank()) ? "已裁定" : note.trim())
+                .set(GdComplaint::getRulingBy, operator)
+                .set(GdComplaint::getRulingTime, LocalDateTime.now()));
+        if (updated == 0) throw new BizException("该工单已裁定或已归档，禁止重复篡改");
         if ("UNBAN".equals(act)) {
             memberMapper.update(null, new LambdaUpdateWrapper<GdMember>()
                     .eq(GdMember::getId, c.getMemberId()).set(GdMember::getStatus, 0));
         }
-        complaintMapper.update(null, new LambdaUpdateWrapper<GdComplaint>()
-                .eq(GdComplaint::getId, id)
-                .set(GdComplaint::getStatus, 2)
-                .set(GdComplaint::getRulingAction, act)
-                .set(GdComplaint::getRulingNote, note == null ? "已裁定" : note.trim())
-                .set(GdComplaint::getRulingBy, operator)
-                .set(GdComplaint::getRulingTime, LocalDateTime.now()));
         notifyService.send(c.getMemberId(), NotifyService.TYPE_SYSTEM, "投诉/申诉裁定通知",
                 "工单 " + c.getTicketNo() + " 裁定：" + act + " · " + (note == null ? "" : note.trim()), c.getId(), false);
         return complaintMapper.selectById(id);
@@ -538,10 +574,23 @@ public class ThreeLedgerOpsService {
     public GdComplaint confirmComplaint(Long id, Long memberId) {
         GdComplaint c = complaintMapper.selectById(id);
         if (c == null || !memberId.equals(c.getMemberId())) throw new BizException(403, "无权操作该工单");
-        complaintMapper.update(null, new LambdaUpdateWrapper<GdComplaint>()
+        int updated = complaintMapper.update(null, new LambdaUpdateWrapper<GdComplaint>()
                 .eq(GdComplaint::getId, id).eq(GdComplaint::getStatus, 2)
                 .set(GdComplaint::getMemberConfirmed, 1).set(GdComplaint::getStatus, 3));
+        if (updated == 0) throw new BizException("仅已裁定状态的工单可确认归档");
         return complaintMapper.selectById(id);
+    }
+
+    private static LocalDate parseDate(String raw) {
+        if (raw == null || raw.isBlank()) return LocalDate.now();
+        try { return LocalDate.parse(raw.trim()); }
+        catch (DateTimeParseException ex) { throw new BizException("日期格式应为 yyyy-MM-dd"); }
+    }
+
+    private static YearMonth parsePeriod(String raw) {
+        if (raw == null || raw.isBlank()) return YearMonth.now();
+        try { return YearMonth.parse(raw.trim()); }
+        catch (DateTimeParseException ex) { throw new BizException("月份格式应为 yyyy-MM"); }
     }
 
     private static BigDecimal bd(Object v) {

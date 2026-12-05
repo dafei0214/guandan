@@ -16,6 +16,8 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 
 /**
  * v3.2 核心经营服务：
@@ -29,6 +31,9 @@ import java.util.*;
 @RequiredArgsConstructor
 public class VipAndStoreService {
     private static final DateTimeFormatter NO_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final Pattern EMAIL_RE = Pattern.compile("^[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}$");
+    private static final BigDecimal MAX_TEA_PRICE = new BigDecimal("50000.00");
+    private static final BigDecimal MAX_INVOICE_AMT = new BigDecimal("500000.00");
 
     private final GdVipPlanMapper planMapper;
     private final GdMemberVipMapper memberVipMapper;
@@ -91,7 +96,7 @@ public class VipAndStoreService {
         paymentGuard.assertChannelAllowed(payChannel);
         complianceService.assertCanConsume(memberId, "开通平台" + plan.getPlanName());
 
-        String orderNo = "VIP" + LocalDateTime.now().format(NO_FMT) + String.format("%04d", new Random().nextInt(10000));
+        String orderNo = nextNo("VIP");
         BigDecimal amt = plan.getAnnualPrice().setScale(2, RoundingMode.HALF_UP);
         if (payChannel == BalanceService.CH_BALANCE) {
             balanceService.pay(memberId, amt, BalanceService.T_CARD, orderNo, "开通平台" + plan.getPlanName());
@@ -116,7 +121,7 @@ public class VipAndStoreService {
         }
         complianceService.assertCanConsume(memberId, "掼豆兑换" + plan.getPlanName());
         int needBeans = plan.getBeanRenewMonthly() * mCnt;
-        String orderNo = "VIPB" + LocalDateTime.now().format(NO_FMT) + String.format("%04d", new Random().nextInt(10000));
+        String orderNo = nextNo("VIPB");
         beanService.change(memberId, -needBeans, BeanService.S_EXCHANGE, "VIP_RENEW", plan.getId(),
                 "兑换【" + plan.getPlanName() + "】" + mCnt + " 个月");
         return activateVip(memberId, plan, mCnt * 30, "BEAN", BigDecimal.ZERO, needBeans, orderNo,
@@ -126,9 +131,19 @@ public class VipAndStoreService {
     private GdMemberVip activateVip(Long memberId, GdVipPlan plan, int days, String payMode,
                                     BigDecimal payAmt, int beansUsed, String orderNo, String remark) {
         GdMember m = memberMapper.selectById(memberId);
+        if (m == null) throw new BizException("会员不存在");
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime baseStart = (plan.getPlanCode().equals(m.getVipPlanCode())
-                && m.getVipExpireTime() != null && m.getVipExpireTime().isAfter(now))
+        boolean hasActivePaid = m.getVipPlanCode() != null && !"FREE".equals(m.getVipPlanCode())
+                && m.getVipExpireTime() != null && m.getVipExpireTime().isAfter(now);
+        if (hasActivePaid && !plan.getPlanCode().equals(m.getVipPlanCode())) {
+            GdVipPlan cur = planMapper.selectOne(new LambdaQueryWrapper<GdVipPlan>()
+                    .eq(GdVipPlan::getPlanCode, m.getVipPlanCode()).last("limit 1"));
+            if (cur != null && nz(cur.getTierLevel(), 0) > nz(plan.getTierLevel(), 0)) {
+                throw new BizException("您当前【" + cur.getPlanName() + "】仍在有效期内（至 "
+                        + m.getVipExpireTime().toLocalDate() + "），不支持降级为【" + plan.getPlanName() + "】");
+            }
+        }
+        LocalDateTime baseStart = (hasActivePaid && plan.getPlanCode().equals(m.getVipPlanCode()))
                 ? m.getVipExpireTime() : now;
         LocalDateTime expire = baseStart.plusDays(days);
 
@@ -190,7 +205,7 @@ public class VipAndStoreService {
                 };
                 if (pct < 100) {
                     BigDecimal p = origin.multiply(BigDecimal.valueOf(pct)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                    String label = pct == 0 ? ("平台" + plan.getPlanName() + "（免报名）") : ("平台" + plan.getPlanName() + "（" + (pct / 10.0) + "折）");
+                    String label = pct == 0 ? ("平台" + plan.getPlanName() + "（免报名）") : ("平台" + plan.getPlanName() + "（" + fmtFold(pct) + "）");
                     candidates.add(Map.of("source", label, "ratePct", pct, "price", p));
                 }
             }
@@ -207,7 +222,8 @@ public class VipAndStoreService {
         }
         if (promoPct != null && promoPct >= 0 && promoPct < 100) {
             BigDecimal p = origin.multiply(BigDecimal.valueOf(promoPct)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-            candidates.add(Map.of("source", "活动特惠（" + (promoPct / 10.0) + "折）", "ratePct", promoPct, "price", p));
+            String label = promoPct == 0 ? "活动特惠（免费）" : ("活动特惠（" + fmtFold(promoPct) + "）");
+            candidates.add(Map.of("source", label, "ratePct", promoPct, "price", p));
         }
 
         Map<String, Object> best = candidates.stream()
@@ -236,7 +252,7 @@ public class VipAndStoreService {
         }
         paymentGuard.assertChannelAllowed(payChannel);
         complianceService.assertCanConsume(memberId, "银票预付充值");
-        String orderNo = "SLV" + LocalDateTime.now().format(NO_FMT) + String.format("%04d", new Random().nextInt(10000));
+        String orderNo = nextNo("SLV");
         if (payChannel == BalanceService.CH_BALANCE) {
             balanceService.pay(memberId, amt, BalanceService.T_TABLE, orderNo, "储值转入银票预付");
         }
@@ -309,10 +325,14 @@ public class VipAndStoreService {
 
     @Transactional(rollbackFor = Exception.class)
     public GdTableSession openSession(Long memberId, Long baseId, Long tableId, int minutes, int players, String lockerNote) {
+        if (baseId == null || tableId == null) throw new BizException("请选择基地与桌台");
         GdBase base = baseMapper.selectById(baseId);
         if (base == null || base.getStatus() != 0) throw new BizException("基地不存在或已停业");
-        GdBaseTable table = tableMapper.selectById(tableId);
+        // 行锁锁定桌台记录，避免并发请求同时开台占用同一张赛台/包间
+        GdBaseTable table = tableMapper.selectOne(new LambdaQueryWrapper<GdBaseTable>()
+                .eq(GdBaseTable::getId, tableId).last("FOR UPDATE"));
         if (table == null || !baseId.equals(table.getBaseId())) throw new BizException("牌桌不属于该基地");
+        if (!Integer.valueOf(0).equals(table.getStatus())) throw new BizException("该桌台暂未开放");
         long occupied = sessionMapper.selectCount(new LambdaQueryWrapper<GdTableSession>()
                 .eq(GdTableSession::getTableId, tableId).eq(GdTableSession::getStatus, 0));
         if (occupied > 0) throw new BizException("该桌台正在使用中，请选择其他空闲赛台或包间");
@@ -327,7 +347,7 @@ public class VipAndStoreService {
                 .divide(BigDecimal.valueOf(180), 2, RoundingMode.HALF_UP);
 
         GdTableSession s = new GdTableSession();
-        s.setSessionNo("TS" + LocalDateTime.now().format(NO_FMT) + String.format("%04d", new Random().nextInt(10000)));
+        s.setSessionNo(nextNo("TS"));
         s.setBaseId(baseId);
         s.setTableId(tableId);
         s.setTableName(table.getTableName());
@@ -364,17 +384,31 @@ public class VipAndStoreService {
     public GdTableSession addTeaItems(Long sessionId, List<Map<String, Object>> newItems, Long uid, boolean isAdmin) {
         GdTableSession s = requireActiveSession(sessionId, uid, isAdmin);
         if (newItems == null || newItems.isEmpty()) throw new BizException("请选择要加单的茶水或茶点");
+        if (newItems.size() > 30) throw new BizException("单次最多加单 30 项");
         List<Map<String, Object>> all = new ArrayList<>();
         try {
             if (s.getTeaItemsJson() != null && !s.getTeaItemsJson().isBlank()) {
                 all.addAll(objectMapper.readValue(s.getTeaItemsJson(), new TypeReference<>() {}));
             }
         } catch (Exception ignored) {}
+        if (all.size() + newItems.size() > 100) throw new BizException("单桌茶水加单明细不能超过 100 项");
         for (Map<String, Object> it : newItems) {
-            String name = String.valueOf(it.getOrDefault("name", "功夫茶")).trim();
-            BigDecimal price = new BigDecimal(String.valueOf(it.getOrDefault("price", "0"))).setScale(2, RoundingMode.HALF_UP);
-            int qty = Math.min(Math.max(Integer.parseInt(String.valueOf(it.getOrDefault("qty", "1"))), 1), 20);
-            if (price.signum() < 0) throw new BizException("商品单价不能为负");
+            if (it == null) throw new BizException("加单明细不能为空");
+            String name = String.valueOf(it.getOrDefault("name", "")).trim();
+            if (name.isEmpty()) name = "功夫茶";
+            if (name.length() > 60) name = name.substring(0, 60);
+            BigDecimal price;
+            int qty;
+            try {
+                price = new BigDecimal(String.valueOf(it.getOrDefault("price", "0")).trim()).setScale(2, RoundingMode.HALF_UP);
+                qty = Integer.parseInt(String.valueOf(it.getOrDefault("qty", "1")).trim());
+            } catch (NumberFormatException ex) {
+                throw new BizException("茶水单价或数量格式不正确");
+            }
+            if (price.signum() <= 0 || price.compareTo(MAX_TEA_PRICE) > 0) {
+                throw new BizException("商品单价须在 ¥0.01 ~ ¥50,000 之间");
+            }
+            qty = Math.min(Math.max(qty, 1), 20);
             all.add(Map.of("name", name, "price", price, "qty", qty));
         }
         BigDecimal teaSum = BigDecimal.ZERO;
@@ -437,6 +471,23 @@ public class VipAndStoreService {
         return sessionMapper.selectById(s.getId());
     }
 
+    /** 取消误开的空台单（仅限进行中且尚未产生茶水加单，管理员可强制取消） */
+    @Transactional(rollbackFor = Exception.class)
+    public GdTableSession cancelSession(Long sessionId, Long uid, boolean isAdmin) {
+        GdTableSession s = requireActiveSession(sessionId, uid, isAdmin);
+        if (!isAdmin && s.getTeaAmount() != null && s.getTeaAmount().signum() > 0) {
+            throw new BizException("该桌台已有茶水加单，无法自助取消，请联系门店前台处理");
+        }
+        int updated = sessionMapper.update(null, new LambdaUpdateWrapper<GdTableSession>()
+                .eq(GdTableSession::getId, s.getId()).eq(GdTableSession::getStatus, 0)
+                .set(GdTableSession::getStatus, 2)
+                .set(GdTableSession::getEndTime, LocalDateTime.now())
+                .set(GdTableSession::getPayAmount, BigDecimal.ZERO)
+                .set(GdTableSession::getRemark, isAdmin ? "门店前台取消开台" : "会员自助取消空台"));
+        if (updated == 0) throw new BizException("该开台单已结账或取消");
+        return sessionMapper.selectById(s.getId());
+    }
+
     public List<GdTableSession> mySessions(Long memberId) {
         return sessionMapper.selectList(new LambdaQueryWrapper<GdTableSession>()
                 .eq(GdTableSession::getMemberId, memberId).orderByDesc(GdTableSession::getId).last("limit 20"));
@@ -464,27 +515,64 @@ public class VipAndStoreService {
 
     @Transactional(rollbackFor = Exception.class)
     public GdInvoiceApply applyInvoice(Long memberId, GdInvoiceApply in) {
+        if (in == null) throw new BizException("请填写开票信息");
+        int titleType = in.getTitleType() == null ? 1 : in.getTitleType();
+        if (titleType != 1 && titleType != 2) throw new BizException("抬头类型仅支持个人(1)或企业/单位(2)");
         if (in.getInvoiceTitle() == null || in.getInvoiceTitle().isBlank()) throw new BizException("请填写发票抬头");
-        if (Integer.valueOf(2).equals(in.getTitleType()) && (in.getTaxNo() == null || in.getTaxNo().trim().length() < 15)) {
+        String title = in.getInvoiceTitle().trim();
+        if (title.length() > 120) throw new BizException("发票抬头不能超过 120 字");
+        String taxNo = in.getTaxNo() == null ? null : in.getTaxNo().trim().toUpperCase(Locale.ROOT);
+        if (titleType == 2 && (taxNo == null || taxNo.length() < 15 || taxNo.length() > 20)) {
             throw new BizException("企业/社会组织抬头请填写 15~20 位纳税人识别号");
         }
-        if (in.getEmail() == null || !in.getEmail().contains("@")) throw new BizException("请填写有效的接收邮箱");
-        if (in.getAmount() == null || in.getAmount().setScale(2, RoundingMode.HALF_UP).signum() <= 0) {
-            throw new BizException("开票金额必须大于 0");
+        String email = in.getEmail() == null ? "" : in.getEmail().trim();
+        if (!EMAIL_RE.matcher(email).matches()) throw new BizException("请填写有效的接收邮箱");
+        if (in.getAmount() == null) throw new BizException("开票金额必须大于 0");
+        BigDecimal amt = in.getAmount().setScale(2, RoundingMode.HALF_UP);
+        if (amt.signum() <= 0 || amt.compareTo(MAX_INVOICE_AMT) > 0) {
+            throw new BizException("单次开票金额须在 ¥0.01 ~ ¥500,000 之间");
+        }
+        String orderNos = in.getOrderNos() == null ? null : in.getOrderNos().trim();
+        if (orderNos != null && !orderNos.isEmpty()) {
+            Set<String> reqNos = parseOrderNos(orderNos);
+            if (!reqNos.isEmpty()) {
+                List<GdInvoiceApply> existing = invoiceMapper.selectList(new LambdaQueryWrapper<GdInvoiceApply>()
+                        .eq(GdInvoiceApply::getMemberId, memberId).in(GdInvoiceApply::getStatus, 0, 1)
+                        .isNotNull(GdInvoiceApply::getOrderNos));
+                for (GdInvoiceApply old : existing) {
+                    for (String oldNo : parseOrderNos(old.getOrderNos())) {
+                        if (reqNos.contains(oldNo)) {
+                            throw new BizException("订单 " + oldNo + " 已提交或已开具电子发票，请勿重复开票");
+                        }
+                    }
+                }
+            }
+            orderNos = String.join(",", reqNos);
+            if (orderNos.length() > 480) throw new BizException("关联单号过长，请分批申请");
         }
         GdInvoiceApply e = new GdInvoiceApply();
-        e.setApplyNo("INV" + LocalDateTime.now().format(NO_FMT) + String.format("%04d", new Random().nextInt(10000)));
+        e.setApplyNo(nextNo("INV"));
         e.setMemberId(memberId);
-        e.setTitleType(in.getTitleType() == null ? 1 : in.getTitleType());
-        e.setInvoiceTitle(in.getInvoiceTitle().trim());
-        e.setTaxNo(in.getTaxNo() == null ? null : in.getTaxNo().trim().toUpperCase(Locale.ROOT));
-        e.setEmail(in.getEmail().trim());
-        e.setOrderNos(in.getOrderNos());
-        e.setAmount(in.getAmount().setScale(2, RoundingMode.HALF_UP));
+        e.setTitleType(titleType);
+        e.setInvoiceTitle(title);
+        e.setTaxNo(titleType == 2 ? taxNo : null);
+        e.setEmail(email);
+        e.setOrderNos(orderNos == null || orderNos.isEmpty() ? null : orderNos);
+        e.setAmount(amt);
         e.setCategoryName(in.getCategoryName() == null || in.getCategoryName().isBlank() ? "体育赛事/场地服务费" : in.getCategoryName().trim());
         e.setStatus(0);
         invoiceMapper.insert(e);
         return e;
+    }
+
+    private static Set<String> parseOrderNos(String raw) {
+        Set<String> out = new LinkedHashSet<>();
+        if (raw == null || raw.isBlank()) return out;
+        for (String p : raw.split("[,，;；\\s]+")) {
+            String s = p.trim();
+            if (!s.isEmpty()) out.add(s);
+        }
+        return out;
     }
 
     public List<GdInvoiceApply> myInvoices(Long memberId) {
@@ -514,4 +602,10 @@ public class VipAndStoreService {
     }
 
     private static int nz(Integer v, int def) { return v == null ? def : v; }
+    private static String nextNo(String prefix) {
+        return prefix + LocalDateTime.now().format(NO_FMT) + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
+    }
+    private static String fmtFold(int pct) {
+        return (pct % 10 == 0) ? ((pct / 10) + "折") : ((pct / 10.0) + "折");
+    }
 }

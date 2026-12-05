@@ -77,7 +77,7 @@
       </div>
       <div class="pager">
         <el-pagination v-model:current-page="pageNum" v-model:page-size="pageSize" :total="total" :page-sizes="[10, 20, 50, 100]"
-                       :pager-count="11" background layout="total, sizes, prev, pager, next, jumper" @size-change="load" @current-change="load" />
+                       :pager-count="11" background layout="total, sizes, prev, pager, next, jumper" @change="load" />
       </div>
     </div>
 
@@ -119,10 +119,10 @@
                 <el-input v-else-if="f.type === 'textarea'" v-model="form[f.prop]" type="textarea" :rows="f.rows || 3" :maxlength="f.maxlength || 1000" show-word-limit :placeholder="f.placeholder || '请输入' + f.label" />
                 <el-input-number v-else-if="f.type === 'number'" v-model="form[f.prop]" :min="f.min ?? 0" :max="f.max" :precision="f.precision" :step="f.step || 1" controls-position="right" style="width:100%" :disabled="fieldDisabled(f)" />
                 <el-select v-else-if="f.type === 'dict' || f.type === 'select'" v-model="form[f.prop]" :placeholder="'请选择' + f.label" clearable style="width:100%" :disabled="fieldDisabled(f)">
-                  <el-option v-for="o in optionsOf(f)" :key="o.value" :label="o.label" :value="f.type === 'dict' ? Number(o.value) : o.value" />
+                  <el-option v-for="o in optionsOf(f)" :key="o.value" :label="o.label" :value="f.type === 'dict' ? normDictVal(o.value) : o.value" />
                 </el-select>
                 <el-radio-group v-else-if="f.type === 'radio'" v-model="form[f.prop]" :disabled="fieldDisabled(f)">
-                  <el-radio v-for="o in optionsOf(f)" :key="o.value" :value="Number(o.value)">{{ o.label }}</el-radio>
+                  <el-radio v-for="o in optionsOf(f)" :key="o.value" :value="normDictVal(o.value)">{{ o.label }}</el-radio>
                 </el-radio-group>
                 <el-date-picker v-else-if="f.type === 'datetime'" v-model="form[f.prop]" type="datetime" value-format="YYYY-MM-DD HH:mm:ss" style="width:100%" :placeholder="'请选择' + f.label" />
                 <ImageUpload v-else-if="f.type === 'image'" v-model="form[f.prop]" :limit="1" />
@@ -212,6 +212,9 @@ function params() {
   Object.keys(p).forEach(k => (p[k] === '' || p[k] === null || p[k] === undefined) && delete p[k])
   return p
 }
+
+// 仅对纯数字字典值转 Number，避免字符串枚举被强转为 NaN
+const normDictVal = v => (typeof v === 'number' ? v : /^-?\d+$/.test(String(v ?? '').trim()) ? Number(v) : v)
 
 async function load() {
   loading.value = true

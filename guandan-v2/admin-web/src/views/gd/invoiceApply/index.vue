@@ -9,16 +9,20 @@ import { post } from '@/api/request'
 
 const crud = ref()
 async function issue(r) {
-  const { value } = await ElMessageBox.prompt(`为【${r.invoiceTitle}】¥${r.amount} 开具电子发票，请输入发票号码`, '确认开票', {
-    inputValue: 'DZ' + Date.now()
-  })
-  const res = await post(`/admin/gd/invoiceApply/${r.id}/audit`, { approve: true, invoiceNo: value, remark: '已发送至用户邮箱' })
-  ElMessage.success(res.msg || '已开票'); crud.value?.load?.()
+  try {
+    const { value } = await ElMessageBox.prompt(`为【${r.invoiceTitle}】¥${r.amount} 开具电子发票，请输入发票号码`, '确认开票', {
+      inputValue: 'DZ' + Date.now()
+    })
+    const res = await post(`/admin/gd/invoiceApply/${r.id}/audit`, { approve: true, invoiceNo: value, remark: '已发送至用户邮箱' })
+    ElMessage.success(res.msg || '已开票'); crud.value?.load?.()
+  } catch {}
 }
 async function reject(r) {
-  const { value } = await ElMessageBox.prompt('请输入驳回原因', '驳回开票申请')
-  const res = await post(`/admin/gd/invoiceApply/${r.id}/audit`, { approve: false, remark: value })
-  ElMessage.success(res.msg || '已驳回'); crud.value?.load?.()
+  try {
+    const { value } = await ElMessageBox.prompt('请输入驳回原因', '驳回开票申请')
+    const res = await post(`/admin/gd/invoiceApply/${r.id}/audit`, { approve: false, remark: value })
+    ElMessage.success(res.msg || '已驳回'); crud.value?.load?.()
+  } catch {}
 }
 
 const config = {

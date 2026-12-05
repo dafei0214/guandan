@@ -9,6 +9,7 @@ import com.guandan.biz.mapper.GdPaymentOrderMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -45,6 +46,7 @@ public class PaymentCenterService {
     private final GdPaymentOrderMapper payOrderMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final RealAuthComplianceService complianceService;
+    private final JdbcTemplate jdbc;
 
     /** 幂等写入已支付流水并发布 OrderPaidEvent */
     public GdPaymentOrder recordPaid(String orderNo, int bizType, Long bizId, String bizTitle,
@@ -144,100 +146,95 @@ public class PaymentCenterService {
         return base;
     }
 
-    /** 统一对账汇总（按业务类型 & 支付渠道统计实收、退款、净入账） */
+    /** 统一对账汇总（SQL GROUP BY 聚合，避免全表加载内存） */
     public Map<String, Object> reconcile(LocalDate startDate, LocalDate endDate) {
-        LambdaQueryWrapper<GdPaymentOrder> q = new LambdaQueryWrapper<>();
-        if (startDate != null) q.ge(GdPaymentOrder::getCreateTime, startDate.atStartOfDay());
-        if (endDate != null) q.lt(GdPaymentOrder::getCreateTime, endDate.plusDays(1).atStartOfDay());
-        List<GdPaymentOrder> all = payOrderMapper.selectList(q);
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (startDate != null) { where.append(" AND create_time >= ?"); args.add(startDate.atStartOfDay()); }
+        if (endDate != null) { where.append(" AND create_time < ?"); args.add(endDate.plusDays(1).atStartOfDay()); }
+        Object[] p = args.toArray();
 
-        BigDecimal totalPaid = BigDecimal.ZERO, totalRefund = BigDecimal.ZERO, totalDiscount = BigDecimal.ZERO, consumerPaid = BigDecimal.ZERO;
-        long paidCount = 0, refundCount = 0, pendingRefundCount = 0, unpaidCount = 0;
+        Map<String, Object> tot = jdbc.queryForMap(
+                "SELECT " +
+                "SUM(CASE WHEN IFNULL(pay_status,0)=0 THEN 1 ELSE 0 END) unpaid_cnt, " +
+                "SUM(CASE WHEN pay_status=2 THEN 1 ELSE 0 END) pending_ref_cnt, " +
+                "SUM(CASE WHEN pay_status IN (1,2,3) THEN 1 ELSE 0 END) paid_cnt, " +
+                "IFNULL(SUM(CASE WHEN pay_status IN (1,2,3) THEN pay_amount ELSE 0 END),0) total_paid, " +
+                "IFNULL(SUM(CASE WHEN pay_status IN (1,2,3) THEN discount_amount ELSE 0 END),0) total_disc, " +
+                "IFNULL(SUM(CASE WHEN pay_status IN (1,2,3) AND IFNULL(biz_type,1)<>7 THEN pay_amount ELSE 0 END),0) consumer_paid, " +
+                "SUM(CASE WHEN pay_status=3 THEN 1 ELSE 0 END) ref_cnt, " +
+                "IFNULL(SUM(CASE WHEN pay_status=3 THEN pay_amount ELSE 0 END),0) total_ref " +
+                "FROM gd_payment_order" + where, p);
 
-        Map<Integer, long[]> bizCnt = new TreeMap<>();
-        Map<Integer, BigDecimal[]> bizAmt = new TreeMap<>();
-        Map<Integer, long[]> chCnt = new TreeMap<>();
-        Map<Integer, BigDecimal[]> chAmt = new TreeMap<>();
+        Map<Integer, Map<String, Object>> bizMap = new HashMap<>();
+        for (Map<String, Object> r : jdbc.queryForList(
+                "SELECT IFNULL(biz_type,1) k, COUNT(*) paid_cnt, IFNULL(SUM(pay_amount),0) paid_amt, " +
+                "SUM(CASE WHEN pay_status=3 THEN 1 ELSE 0 END) ref_cnt, " +
+                "IFNULL(SUM(CASE WHEN pay_status=3 THEN pay_amount ELSE 0 END),0) ref_amt " +
+                "FROM gd_payment_order" + where + " AND pay_status IN (1,2,3) GROUP BY IFNULL(biz_type,1)", p)) {
+            bizMap.put(((Number) r.get("k")).intValue(), r);
+        }
 
-        for (GdPaymentOrder o : all) {
-            int st = o.getPayStatus() == null ? 0 : o.getPayStatus();
-            int bt = o.getBizType() == null ? 1 : o.getBizType();
-            int ch = o.getPayChannel() == null ? 1 : o.getPayChannel();
-            BigDecimal amt = o.getPayAmount() == null ? BigDecimal.ZERO : o.getPayAmount();
-            BigDecimal disc = o.getDiscountAmount() == null ? BigDecimal.ZERO : o.getDiscountAmount();
-
-            if (st == 0) { unpaidCount++; continue; }
-            if (st == 4) continue;
-            if (st == 2) pendingRefundCount++;
-
-            // 1已支付 / 2退款审核中 / 3已退款 都曾发生收款
-            paidCount++;
-            totalPaid = totalPaid.add(amt);
-            totalDiscount = totalDiscount.add(disc);
-            if (bt != BIZ_RECHARGE) consumerPaid = consumerPaid.add(amt);
-
-            bizCnt.computeIfAbsent(bt, k -> new long[2])[0]++;
-            BigDecimal[] ba = bizAmt.computeIfAbsent(bt, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-            ba[0] = ba[0].add(amt);
-
-            chCnt.computeIfAbsent(ch, k -> new long[2])[0]++;
-            BigDecimal[] ca = chAmt.computeIfAbsent(ch, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
-            ca[0] = ca[0].add(amt);
-
-            if (st == 3) {
-                refundCount++;
-                totalRefund = totalRefund.add(amt);
-                bizCnt.get(bt)[1]++;
-                ba[1] = ba[1].add(amt);
-                chCnt.get(ch)[1]++;
-                ca[1] = ca[1].add(amt);
-            }
+        Map<Integer, Map<String, Object>> chMap = new HashMap<>();
+        for (Map<String, Object> r : jdbc.queryForList(
+                "SELECT IFNULL(pay_channel,1) k, COUNT(*) paid_cnt, IFNULL(SUM(pay_amount),0) paid_amt, " +
+                "SUM(CASE WHEN pay_status=3 THEN 1 ELSE 0 END) ref_cnt, " +
+                "IFNULL(SUM(CASE WHEN pay_status=3 THEN pay_amount ELSE 0 END),0) ref_amt " +
+                "FROM gd_payment_order" + where + " AND pay_status IN (1,2,3) GROUP BY IFNULL(pay_channel,1)", p)) {
+            chMap.put(((Number) r.get("k")).intValue(), r);
         }
 
         List<Map<String, Object>> byBiz = new ArrayList<>();
         for (int bt : BIZ_NAMES.keySet().stream().sorted().toList()) {
-            long[] c = bizCnt.getOrDefault(bt, new long[2]);
-            BigDecimal[] a = bizAmt.getOrDefault(bt, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            Map<String, Object> m = bizMap.get(bt);
+            BigDecimal pa = m == null ? BigDecimal.ZERO : toBd(m.get("paid_amt"));
+            BigDecimal ra = m == null ? BigDecimal.ZERO : toBd(m.get("ref_amt"));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("bizType", bt);
             row.put("name", BIZ_NAMES.get(bt));
-            row.put("paidCount", c[0]);
-            row.put("paidAmount", a[0]);
-            row.put("refundCount", c[1]);
-            row.put("refundAmount", a[1]);
-            row.put("netAmount", a[0].subtract(a[1]));
+            row.put("paidCount", m == null ? 0L : toLong(m.get("paid_cnt")));
+            row.put("paidAmount", pa);
+            row.put("refundCount", m == null ? 0L : toLong(m.get("ref_cnt")));
+            row.put("refundAmount", ra);
+            row.put("netAmount", pa.subtract(ra));
             row.put("promoEligible", bt != BIZ_RECHARGE);
             byBiz.add(row);
         }
 
         List<Map<String, Object>> byChannel = new ArrayList<>();
         for (int ch : CH_NAMES.keySet().stream().sorted().toList()) {
-            long[] c = chCnt.getOrDefault(ch, new long[2]);
-            BigDecimal[] a = chAmt.getOrDefault(ch, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            Map<String, Object> m = chMap.get(ch);
+            BigDecimal pa = m == null ? BigDecimal.ZERO : toBd(m.get("paid_amt"));
+            BigDecimal ra = m == null ? BigDecimal.ZERO : toBd(m.get("ref_amt"));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("channel", ch);
             row.put("name", CH_NAMES.get(ch));
-            row.put("paidCount", c[0]);
-            row.put("paidAmount", a[0]);
-            row.put("refundCount", c[1]);
-            row.put("refundAmount", a[1]);
-            row.put("netAmount", a[0].subtract(a[1]));
+            row.put("paidCount", m == null ? 0L : toLong(m.get("paid_cnt")));
+            row.put("paidAmount", pa);
+            row.put("refundCount", m == null ? 0L : toLong(m.get("ref_cnt")));
+            row.put("refundAmount", ra);
+            row.put("netAmount", pa.subtract(ra));
             byChannel.add(row);
         }
 
+        BigDecimal totalPaid = toBd(tot.get("total_paid"));
+        BigDecimal totalRefund = toBd(tot.get("total_ref"));
         Map<String, Object> res = new LinkedHashMap<>();
-        res.put("paidCount", paidCount);
+        res.put("paidCount", toLong(tot.get("paid_cnt")));
         res.put("totalPaid", totalPaid);
-        res.put("consumerPaid", consumerPaid);
-        res.put("refundCount", refundCount);
+        res.put("consumerPaid", toBd(tot.get("consumer_paid")));
+        res.put("refundCount", toLong(tot.get("ref_cnt")));
         res.put("totalRefund", totalRefund);
         res.put("netAmount", totalPaid.subtract(totalRefund));
-        res.put("totalDiscount", totalDiscount);
-        res.put("pendingRefundCount", pendingRefundCount);
-        res.put("unpaidCount", unpaidCount);
+        res.put("totalDiscount", toBd(tot.get("total_disc")));
+        res.put("pendingRefundCount", toLong(tot.get("pending_ref_cnt")));
+        res.put("unpaidCount", toLong(tot.get("unpaid_cnt")));
         res.put("gatewayMode", "MOCK（已预留微信支付 V3 对账单接口）");
         res.put("byBiz", byBiz);
         res.put("byChannel", byChannel);
         return res;
     }
+
+    private static long toLong(Object v) { return v == null ? 0L : ((Number) v).longValue(); }
+    private static BigDecimal toBd(Object v) { return v == null ? BigDecimal.ZERO : (v instanceof BigDecimal b ? b : new BigDecimal(String.valueOf(v))); }
 }

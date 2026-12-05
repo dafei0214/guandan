@@ -19,6 +19,11 @@ public class FileManageController extends BaseCrudController<SysFileService, Sys
     @Override public String moduleName() { return "文件管理"; }
 
     @Override
+    protected void beforeSave(SysFile entity, boolean isAdd) {
+        throw new com.guandan.common.exception.BizException(403, "请通过统一上传接口上传文件，禁止直接增改存储元数据");
+    }
+
+    @Override
     protected void beforeDelete(List<Long> ids) {
         service.listByIds(ids).forEach(f -> storage.remove(f.getObjectName()));
     }

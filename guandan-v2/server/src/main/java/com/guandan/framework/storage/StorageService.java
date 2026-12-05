@@ -53,26 +53,53 @@ public class StorageService {
         } catch (Exception e) { return false; }
     }
 
+    /** 校验对象键安全，禁止空值、空字节、反斜杠、绝对路径与目录穿越 */
+    public String sanitizeObjectName(String objectName) {
+        if (objectName == null || objectName.isBlank()) throw new BizException("非法文件路径");
+        String s = objectName.trim();
+        if (s.indexOf('\0') >= 0 || s.contains("\\") || s.contains("..") || s.startsWith("/") || s.contains(":")) {
+            throw new BizException("非法文件路径");
+        }
+        return s;
+    }
+
+    private Path resolveSafeLocal(String objectName) {
+        String safe = sanitizeObjectName(objectName);
+        Path base = Paths.get(localPath).toAbsolutePath().normalize();
+        Path target = base.resolve(safe).normalize();
+        if (!target.startsWith(base) || target.equals(base)) {
+            throw new BizException("非法文件路径");
+        }
+        return target;
+    }
+
     public void put(String objectName, InputStream in, long size, String contentType) {
+        String safe = sanitizeObjectName(objectName);
         try {
             if (isMinio()) {
-                client.putObject(PutObjectArgs.builder().bucket(bucket).object(objectName)
+                client.putObject(PutObjectArgs.builder().bucket(bucket).object(safe)
                         .stream(in, size, -1).contentType(contentType).build());
             } else {
-                Path p = Paths.get(localPath, objectName).normalize();
+                Path p = resolveSafeLocal(safe);
                 Files.createDirectories(p.getParent());
                 Files.copy(in, p, StandardCopyOption.REPLACE_EXISTING);
             }
+        } catch (BizException e) {
+            throw e;
         } catch (Exception e) {
             throw new BizException("文件上传失败：" + e.getMessage());
         }
     }
 
     public InputStream get(String objectName) {
-        if (objectName.contains("..")) throw new BizException("非法路径");
+        String safe = sanitizeObjectName(objectName);
         try {
-            if (isMinio()) return client.getObject(GetObjectArgs.builder().bucket(bucket).object(objectName).build());
-            return Files.newInputStream(Paths.get(localPath, objectName));
+            if (isMinio()) return client.getObject(GetObjectArgs.builder().bucket(bucket).object(safe).build());
+            Path p = resolveSafeLocal(safe);
+            if (!Files.isRegularFile(p)) throw new BizException(404, "文件不存在");
+            return Files.newInputStream(p);
+        } catch (BizException e) {
+            throw e;
         } catch (Exception e) {
             throw new BizException(404, "文件不存在");
         }
@@ -80,8 +107,9 @@ public class StorageService {
 
     public void remove(String objectName) {
         try {
-            if (isMinio()) client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(objectName).build());
-            else Files.deleteIfExists(Paths.get(localPath, objectName));
+            String safe = sanitizeObjectName(objectName);
+            if (isMinio()) client.removeObject(RemoveObjectArgs.builder().bucket(bucket).object(safe).build());
+            else Files.deleteIfExists(resolveSafeLocal(safe));
         } catch (Exception e) {
             log.warn("删除文件失败 {}", objectName);
         }

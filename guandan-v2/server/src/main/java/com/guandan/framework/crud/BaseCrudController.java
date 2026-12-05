@@ -87,11 +87,31 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
         if (v == null || !scope.equals(((Number) v).longValue())) throw new BizException(403, "无权访问其他基地的数据");
     }
 
+    /** 基地馆长账号写入时强制锁定 scopeColumn，防止新增/修改/导入跨馆越权 */
+    protected void applyScope(T t) {
+        Long scope = SecurityUtils.scopeBaseId();
+        if (scope == null || scopeColumn() == null || t == null) return;
+        String prop = com.baomidou.mybatisplus.core.toolkit.StringUtils.underlineToCamel(scopeColumn());
+        org.springframework.beans.BeanWrapperImpl bw = new org.springframework.beans.BeanWrapperImpl(t);
+        if (bw.isWritableProperty(prop)) {
+            Object existing = bw.getPropertyValue(prop);
+            if (existing != null && !scope.equals(((Number) existing).longValue())) {
+                throw new BizException(403, "无权将数据归属到其他基地");
+            }
+            bw.setPropertyValue(prop, scope);
+        }
+    }
+
+    private static long parseLongOr(String raw, long def) {
+        if (raw == null || raw.isBlank()) return def;
+        try { return Long.parseLong(raw.trim()); } catch (NumberFormatException e) { return def; }
+    }
+
     @GetMapping("/page")
     @Perm("@:list")
     public R<PageResult<T>> page(@RequestParam Map<String, String> params) {
-        long current = Long.parseLong(params.getOrDefault("pageNum", "1"));
-        long size = Math.min(Long.parseLong(params.getOrDefault("pageSize", "10")), 500);
+        long current = Math.max(1L, parseLongOr(params.get("pageNum"), 1L));
+        long size = Math.min(Math.max(1L, parseLongOr(params.get("pageSize"), 10L)), 500L);
         Page<T> page = service.page(new Page<>(current, size), buildQuery(params));
         fill(page.getRecords());
         return R.ok(PageResult.of(page));
@@ -131,7 +151,9 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     public R<T> add(@RequestBody T entity) {
         assertWritable();
         entity.setId(null);
+        applyScope(entity);
         beforeSave(entity, true);
+        applyScope(entity);
         service.save(entity);
         afterSave(entity, true);
         return R.ok(entity);
@@ -144,8 +166,12 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     public R<Void> edit(@RequestBody T entity) {
         assertWritable();
         if (entity.getId() == null) throw new BizException("缺少主键");
-        checkScope(service.getById(entity.getId()));
+        T old = service.getById(entity.getId());
+        if (old == null) throw new BizException("数据不存在或已删除");
+        checkScope(old);
+        applyScope(entity);
         beforeSave(entity, false);
+        applyScope(entity);
         service.updateById(entity);
         afterSave(entity, false);
         return R.ok();
@@ -157,6 +183,7 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
     @Transactional(rollbackFor = Exception.class)
     public R<Void> remove(@PathVariable List<Long> ids) {
         assertWritable();
+        if (ids == null || ids.isEmpty()) throw new BizException("请选择要删除的数据");
         service.listByIds(ids).forEach(this::checkScope);
         beforeDelete(ids);
         service.removeByIds(ids);
@@ -193,7 +220,9 @@ public abstract class BaseCrudController<S extends IService<T>, T extends BaseEn
             line++;
             row.setId(null);
             try {
+                applyScope(row);
                 beforeSave(row, true);
+                applyScope(row);
                 service.save(row);
                 afterSave(row, true);
             } catch (BizException e) {

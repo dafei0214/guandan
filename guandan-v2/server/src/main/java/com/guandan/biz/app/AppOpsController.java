@@ -101,6 +101,11 @@ public class AppOpsController {
         return R.ok("结账成功", vipStore.settleSession(id, b.getPayMethod(), SecurityUtils.userId(), false));
     }
 
+    @PostMapping("/sessions/{id}/cancel")
+    public R<GdTableSession> cancelSession(@PathVariable Long id) {
+        return R.ok("已取消开台", vipStore.cancelSession(id, SecurityUtils.userId(), false));
+    }
+
     /* ---------- 电子发票 ---------- */
     @GetMapping("/invoices/my")
     public R<List<GdInvoiceApply>> myInvoices() { return R.ok(vipStore.myInvoices(SecurityUtils.userId())); }

@@ -33,10 +33,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class V32IntegrationTest {
 
     @Autowired private AppOpsController appOps;
+    @Autowired private TableSessionController adminSess;
     @Autowired private EventSplitController adminSplit;
     @Autowired private ReconcileController adminRec;
     @Autowired private InvoiceApplyController adminInv;
     @Autowired private ComplaintController adminCmp;
+    @Autowired private GdTableSessionService sessionService;
+    @Autowired private GdDailyReconcileService reconcileService;
+    @Autowired private com.guandan.framework.storage.StorageService storageService;
+    @Autowired private com.guandan.job.task.GdTask gdTask;
     @Autowired private BeanService beanService;
     @Autowired private PaymentCenterService paymentCenter;
     @Autowired private MatchBizService matchBiz;
@@ -190,5 +195,121 @@ class V32IntegrationTest {
         m.setMaxPlayers(4); m.setMatchScene(3); m.setFeeSplitMode(1); m.setMinRank(5); m.setMaxRank(8);
         GdMatch created = matchBiz.create(m, 1L);
         assertThrows(BizException.class, () -> matchBiz.join(created.getId(), 23L));
+    }
+
+    @Test
+    void vipDowngradeGuardSessionCancelAndInvoiceDedup() {
+        loginApp(20L);
+        beanService.change(20L, 4000, BeanService.S_ADJUST, "TEST", 0L, "测试充值豆");
+        AppOpsController.BuyVipBody black = new AppOpsController.BuyVipBody();
+        black.setPlanCode("BLACK"); black.setPayChannel(BalanceService.CH_MOCK);
+        appOps.buyVip(black);
+
+        // 有效黑金卡禁止被轻享卡或 2000 豆掼友卡覆盖降级
+        AppOpsController.BuyVipBody lite = new AppOpsController.BuyVipBody();
+        lite.setPlanCode("LITE"); lite.setPayChannel(BalanceService.CH_MOCK);
+        assertThrows(BizException.class, () -> appOps.buyVip(lite));
+        AppOpsController.BuyVipBody friend = new AppOpsController.BuyVipBody();
+        friend.setPlanCode("FRIEND"); friend.setMonths(1);
+        assertThrows(BizException.class, () -> appOps.renewByBeans(friend));
+
+        // 开台 -> 零元/非法茶水拦截 -> 空台自助取消 -> 同桌重开 -> 点茶后禁止自助取消
+        GdBaseTable free = tableService.lambdaQuery().eq(GdBaseTable::getBaseId, 7L).eq(GdBaseTable::getTableType, 1).last("limit 1").one();
+        AppOpsController.OpenSessBody ob = new AppOpsController.OpenSessBody();
+        ob.setBaseId(7L); ob.setTableId(free.getId()); ob.setMinutes(180); ob.setPlayers(4);
+        GdTableSession s1 = appOps.openSession(ob).getData();
+
+        AppOpsController.TeaBody badTea = new AppOpsController.TeaBody();
+        badTea.setItems(List.of(Map.of("name", "恶意零元茶", "price", 0, "qty", 1)));
+        assertThrows(BizException.class, () -> appOps.addTea(s1.getId(), badTea));
+        AppOpsController.TeaBody nanTea = new AppOpsController.TeaBody();
+        nanTea.setItems(List.of(Map.of("name", "非法数字", "price", "abc", "qty", 1)));
+        assertThrows(BizException.class, () -> appOps.addTea(s1.getId(), nanTea));
+
+        assertEquals(2, appOps.cancelSession(s1.getId()).getData().getStatus());
+        GdTableSession s2 = appOps.openSession(ob).getData();
+        AppOpsController.TeaBody okTea = new AppOpsController.TeaBody();
+        okTea.setItems(List.of(Map.of("name", "老鹰茶", "price", 32, "qty", 1)));
+        appOps.addTea(s2.getId(), okTea);
+        assertThrows(BizException.class, () -> appOps.cancelSession(s2.getId()));
+
+        // 电子发票：非法邮箱拦截 + 同订单号防重开
+        GdInvoiceApply inv = new GdInvoiceApply();
+        inv.setTitleType(1); inv.setInvoiceTitle("张三"); inv.setEmail("bad@"); inv.setAmount(new BigDecimal("100"));
+        assertThrows(BizException.class, () -> appOps.applyInvoice(inv));
+        inv.setEmail("zs@example.com"); inv.setOrderNos("ORD-DUP-001, ORD-DUP-002");
+        assertNotNull(appOps.applyInvoice(inv).getData().getId());
+        GdInvoiceApply dup = new GdInvoiceApply();
+        dup.setTitleType(1); dup.setInvoiceTitle("张三"); dup.setEmail("zs@example.com");
+        dup.setAmount(new BigDecimal("50")); dup.setOrderNos("ORD-DUP-002");
+        assertThrows(BizException.class, () -> appOps.applyInvoice(dup));
+    }
+
+    @Test
+    void sessionCrossBaseScopeReadOnlyAndStorageTraversalGuards() {
+        GdTableSession base7Seed = sessionService.lambdaQuery().eq(GdTableSession::getBaseId, 7L).eq(GdTableSession::getStatus, 0).last("limit 1").one();
+        assertNotNull(base7Seed);
+
+        // 基地 1 馆长账号严禁跨馆续时/结账/取消基地 7 开台单，且台账只读禁删改
+        LoginUser owner = new LoginUser();
+        owner.setUserId(4L); owner.setUserType(LoginUser.TYPE_ADMIN); owner.setUsername("baseowner"); owner.setBaseId(1L);
+        SecurityUtils.set(owner);
+        assertThrows(BizException.class, () -> adminSess.extend(base7Seed.getId(), Map.of("addMinutes", 60)));
+        assertThrows(BizException.class, () -> adminSess.settle(base7Seed.getId(), Map.of("payMethod", "MOCK_WX")));
+        assertThrows(BizException.class, () -> adminSess.cancel(base7Seed.getId()));
+        assertThrows(BizException.class, () -> adminSess.remove(List.of(base7Seed.getId())));
+
+        // 本地/对象存储路径穿越拦截
+        assertThrows(BizException.class, () -> storageService.sanitizeObjectName("../etc/passwd"));
+        assertThrows(BizException.class, () -> storageService.sanitizeObjectName("/abs/path.png"));
+        assertThrows(BizException.class, () -> storageService.sanitizeObjectName("2026\\a.png"));
+        assertThrows(BizException.class, () -> storageService.sanitizeObjectName("a\0.png"));
+        assertEquals("2026/12/06/ok.png", storageService.sanitizeObjectName("2026/12/06/ok.png"));
+    }
+
+    @Test
+    void reconcileSoDCheckComplaintStateMachineSqlAggregateAndJobs() {
+        loginAdmin("finance");
+        assertThrows(BizException.class, () -> adminRec.run("2026-99-99"));
+        assertThrows(BizException.class, () -> adminRec.monthly("2026-13"));
+
+        // 构造一条 finance 创建的异常对账单 -> 本人核销被审资分离拦截 -> yunying 核销成功且保留原始差异信息
+        GdDailyReconcile rec = adminRec.run("2026-12-01").getData();
+        rec.setStatus(1); rec.setAlertMsg("原始差异 ¥12.34"); rec.setCreateBy("finance");
+        reconcileService.updateById(rec);
+        assertThrows(BizException.class, () -> adminRec.check(rec.getId(), Map.of("note", "自审")));
+        loginAdmin("yunying");
+        GdDailyReconcile checked = adminRec.check(rec.getId(), Map.of("note", "已核对银行回单")).getData();
+        assertEquals(2, checked.getStatus());
+        assertTrue(checked.getAlertMsg().contains("原始差异 ¥12.34"));
+        assertTrue(checked.getAlertMsg().contains("已核对银行回单"));
+
+        // 投诉状态机：未裁定不可归档 / 非法动作拦截 / 已裁定不可重裁或重复响应
+        loginApp(22L);
+        GdComplaint cin = new GdComplaint();
+        cin.setTicketType(3); cin.setTargetType("BASE"); cin.setTargetId(7L);
+        cin.setTitle("状态机测试"); cin.setContent("测试状态机严格流转校验");
+        GdComplaint c = appOps.submitComplaint(cin).getData();
+        assertThrows(BizException.class, () -> appOps.confirmComplaint(c.getId()));
+        loginAdmin("yunying");
+        ComplaintController.RuleBody badAct = new ComplaintController.RuleBody();
+        badAct.setAction("INVALID_ACT"); badAct.setNote("x");
+        assertThrows(BizException.class, () -> adminCmp.rule(c.getId(), badAct));
+        ComplaintController.RuleBody okAct = new ComplaintController.RuleBody();
+        okAct.setAction("WARN"); okAct.setNote("口头提醒");
+        adminCmp.rule(c.getId(), okAct);
+        assertThrows(BizException.class, () -> adminCmp.rule(c.getId(), okAct));
+        ComplaintController.ReplyBody rep = new ComplaintController.ReplyBody();
+        rep.setNote("迟到的回复");
+        assertThrows(BizException.class, () -> adminCmp.reply(c.getId(), rep));
+
+        // PaymentCenter SQL GROUP BY 聚合一致性 & GdTask 新任务可执行
+        Map<String, Object> agg = paymentCenter.reconcile(null, null);
+        assertEquals(7, ((List<?>) agg.get("byBiz")).size());
+        assertEquals(4, ((List<?>) agg.get("byChannel")).size());
+        assertEquals(0, ((BigDecimal) agg.get("totalPaid")).subtract((BigDecimal) agg.get("totalRefund"))
+                .compareTo((BigDecimal) agg.get("netAmount")));
+        assertTrue(gdTask.dailyReconcile().contains("对账日期"));
+        assertTrue(gdTask.matchLifecycle().contains("自动取消"));
     }
 }

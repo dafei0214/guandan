@@ -17,6 +17,17 @@
             </select>
           </template>
         </van-cell>
+        <van-cell title="涉及对象">
+          <template #value>
+            <select v-model="form.targetType" class="sel">
+              <option value="">不指定</option>
+              <option value="BASE">合作基地/门店</option>
+              <option value="EVENT">官方赛事</option>
+              <option value="MATCH">约局/牌友</option>
+              <option value="ACCOUNT">本人账号</option>
+            </select>
+          </template>
+        </van-cell>
         <van-field v-model="form.title" label="标题" placeholder="一句话概括问题" maxlength="100" required />
         <van-field v-model="form.content" type="textarea" rows="4" label="详细说明" placeholder="请描述时间、桌号/赛事及具体诉求（至少 6 字）" maxlength="500" show-word-limit required />
       </van-cell-group>
@@ -33,7 +44,7 @@
         </div>
         <div class="footnote">{{ x.ticketNo }} · 24h截止 {{ String(x.slaDeadline || '').replace('T',' ').slice(0,16) }}</div>
         <div v-if="x.firstReplyNote" class="rep"><b>受理回复：</b>{{ x.firstReplyNote }}</div>
-        <div v-if="x.rulingNote" class="rep ok"><b>裁定结果（{{ x.rulingAction }}）：</b>{{ x.rulingNote }}</div>
+        <div v-if="x.rulingNote" class="rep ok"><b>裁定结果（{{ ACTION_LABELS[x.rulingAction] || x.rulingAction }}）：</b>{{ x.rulingNote }}</div>
         <div v-if="x.status === 2" style="margin-top:8px;text-align:right">
           <van-button size="mini" round type="success" @click="confirm(x)">确认结果并归档</van-button>
         </div>
@@ -44,21 +55,29 @@
 </template>
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { showSuccessToast } from 'vant'
+import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant'
 import { get, post } from '@/api/request'
 import NavBar from '@/components/NavBar.vue'
 
-const form = reactive({ ticketType: 1, title: '', content: '' })
+const ACTION_LABELS = { WARN: '口头警告', REFUND: '原路退款', UNBAN: '解除封禁', DEDUCT_CREDIT: '扣除信用分', BAN: '封禁账号', REJECT: '维持原判' }
+const form = reactive({ ticketType: 1, targetType: '', title: '', content: '' })
 const list = ref([]), saving = ref(false)
 async function load() { list.value = (await get('/app/ops/complaints/my')).data || [] }
 async function submit() {
+  if (!form.title.trim()) return showFailToast('请填写标题')
+  if (form.content.trim().length < 6) return showFailToast('详细说明至少 6 个字')
   saving.value = true
   try {
-    const r = await post('/app/ops/complaints', { ...form })
+    const payload = { ticketType: form.ticketType, title: form.title, content: form.content }
+    if (form.targetType) payload.targetType = form.targetType
+    const r = await post('/app/ops/complaints', payload)
     showSuccessToast(r.msg || '已受理'); form.title = ''; form.content = ''; load()
   } finally { saving.value = false }
 }
 async function confirm(x) {
+  try {
+    await showConfirmDialog({ title: '确认归档', message: `确认已知悉工单 ${x.ticketNo} 的裁定结果并归档吗？` })
+  } catch { return }
   await post(`/app/ops/complaints/${x.id}/confirm`)
   showSuccessToast('已归档'); load()
 }

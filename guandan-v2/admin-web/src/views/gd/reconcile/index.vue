@@ -31,8 +31,8 @@
 
       <el-tab-pane label="月结三表（收入 / 分账 / 预收备付）" name="monthly">
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
-          <el-input v-model="period" size="small" style="width:130px" placeholder="YYYY-MM" />
-          <el-button size="small" type="primary" @click="loadMonthly">查询月结三表</el-button>
+          <el-date-picker v-model="period" type="month" value-format="YYYY-MM" size="small" style="width:140px" :clearable="false" @change="loadPeriodData" />
+          <el-button size="small" type="primary" @click="loadPeriodData">查询月结三表</el-button>
         </div>
         <div v-if="mon" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">
           <el-card shadow="never"><div>确认业务收入（不含储值预收）</div><b style="font-size:20px;color:#16a34a">¥{{ fmt(mon.recognizedRevenue) }}</b></el-card>
@@ -74,7 +74,7 @@
 </template>
 <script setup>
 import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import CrudPage from '@/components/CrudPage.vue'
 import { get, post } from '@/api/request'
 
@@ -91,7 +91,13 @@ async function loadAll() {
   ])
   kpi.value = k.data || {}; mon.value = m.data; stores.value = s.data || []
 }
-async function loadMonthly() { mon.value = (await get('/admin/gd/reconcile/monthly', { period: period.value })).data }
+async function loadPeriodData() {
+  const [m, s] = await Promise.all([
+    get('/admin/gd/reconcile/monthly', { period: period.value }),
+    get('/admin/gd/reconcile/assessments', { period: period.value })
+  ])
+  mon.value = m.data; stores.value = s.data || []
+}
 async function runToday() {
   busy.value = true
   try {
@@ -109,8 +115,13 @@ async function runMatchJob() {
   ElMessage.success(`自动取消未成局 ${r.data?.autoCanceled || 0} 场，发送24h复盘 ${r.data?.recapSent || 0} 场`)
 }
 async function markChecked(r) {
-  await post(`/admin/gd/reconcile/${r.id}/check`, { note: '财务人工核销确认一致' })
-  ElMessage.success('已核销'); crud.value?.load?.()
+  try {
+    const { value } = await ElMessageBox.prompt(`核销 ${r.bizDate} 对账差异（原始差异留痕将被保留，遵循审资分离）：`, '人工核销差异', {
+      inputValue: '财务人工核对渠道回单一致'
+    })
+    await post(`/admin/gd/reconcile/${r.id}/check`, { note: value })
+    ElMessage.success('已人工核销'); crud.value?.load?.()
+  } catch {}
 }
 
 const config = {

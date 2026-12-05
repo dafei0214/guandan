@@ -10,5 +10,17 @@ export default defineConfig({
     port: 5174,
     host: '0.0.0.0',
     proxy: { '/api': { target: 'http://127.0.0.1:8080', changeOrigin: true } }
+  },
+  build: {
+    chunkSizeWarningLimit: 800,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('vant')) return 'vendor-vant'
+          if (id.includes('vue') || id.includes('pinia') || id.includes('axios')) return 'vendor-core'
+        }
+      }
+    }
   }
 })
