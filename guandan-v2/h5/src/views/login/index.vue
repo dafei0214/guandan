@@ -55,7 +55,7 @@
         </van-field>
       </van-cell-group>
       <div class="opts">
-        <van-checkbox v-model="savePwd" icon-size="18" checked-color="#ff3b30">记住密码 30 天</van-checkbox>
+        <van-checkbox v-model="savePwd" icon-size="18" checked-color="#ff3b30">记住手机号 30 天</van-checkbox>
         <van-checkbox v-model="form.rememberMe" icon-size="18" checked-color="#ff3b30">保持登录 30 天</van-checkbox>
       </div>
       <div style="margin:0 16px">
@@ -123,7 +123,7 @@ async function submitPwd() {
   loading.value = true
   try {
     const r = await post(mode.value === 'login' ? '/app/auth/login' : '/app/auth/register', form)
-    savePwd.value ? saveRemember(form.phone, form.password) : clearRemember()
+    savePwd.value ? saveRemember(form.phone) : clearRemember()
     finishAuth(r.data, mode.value === 'login' ? '登录成功' : '注册成功')
   } catch { loadCaptcha() } finally { loading.value = false }
 }

@@ -50,12 +50,28 @@ public final class ExcelUtils {
         }
     }
 
+    /** 单次 Excel 导入最大行数上限，防止超大文件触发内存溢出 */
+    public static final int MAX_IMPORT_ROWS = 5000;
+
     public static <T> List<T> read(MultipartFile file, Class<T> cls) {
         if (file == null || file.isEmpty()) throw new BizException("请选择要导入的文件");
         String n = Optional.ofNullable(file.getOriginalFilename()).orElse("").toLowerCase();
-        if (!n.endsWith(".xlsx") && !n.endsWith(".xls")) throw new BizException("仅支持 xlsx / xls 格式");
+        String ext = n.endsWith(".xlsx") ? "xlsx" : (n.endsWith(".xls") ? "xls" : "");
+        if (ext.isEmpty()) throw new BizException("仅支持 xlsx / xls 格式");
         try {
-            return EasyExcel.read(file.getInputStream()).head(cls).sheet().doReadSync();
+            byte[] head = new byte[8];
+            int nr;
+            try (java.io.InputStream probe = file.getInputStream()) { nr = probe.read(head); }
+            if (!com.guandan.system.controller.FileController.matchesMagicBytes(ext, head, Math.max(0, nr))) {
+                throw new BizException("文件内容与 ." + ext + " 格式不匹配，请使用下载的标准模板");
+            }
+            List<T> rows = EasyExcel.read(file.getInputStream()).head(cls).sheet().doReadSync();
+            if (rows != null && rows.size() > MAX_IMPORT_ROWS) {
+                throw new BizException("单次最多导入 " + MAX_IMPORT_ROWS + " 行数据，请分批导入");
+            }
+            return rows;
+        } catch (BizException e) {
+            throw e;
         } catch (Exception e) {
             throw new BizException("文件解析失败，请使用下载的模板填写：" + e.getMessage());
         }

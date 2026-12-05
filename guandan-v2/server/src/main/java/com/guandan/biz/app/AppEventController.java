@@ -212,7 +212,7 @@ public class AppEventController {
                                            @RequestParam(required = false) Integer courseType) {
         LambdaQueryWrapper<GdCourse> qw = new LambdaQueryWrapper<GdCourse>().ne(GdCourse::getStatus, 3)
                 .eq(courseType != null, GdCourse::getCourseType, courseType).orderByAsc(GdCourse::getStatus).orderByDesc(GdCourse::getStartTime);
-        Page<GdCourse> p = courseService.page(new Page<>(pageNum, pageSize), qw);
+        Page<GdCourse> p = courseService.page(new Page<>(Math.max(1L, pageNum), Math.min(Math.max(1L, pageSize), 50L)), qw);
         nameHelper.bases(p.getRecords(), GdCourse::getBaseId, GdCourse::setBaseName);
         return R.ok(PageResult.of(p));
     }

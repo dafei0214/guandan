@@ -151,9 +151,15 @@ public class AppV25Controller {
                 .eq(orgType != null, GdOrg::getOrgType, orgType)
                 .like(city != null && !city.isBlank(), GdOrg::getCity, city)
                 .orderByDesc(GdOrg::getMemberCount, GdOrg::getId);
-        Page<GdOrg> p = orgService.page(new Page<>(pageNum, pageSize), qw);
-        for (GdOrg o : p.getRecords()) {
-            o.setBaseCount((int) baseService.count(new LambdaQueryWrapper<GdBase>().eq(GdBase::getOrgId, o.getId())));
+        Page<GdOrg> p = orgService.page(new Page<>(Math.max(1L, pageNum), Math.min(Math.max(1L, pageSize), 50L)), qw);
+        if (!p.getRecords().isEmpty()) {
+            Set<Long> oids = p.getRecords().stream().map(GdOrg::getId).collect(Collectors.toSet());
+            Map<Long, Long> cntMap = baseService.list(new LambdaQueryWrapper<GdBase>().select(GdBase::getOrgId).in(GdBase::getOrgId, oids))
+                    .stream().filter(b -> b.getOrgId() != null)
+                    .collect(Collectors.groupingBy(GdBase::getOrgId, Collectors.counting()));
+            for (GdOrg o : p.getRecords()) {
+                o.setBaseCount(cntMap.getOrDefault(o.getId(), 0L).intValue());
+            }
         }
         return R.ok(PageResult.of(p));
     }

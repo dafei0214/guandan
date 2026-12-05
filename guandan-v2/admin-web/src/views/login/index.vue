@@ -53,9 +53,9 @@
             </div>
           </el-form-item>
           <div class="opts">
-            <el-checkbox v-model="savePwd">记住密码（30天）</el-checkbox>
+            <el-checkbox v-model="savePwd">记住账号（30天）</el-checkbox>
             <el-checkbox v-model="form.rememberMe">保持登录（30天）</el-checkbox>
-            <el-tooltip placement="top" content="记住密码：30天内自动填充账号密码；保持登录：30天内打开后台免登录。公共电脑请勿勾选。">
+            <el-tooltip placement="top" content="记住账号：30天内仅自动填充账号（不在本地保存密码）；保持登录：30天内打开后台免登录。公共电脑请勿勾选。">
               <el-icon class="help-icon"><QuestionFilled /></el-icon>
             </el-tooltip>
           </div>
@@ -110,7 +110,7 @@ async function submit() {
   try {
     const r = await post('/auth/login', form)
     setToken(r.data.token, form.rememberMe, r.data.expireTime)
-    savePwd.value ? saveRemember(form.username, form.password) : clearRemember()
+    savePwd.value ? saveRemember(form.username) : clearRemember()
     localStorage.setItem('gd-remember-login', form.rememberMe ? '1' : '0')
     router.replace(route.query.redirect || '/')
   } catch {
@@ -122,7 +122,7 @@ async function submit() {
 
 onMounted(() => {
   const r = loadRemember()
-  if (r) { form.username = r.username; form.password = r.password; savePwd.value = true }
+  if (r && r.username) { form.username = r.username; savePwd.value = true }
   form.rememberMe = localStorage.getItem('gd-remember-login') === '1'
   loadCaptcha()
 })

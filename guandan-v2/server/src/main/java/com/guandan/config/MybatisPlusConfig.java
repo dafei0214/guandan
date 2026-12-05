@@ -17,7 +17,8 @@ public class MybatisPlusConfig {
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor i = new MybatisPlusInterceptor();
         PaginationInnerInterceptor p = new PaginationInnerInterceptor(DbType.MYSQL);
-        p.setMaxLimit(10000L);
+        // 全局单页上限收敛至 500，防止未显式截断 pageSize 的分页接口被大页参数拖垮
+        p.setMaxLimit(500L);
         i.addInnerInterceptor(p);
         return i;
     }
