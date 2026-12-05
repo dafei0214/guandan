@@ -160,13 +160,27 @@ public class SocialService {
     public Map<String, Object> profile(Long memberId, Long viewerId) {
         GdMember m = memberMapper.selectById(memberId);
         if (m == null || !Integer.valueOf(0).equals(m.getStatus())) throw new BizException("用户不存在");
+        boolean self = memberId.equals(viewerId);
+        Integer flags = m.getPrivacyFlags();
+        boolean hideRecords = !self && PrivacyService.hidden(flags, PrivacyService.RECORDS);
+        boolean hideBasic = !self && PrivacyService.hidden(flags, PrivacyService.BASIC);
+        boolean hidePhone = !self && PrivacyService.hidden(flags, PrivacyService.PHONE);
+        boolean hidePhotos = !self && PrivacyService.hidden(flags, PrivacyService.PHOTOS);
         Map<String, Object> r = new LinkedHashMap<>();
         Map<String, Object> base = new LinkedHashMap<>();
-        base.put("id", m.getId()); base.put("nickname", m.getNickname()); base.put("avatar", m.getAvatar()); base.put("city", m.getCity());
-        base.put("rankLevel", m.getRankLevel()); base.put("points", m.getPoints()); base.put("creditScore", m.getCreditScore() == null ? 100 : m.getCreditScore());
-        base.put("matchCount", m.getMatchCount());
+        base.put("id", m.getId()); base.put("nickname", m.getNickname()); base.put("avatar", m.getAvatar());
+        base.put("city", hideBasic ? null : m.getCity());
+        base.put("gender", hideBasic ? null : m.getGender());
+        base.put("phone", hidePhone ? PrivacyService.maskPhone(m.getPhone()) : m.getPhone());
+        base.put("rankLevel", hideRecords ? null : m.getRankLevel());
+        base.put("points", hideRecords ? null : m.getPoints());
+        base.put("creditScore", hideRecords ? null : (m.getCreditScore() == null ? 100 : m.getCreditScore()));
+        base.put("matchCount", hideRecords ? null : m.getMatchCount());
         r.put("member", base);
-        r.put("record", record(memberId));
+        r.put("recordsHidden", hideRecords);
+        r.put("basicHidden", hideBasic);
+        r.put("photosHidden", hidePhotos);
+        r.put("record", hideRecords ? null : record(memberId));
         List<GdMatchReview> rv = reviewMapper.selectList(new LambdaQueryWrapper<GdMatchReview>().eq(GdMatchReview::getTargetId, memberId).eq(GdMatchReview::getStatus, 0).orderByDesc(GdMatchReview::getId));
         Map<String, Object> rs = new LinkedHashMap<>();
         rs.put("count", rv.size());
@@ -186,7 +200,6 @@ public class SocialService {
         r.put("reviews", rs);
         r.put("following", followMapper.selectCount(new LambdaQueryWrapper<GdMemberFollow>().eq(GdMemberFollow::getMemberId, memberId)));
         r.put("followers", followMapper.selectCount(new LambdaQueryWrapper<GdMemberFollow>().eq(GdMemberFollow::getFollowId, memberId)));
-        boolean self = memberId.equals(viewerId);
         r.put("self", self);
         if (viewerId != null && !self) {
             r.put("isFollowing", isFollowing(viewerId, memberId));
@@ -274,9 +287,12 @@ public class SocialService {
         for (Long id : ids) {
             GdMember x = mem.get(id);
             if (x == null || !Integer.valueOf(0).equals(x.getStatus())) continue;
+            boolean hr = PrivacyService.hidden(x.getPrivacyFlags(), PrivacyService.RECORDS);
             Map<String, Object> y = new LinkedHashMap<>();
-            y.put("id", id); y.put("nickname", x.getNickname()); y.put("avatar", x.getAvatar()); y.put("rankLevel", x.getRankLevel());
-            y.put("creditScore", x.getCreditScore() == null ? 100 : x.getCreditScore());
+            y.put("id", id); y.put("nickname", x.getNickname()); y.put("avatar", x.getAvatar());
+            y.put("rankLevel", hr ? null : x.getRankLevel());
+            y.put("creditScore", hr ? null : (x.getCreditScore() == null ? 100 : x.getCreditScore()));
+            y.put("recordsHidden", hr);
             y.put("isFollowing", following.contains(id)); y.put("followsMe", followers.contains(id));
             y.put("games", games.getOrDefault(id, 0L));
             out.add(y);

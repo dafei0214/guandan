@@ -35,6 +35,7 @@ public class GroupBuyService {
     private final CardBizService cardBizService;
     private final CouponBizService couponBizService;
     private final NotifyService notifyService;
+    private final PaymentCenterService paymentCenter;
 
     public GdActivity activity(Long id) {
         GdActivity a = activityMapper.selectById(id);
@@ -234,6 +235,7 @@ public class GroupBuyService {
                         .set(GdCardOrder::getPayStatus, paid ? 3 : 2).set(GdCardOrder::getRemark, (o.getRemark() == null ? "" : o.getRemark() + "；") + (paid ? "未成团，已原路退款" : "未成团，订单关闭")));
                 if (paid && Integer.valueOf(BalanceService.CH_BALANCE).equals(o.getPayChannel()))
                     balanceService.change(o.getMemberId(), o.getAmount(), BalanceService.T_RETURN, o.getOrderNo(), "拼团未成团退回：" + o.getCardName());
+                if (paid) paymentCenter.recordRefund("P" + o.getOrderNo(), "拼团到期未成团自动退款");
                 if (paid) notifyService.send(o.getMemberId(), NotifyService.TYPE_ACTIVITY, "拼团未成功", "【" + (a == null ? "拼团" : a.getName()) + "】到期未成团，已支付的 ¥" + o.getAmount() + " 已原路退回", t.getId(), true);
             }
         }

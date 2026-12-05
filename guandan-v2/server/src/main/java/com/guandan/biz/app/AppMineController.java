@@ -43,6 +43,7 @@ public class AppMineController {
     private final ConfigService configService;
     private final NameHelper nameHelper;
     private final RedisCache redisCache;
+    private final PromoBizService promoBizService;
 
     @GetMapping("/info")
     public R<Map<String, Object>> info() {
@@ -57,6 +58,8 @@ public class AppMineController {
         r.put("unread", messageService.count(new LambdaQueryWrapper<GdMessage>().eq(GdMessage::getMemberId, uid).eq(GdMessage::getReadFlag, 0)));
         r.put("inviteCount", inviteService.count(new LambdaQueryWrapper<GdInviteRecord>().eq(GdInviteRecord::getInviterId, uid)));
         r.put("ownerBases", baseService.list(new LambdaQueryWrapper<GdBase>().eq(GdBase::getOwnerId, uid).select(GdBase::getId, GdBase::getName)));
+        GdAgent ag = promoBizService.activeAgent(uid);
+        r.put("agent", ag);
         return R.ok(r);
     }
 
@@ -70,8 +73,43 @@ public class AppMineController {
         u.setGender(b.getGender());
         u.setCity(b.getCity());
         u.setRealName(b.getRealName());
+        if (b.getPrivacyFlags() != null) u.setPrivacyFlags(b.getPrivacyFlags() & 0x0F);
         memberService.updateById(u);
         return R.ok();
+    }
+
+    /** 查询个人隐私设置 */
+    @GetMapping("/privacy")
+    public R<Map<String, Object>> getPrivacy() {
+        GdMember m = memberService.getById(SecurityUtils.userId());
+        int f = m == null || m.getPrivacyFlags() == null ? PrivacyService.DEFAULT_FLAGS : m.getPrivacyFlags();
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("privacyFlags", f);
+        r.put("hidePhone", PrivacyService.hidden(f, PrivacyService.PHONE));
+        r.put("hideRecords", PrivacyService.hidden(f, PrivacyService.RECORDS));
+        r.put("hidePhotos", PrivacyService.hidden(f, PrivacyService.PHOTOS));
+        r.put("hideBasic", PrivacyService.hidden(f, PrivacyService.BASIC));
+        return R.ok(r);
+    }
+
+    /** 保存个人隐私设置（支持传位掩码 privacyFlags 或 4 个布尔开关） */
+    @PutMapping("/privacy")
+    public R<Map<String, Object>> savePrivacy(@RequestBody Map<String, Object> body) {
+        int f;
+        if (body.get("privacyFlags") instanceof Number n) {
+            f = n.intValue() & 0x0F;
+        } else {
+            f = 0;
+            if (Boolean.TRUE.equals(body.get("hidePhone"))) f |= PrivacyService.PHONE;
+            if (Boolean.TRUE.equals(body.get("hideRecords"))) f |= PrivacyService.RECORDS;
+            if (Boolean.TRUE.equals(body.get("hidePhotos"))) f |= PrivacyService.PHOTOS;
+            if (Boolean.TRUE.equals(body.get("hideBasic"))) f |= PrivacyService.BASIC;
+        }
+        GdMember u = new GdMember();
+        u.setId(SecurityUtils.userId());
+        u.setPrivacyFlags(f);
+        memberService.updateById(u);
+        return getPrivacy();
     }
 
     /** 会员卡：按基地维度汇总剩余免费次数 */

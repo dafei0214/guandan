@@ -37,6 +37,7 @@ public class MerchantService {
     private final NameHelper nameHelper;
     private final GdPaymentOrderMapper payOrderMapper;
     private final GdMemberCouponMapper couponMapper;
+    private final PaymentCenterService paymentCenter;
     @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
     private V25BizService v25BizService;
     public static final int TYPE_SHOP = 1, TYPE_BASE = 2;
@@ -197,13 +198,11 @@ public class MerchantService {
                 .set(GdGoodsOrder::getVerifyCode, code).set(GdGoodsOrder::getExpireTime, LocalDateTime.now().plusDays(g == null || g.getValidDays() == null ? 30 : g.getValidDays())));
         if (n == 0) throw new BizException("订单已处理");
         GdGoodsOrder after = orderMapper.selectById(o.getId());
-        // 记入统一支付流水（与赛事报名共用“支付与退款”）
-        GdPaymentOrder po = new GdPaymentOrder();
-        po.setOrderNo("P" + orderNo); po.setBizType(2); po.setBizId(o.getId()); po.setBizTitle(o.getGoodsName() + " ×" + o.getQuantity());
-        po.setMemberId(memberId); po.setFeeAmount(o.getAmount()); po.setDiscountAmount(o.getDiscountAmount() == null ? BigDecimal.ZERO : o.getDiscountAmount());
-        po.setPayAmount(payAmt); po.setCouponIds(o.getCouponIds()); po.setPayStatus(1); po.setPayChannel(channel);
-        po.setTransactionId(after.getTransactionNo()); po.setPayTime(LocalDateTime.now());
-        payOrderMapper.insert(po);
+        // 记入统一支付流水并发布 OrderPaidEvent
+        paymentCenter.recordPaid("P" + orderNo, PaymentCenterService.BIZ_MERCHANT, o.getId(),
+                o.getGoodsName() + " ×" + o.getQuantity(), memberId, o.getAmount(),
+                o.getDiscountAmount() == null ? BigDecimal.ZERO : o.getDiscountAmount(),
+                payAmt, o.getCouponIds(), channel, after.getTransactionNo(), false, true);
         notifyService.send(memberId, NotifyService.TYPE_SYSTEM, "购买成功", "【" + o.getGoodsName() + "】核销码 " + code + "，到店出示即可使用，有效期至 " + after.getExpireTime().toLocalDate(), o.getId(), true);
         return after;
     }
@@ -233,8 +232,7 @@ public class MerchantService {
             balanceService.change(o.getMemberId(), payAmount(o), BalanceService.T_RETURN, o.getOrderNo(), "商品退款：" + o.getGoodsName());
         if (!blank(o.getCouponIds())) for (String cid : o.getCouponIds().split(","))
             couponMapper.update(null, new LambdaUpdateWrapper<GdMemberCoupon>().eq(GdMemberCoupon::getId, Long.valueOf(cid.trim())).set(GdMemberCoupon::getStatus, 0).set(GdMemberCoupon::getUseTime, null));
-        payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>().eq(GdPaymentOrder::getOrderNo, "P" + o.getOrderNo())
-                .set(GdPaymentOrder::getPayStatus, 3).set(GdPaymentOrder::getRefundTime, LocalDateTime.now()).set(GdPaymentOrder::getRefundReason, reason));
+        paymentCenter.recordRefund("P" + o.getOrderNo(), reason);
         notifyService.send(o.getMemberId(), NotifyService.TYPE_SYSTEM, "商品订单已退款", "【" + o.getGoodsName() + "】¥" + BalanceService.money(payAmount(o))
                 + (Integer.valueOf(BalanceService.CH_BALANCE).equals(o.getPayChannel()) ? " 已退回余额" : " 已原路退回"), o.getId(), true);
     }

@@ -26,6 +26,7 @@ public class TableFeeService {
     private final GdBaseMapper baseMapper;
     private final BalanceService balanceService;
     private final NotifyService notifyService;
+    private final PaymentCenterService paymentCenter;
 
     public GdTableBooking booking(Long id) {
         GdTableBooking b = bookingMapper.selectById(id);
@@ -67,6 +68,11 @@ public class TableFeeService {
                 .set(GdTableBooking::getFeeMode, mode).set(GdTableBooking::getFeeQty, qty).set(GdTableBooking::getFeeAmount, amount).set(GdTableBooking::getFeeStatus, action);
         if (action != F_UNPAID) uw.set(GdTableBooking::getFeeTime, LocalDateTime.now()).set(GdTableBooking::getFeeChannel, action == F_OFFLINE ? BalanceService.CH_OFFLINE : null);
         if (bookingMapper.update(null, uw) == 0) throw new BizException("该预约台费已结清");
+        if (action == F_OFFLINE && amount.signum() > 0) {
+            paymentCenter.recordPaid("PT" + b.getBookingNo(), PaymentCenterService.BIZ_TABLE_FEE, b.getId(),
+                    "牌桌台费（线下）：" + b.getBookingNo(), b.getMemberId(), amount, BigDecimal.ZERO, amount,
+                    null, BalanceService.CH_OFFLINE, "OFF_" + b.getBookingNo(), true, true);
+        }
         if (action == F_UNPAID) notifyService.send(b.getMemberId(), NotifyService.TYPE_SYSTEM, "台费待支付",
                 "牌桌预约 " + b.getBookingNo() + " 台费 ¥" + BalanceService.money(amount) + "（" + qty.stripTrailingZeros().toPlainString() + (mode == MODE_GAME ? " 局" : " 小时") + "），请在“我的牌桌预约”中支付", b.getId(), true);
         return booking(bookingId);
@@ -85,6 +91,9 @@ public class TableFeeService {
         int n = bookingMapper.update(null, new LambdaUpdateWrapper<GdTableBooking>().eq(GdTableBooking::getId, bookingId).eq(GdTableBooking::getFeeStatus, F_UNPAID)
                 .set(GdTableBooking::getFeeStatus, F_PAID).set(GdTableBooking::getFeeChannel, channel).set(GdTableBooking::getFeeTime, LocalDateTime.now()));
         if (n == 0) throw new BizException("台费已支付");
+        paymentCenter.recordPaid("PT" + b.getBookingNo(), PaymentCenterService.BIZ_TABLE_FEE, b.getId(),
+                "牌桌台费：" + b.getBookingNo(), memberId, b.getFeeAmount(), BigDecimal.ZERO, b.getFeeAmount(),
+                null, channel, (channel == BalanceService.CH_BALANCE ? "BAL_" : "MOCK_") + b.getBookingNo(), false, true);
         return booking(bookingId);
     }
 

@@ -49,6 +49,7 @@ public class V25BizService {
     private final NotifyService notifyService;
     private final ConfigService configService;
     private final BeanService beanService;
+    private final PaymentCenterService paymentCenter;
 
     // ==================== 1. 赛事颁奖与电子证书 ====================
     @Transactional(rollbackFor = Exception.class)
@@ -221,6 +222,9 @@ public class V25BizService {
             notifyService.send(ord.getMemberId(), NotifyService.TYPE_EVENT, "赛事报名缴费成功",
                     "【" + ord.getBizTitle() + "】实付 ¥" + ord.getPayAmount() + "（合规模拟支付），报名已正式生效。", ord.getBizId(), false);
         }
+        paymentCenter.publishPaid(ord.getOrderNo(), ord.getMemberId(), ord.getBizType(), ord.getBizId(),
+                ord.getBizTitle(), ord.getPayAmount(), ord.getPayChannel(), isAdmin,
+                ord.getBizType() != PaymentCenterService.BIZ_RECHARGE);
         return ord;
     }
 
@@ -269,6 +273,8 @@ public class V25BizService {
                             .setSql("signup_count = GREATEST(signup_count - 1, 0)"));
                 }
             }
+            paymentCenter.refundGatewayStub(ord, remark);
+            paymentCenter.publishRefunded(ord.getOrderNo(), ord.getMemberId(), ord.getBizType(), ord.getBizId(), ord.getPayAmount(), remark);
             notifyService.send(ord.getMemberId(), NotifyService.TYPE_SYSTEM, "退款已原路退回",
                     "订单【" + ord.getOrderNo() + "】退款 ¥" + ord.getPayAmount() + " 已审核通过并模拟退回。", ord.getId(), false);
         } else {

@@ -30,6 +30,7 @@ public class CardBizService {
     private final GdVerifyRecordMapper verifyMapper;
     private final GdBaseMapper baseMapper;
     private final NotifyService notifyService;
+    private final PaymentCenterService paymentCenter;
     @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
     private GroupBuyService groupBuyService;
 
@@ -61,6 +62,9 @@ public class CardBizService {
                 .set(GdCardOrder::getPayStatus, 1).set(GdCardOrder::getPayChannel, channel)
                 .set(GdCardOrder::getPayTime, LocalDateTime.now()).set(GdCardOrder::getTransactionNo, transactionNo));
         if (n == 0) throw new BizException("订单已处理");
+        paymentCenter.recordPaid("P" + orderNo, PaymentCenterService.BIZ_CARD, o.getId(),
+                "会员开卡：" + o.getCardName(), o.getMemberId(), o.getAmount(), java.math.BigDecimal.ZERO, o.getAmount(),
+                null, channel, transactionNo, channel == BalanceService.CH_OFFLINE, true);
         // 拼团订单：支付后占位，成团时统一发卡
         if (o.getTeamId() != null) return groupBuyService.onPaid(orderMapper.selectById(o.getId()));
         return issueCard(o);

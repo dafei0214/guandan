@@ -37,6 +37,7 @@ public class CoachService {
     private final NotifyService notifyService;
     private final ComplianceService complianceService;
     private final ConfigService configService;
+    private final PaymentCenterService paymentCenter;
 
     // ==================== 收费标准 ====================
     public List<GdCoachLevel> levels() {
@@ -224,12 +225,9 @@ public class CoachService {
         int n = bookingMapper.update(null, new LambdaUpdateWrapper<GdCoachBooking>().eq(GdCoachBooking::getId, b.getId()).eq(GdCoachBooking::getStatus, B_UNPAID)
                 .set(GdCoachBooking::getStatus, B_WAIT).set(GdCoachBooking::getPayChannel, channel).set(GdCoachBooking::getPayTime, LocalDateTime.now()).set(GdCoachBooking::getTransactionNo, tx));
         if (n == 0) throw new BizException("预约已处理");
-        GdPaymentOrder po = new GdPaymentOrder();
-        po.setOrderNo("P" + bookingNo); po.setBizType(PAY_BIZ_COACH); po.setBizId(b.getId());
-        po.setBizTitle("陪打预约：" + c.getName() + " " + b.getBookDate() + " " + b.getStartTime() + "（" + b.getHours() + "小时）");
-        po.setMemberId(memberId); po.setFeeAmount(b.getAmount()); po.setDiscountAmount(BigDecimal.ZERO); po.setPayAmount(b.getAmount());
-        po.setPayStatus(1); po.setPayChannel(channel); po.setTransactionId(tx); po.setPayTime(LocalDateTime.now());
-        payOrderMapper.insert(po);
+        paymentCenter.recordPaid("P" + bookingNo, PAY_BIZ_COACH, b.getId(),
+                "陪打预约：" + c.getName() + " " + b.getBookDate() + " " + b.getStartTime() + "（" + b.getHours() + "小时）",
+                memberId, b.getAmount(), BigDecimal.ZERO, b.getAmount(), null, channel, tx, false, true);
         GdMember m = memberMapper.selectById(memberId);
         notifyService.send(c.getMemberId(), NotifyService.TYPE_SYSTEM, "新的陪打预约", (m == null ? "牌友" : m.getNickname()) + " 预约了你 " + b.getBookDate() + " " + b.getStartTime() + " 起 " + b.getHours() + " 小时（" + b.getArea() + "），请尽快确认", b.getId(), true);
         return bookingMapper.selectById(b.getId());
@@ -244,8 +242,7 @@ public class CoachService {
         if (paid) {
             if (Integer.valueOf(BalanceService.CH_BALANCE).equals(b.getPayChannel()))
                 balanceService.change(b.getMemberId(), b.getAmount(), BalanceService.T_RETURN, b.getBookingNo(), "陪打预约退款");
-            payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>().eq(GdPaymentOrder::getOrderNo, "P" + b.getBookingNo())
-                    .set(GdPaymentOrder::getPayStatus, 3).set(GdPaymentOrder::getRefundTime, LocalDateTime.now()).set(GdPaymentOrder::getRefundReason, reason));
+            paymentCenter.recordRefund("P" + b.getBookingNo(), reason);
         }
     }
 

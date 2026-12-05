@@ -39,6 +39,8 @@ async function open(m) {
   else if ((m.msgType === 2 && m.title.includes('商')) || m.title.includes('结算')) router.push('/mine/merchant')
   else if (m.title.includes('台费')) router.push('/mine/bookings')
   else if (m.title.includes('充值')) router.push('/mine/wallet')
+  else if (m.title.includes('商城订单') && m.bizId) router.push('/shop/order/' + m.bizId)
+  else if (m.title.includes('代理') || m.title.includes('推广')) router.push('/mine/invite')
   else if (m.title.includes('购买成功') || m.title.includes('商品订单') || m.title.includes('商品已核销')) router.push('/mine/merchant-orders')
   else if (m.msgType === 8) router.push(m.title.includes('拼团') && m.bizId ? '/group/' + m.bizId : '/activity')
   else if (m.msgType === 3 && m.title.includes('会员卡')) router.push('/mine/member')

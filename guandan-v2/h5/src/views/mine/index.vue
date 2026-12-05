@@ -37,22 +37,20 @@
       </div>
       <van-cell-group inset>
         <van-cell v-if="user.ownerBases.length" icon="scan" title="基地核销（老板端）" is-link to="/mine/owner" :value="user.ownerBases[0].name" />
+        <van-cell v-if="user.agent" icon="share-o" title="代理工作台" is-link to="/mine/agent" :value="user.agent.city" />
+        <van-cell icon="bag-o" title="我的订单" is-link :to="user.member ? '/mine/merchant-orders' : '/login'" value="商城 · 套餐 · 流水" />
+        <van-cell icon="logistics" title="供应商城订单" is-link :to="user.member ? '/shop/orders' : '/login'" value="物流 · 收货" />
         <van-cell icon="chart-trending-o" title="成长档案与年度战报" is-link :to="user.member ? '/mine/growth' : '/login'" value="曲线 · 证书 · 海报" />
-        <van-cell icon="bag-o" title="我的订单与核销" is-link :to="user.member ? '/mine/merchant-orders' : '/login'" value="套餐码 · 退费" />
-        <van-cell icon="good-job-o" title="集赞领券" is-link to="/activity/likes" value="好友助力" />
-        <van-cell icon="service-o" title="我的陪打预约" is-link :to="user.member ? '/mine/coach-bookings' : '/login'" value="预约 · 评价" />
-        <van-cell icon="medal-o" title="陪打工作台" is-link :to="user.member ? '/mine/coach' : '/login'" value="入驻 · 接单" />
+        <van-cell icon="share-o" title="推广中心（赚掼豆）" is-link :to="user.member ? '/mine/invite' : '/login'" value="海报 · 团队 · 代理" />
         <van-cell icon="chat-o" title="消息通知" is-link to="/mine/messages"><template #value><van-badge v-if="user.unread" :content="user.unread" /></template></van-cell>
         <van-cell icon="shield-o" title="约局信用分" is-link :to="user.member ? '/mine/credit' : '/login'"><template #value><span :style="{ color: credit >= 90 ? 'var(--ios-green)' : credit >= 80 ? 'var(--ios-orange)' : 'var(--ios-red)' }">{{ user.member ? credit : '' }}</span></template></van-cell>
         <van-cell icon="friends-o" title="我的牌友" is-link :to="user.member ? '/mine/friends' : '/login'" value="关注 · 常约牌友" />
         <van-cell icon="calendar-o" title="我的牌桌预约" is-link to="/mine/bookings" />
-        <van-cell icon="orders-o" title="开卡记录" is-link to="/mine/orders" />
+        <van-cell icon="service-o" title="我的陪打预约" is-link :to="user.member ? '/mine/coach-bookings' : '/login'" value="预约 · 评价" />
         <van-cell icon="cluster-o" title="俱乐部与连锁门店" is-link to="/orgs" />
         <van-cell icon="certificate" title="认证讲师与裁判" is-link to="/instructors" />
-        <van-cell icon="add-square" title="俱乐部 / 门店入驻" is-link :to="user.member ? '/mine/org-apply' : '/login'" />
-        <van-cell icon="shop-o" title="基地入驻" is-link to="/mine/apply" />
-        <van-cell icon="shop-collect-o" title="商家工作台" label="周边商家入驻、商品核销与结算" is-link to="/mine/merchant" />
         <van-cell icon="location-o" title="合作基地" is-link to="/bases" />
+        <van-cell icon="add-square" title="入驻与合作中心" label="代理 · 基地 · 俱乐部 · 商家 · 陪打" is-link :to="user.member ? '/mine/join' : '/login'" />
       </van-cell-group>
       <p class="footnote" style="text-align:center;margin:18px 0">倡导健康竞技 · 纯积分段位服务</p>
     </van-pull-refresh>
@@ -78,16 +76,16 @@ const grids = [
   { t: '我的约局', i: 'friends-o', c: 'linear-gradient(135deg,#5ac8fa,#007aff)', to: '/match/my' },
   { t: '赛事课程', i: 'flag-o', c: 'linear-gradient(135deg,#7ee08a,#34c759)', to: '/mine/events' },
   { t: '段位积分', i: 'medal-o', c: 'linear-gradient(135deg,#ffd60a,#ff9500)', to: '/mine/points' },
-  { t: '邀请有礼', i: 'gift-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/mine/invite' },
+  { t: '推广中心', i: 'gift-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/mine/invite' },
   { t: '优惠券', i: 'coupon-o', c: 'linear-gradient(135deg,#ff9f6b,#ff6b2c)', to: '/mine/coupons' },
   { t: '会员中心', i: 'vip-card-o', c: 'linear-gradient(135deg,#d4a35a,#a8742f)', to: '/mine/member' },
   { t: '排行榜', i: 'bar-chart-o', c: 'linear-gradient(135deg,#64d2ff,#30b0c7)', to: '/ranking' },
   { t: '签到掼豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
   { t: '活动专区', i: 'fire-o', c: 'linear-gradient(135deg,#ff6b8a,#ff2d55)', to: '/activity' },
   { t: '我的拼团', i: 'cluster-o', c: 'linear-gradient(135deg,#ff8a65,#ff5722)', to: '/activity/my' },
-  { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' },
-  { t: '周边商城', i: 'shop-o', c: 'linear-gradient(135deg,#ff9f0a,#ff6b2c)', to: '/mall' },
-  { t: '套餐订单', i: 'bag-o', c: 'linear-gradient(135deg,#64d2ff,#007aff)', to: '/mine/merchant-orders' },
+  { t: '供应商城', i: 'bag-o', c: 'linear-gradient(135deg,#ff453a,#c8102e)', to: '/shop' },
+  { t: '周边商家', i: 'shop-o', c: 'linear-gradient(135deg,#ff9f0a,#ff6b2c)', to: '/mall' },
+  { t: '我的订单', i: 'orders-o', c: 'linear-gradient(135deg,#64d2ff,#007aff)', to: '/mine/merchant-orders' },
   { t: '记分本', i: 'records-o', c: 'linear-gradient(135deg,#7ee08a,#34c759)', to: '/score' }
 ]
 async function refresh() { try { await user.load() } finally { refreshing.value = false } }

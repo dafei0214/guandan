@@ -23,7 +23,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class BeanService {
-    public static final int S_SIGN = 1, S_TASK = 2, S_EXCHANGE = 3, S_ADJUST = 4, S_REVERT = 5;
+    public static final int S_SIGN = 1, S_TASK = 2, S_EXCHANGE = 3, S_ADJUST = 4, S_REVERT = 5, S_PROMO = 6;
     /** 任务：编码、名称、说明、默认掼豆、默认每日次数（0 表示每个业务对象仅一次、不限每日次数） */
     public static final String[][] TASKS = {
             {"MATCH", "完成一场约局", "满员约局正常结束且未爽约，或发起人登记了战绩", "10", "2"},
@@ -54,6 +54,22 @@ public class BeanService {
         if (delta < 0) uw.apply("IFNULL(beans,0) >= {0}", -delta);
         int n = memberMapper.update(null, uw.setSql("beans = IFNULL(beans,0) + " + delta));
         if (n == 0) throw new BizException(delta < 0 ? "掼豆不足" : "会员不存在");
+        int after = beans(memberId);
+        GdBeanLog l = new GdBeanLog();
+        l.setMemberId(memberId); l.setChangeBeans(delta); l.setAfterBeans(after); l.setSourceType(source);
+        l.setTaskCode(taskCode); l.setBizId(bizId); l.setRemark(remark);
+        logMapper.insert(l);
+        return after;
+    }
+
+    /** 变动掼豆（允许扣减为负数，专用于已入账推广奖励因订单退款而冲回，后续奖励自动抵扣） */
+    @Transactional(rollbackFor = Exception.class)
+    public int changeAllowNegative(Long memberId, int delta, int source, String taskCode, Long bizId, String remark) {
+        if (delta == 0) return beans(memberId);
+        int n = memberMapper.update(null, new LambdaUpdateWrapper<GdMember>()
+                .eq(GdMember::getId, memberId)
+                .setSql("beans = IFNULL(beans,0) + " + delta));
+        if (n == 0) throw new BizException("会员不存在");
         int after = beans(memberId);
         GdBeanLog l = new GdBeanLog();
         l.setMemberId(memberId); l.setChangeBeans(delta); l.setAfterBeans(after); l.setSourceType(source);

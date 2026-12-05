@@ -40,6 +40,7 @@ public class ShopService {
     private final NotifyService notifyService;
     private final ConfigService configService;
     private final ComplianceService complianceService;
+    private final PaymentCenterService paymentCenter;
 
     @Data public static class Line { private Long skuId; private Integer quantity; }
 
@@ -260,11 +261,8 @@ public class ShopService {
             skuMapper.update(null, new LambdaUpdateWrapper<GdShopSku>().eq(GdShopSku::getId, it.getSkuId()).setSql("sold_count = IFNULL(sold_count,0) + " + it.getQuantity()));
             goodsMapper.update(null, new LambdaUpdateWrapper<GdShopGoods>().eq(GdShopGoods::getId, it.getGoodsId()).setSql("sold_count = IFNULL(sold_count,0) + " + it.getQuantity()));
         }
-        GdPaymentOrder po = new GdPaymentOrder();
-        po.setOrderNo("P" + orderNo); po.setBizType(PAY_BIZ_SHOP); po.setBizId(o.getId()); po.setBizTitle("供应商城：" + o.getGoodsSummary());
-        po.setMemberId(memberId); po.setFeeAmount(o.getPayAmount()); po.setDiscountAmount(BigDecimal.ZERO); po.setPayAmount(o.getPayAmount());
-        po.setPayStatus(1); po.setPayChannel(channel); po.setTransactionId(tx); po.setPayTime(LocalDateTime.now());
-        payOrderMapper.insert(po);
+        paymentCenter.recordPaid("P" + orderNo, PAY_BIZ_SHOP, o.getId(), "供应商城：" + o.getGoodsSummary(),
+                memberId, o.getPayAmount(), BigDecimal.ZERO, o.getPayAmount(), null, channel, tx, false, true);
         trace(o.getId(), "订单已支付，等待仓库发货", null);
         notifyService.send(memberId, NotifyService.TYPE_SYSTEM, "商城订单支付成功", "【" + o.getGoodsSummary() + "】¥" + BalanceService.money(o.getPayAmount()) + "，我们会尽快为你发货", o.getId(), false);
         return orderMapper.selectById(o.getId());
@@ -303,8 +301,7 @@ public class ShopService {
     private void refundMoney(GdShopOrder o, String reason) {
         if (Integer.valueOf(BalanceService.CH_BALANCE).equals(o.getPayChannel()))
             balanceService.change(o.getMemberId(), o.getPayAmount(), BalanceService.T_RETURN, o.getOrderNo(), "商城退款：" + o.getGoodsSummary());
-        payOrderMapper.update(null, new LambdaUpdateWrapper<GdPaymentOrder>().eq(GdPaymentOrder::getOrderNo, "P" + o.getOrderNo())
-                .set(GdPaymentOrder::getPayStatus, 3).set(GdPaymentOrder::getRefundTime, LocalDateTime.now()).set(GdPaymentOrder::getRefundReason, reason));
+        paymentCenter.recordRefund("P" + o.getOrderNo(), reason);
     }
 
     /** 会员取消：待支付直接取消；待发货自动退款 */

@@ -1,9 +1,15 @@
 <template>
   <div class="page no-tab">
-    <NavBar title="我的订单与核销" />
-    <div class="segment" style="margin-top:12px">
+    <NavBar title="我的订单" />
+    <div class="hub-strip">
+      <div class="hp" @click="$router.push('/shop/orders')"><van-icon name="logistics" color="#c8102e" /><span>商城订单</span></div>
+      <div class="hp" @click="$router.push('/mine/orders')"><van-icon name="vip-card-o" color="#a8742f" /><span>开卡记录</span></div>
+      <div class="hp" @click="$router.push('/mine/coach-bookings')"><van-icon name="service-o" color="#5856d6" /><span>陪打预约</span></div>
+      <div class="hp" @click="$router.push('/mine/bookings')"><van-icon name="calendar-o" color="#007aff" /><span>牌桌台费</span></div>
+    </div>
+    <div class="segment" style="margin-top:8px">
       <div :class="{ on: tab === 'm' }" @click="tab = 'm'">商家套餐（{{ mOrders.length }}）</div>
-      <div :class="{ on: tab === 'p' }" @click="tab = 'p'">支付流水（{{ pOrders.length }}）</div>
+      <div :class="{ on: tab === 'p' }" @click="tab = 'p'">全部支付流水（{{ pOrders.length }}）</div>
     </div>
 
     <van-pull-refresh v-model="refreshing" @refresh="load">
@@ -86,7 +92,7 @@ import NavBar from '@/components/NavBar.vue'
 
 const MS = { 0: ['待支付', 'orange'], 1: ['待核销', 'green'], 2: ['已核销', 'gray'], 3: ['已过期', 'gray'], 4: ['已退款', 'gray'] }
 const PS = { 0: ['待支付', 'orange'], 1: ['已支付', 'green'], 2: ['退款审核中', 'orange'], 3: ['已退款', 'gray'], 4: ['超时关闭', 'gray'] }
-const BIZ = { 1: '赛事报名', 2: '商家套餐', 3: '会员开卡' }
+const BIZ = { 1: '赛事报名', 2: '商家商品', 3: '会员开卡', 4: '陪打预约', 5: '供应商城', 6: '牌桌台费', 7: '储值充值' }
 
 const route = useRoute()
 const tab = ref(route.query.tab === 'p' ? 'p' : 'm')
@@ -159,6 +165,8 @@ onMounted(load)
 </script>
 <style scoped>
 .ord { display: flex; flex-direction: column; gap: 6px; }
+.hub-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 16px 2px; }
+.hp { background: var(--ios-card); border-radius: 12px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
 .otop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .otop .chip { flex-shrink: 0; white-space: nowrap; }
 .omid { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }

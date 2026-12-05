@@ -66,6 +66,8 @@ public class MemberController extends BaseCrudController<GdMemberService, GdMemb
             if (m.getPoints() == null) m.setPoints(0);
             if (m.getMatchCount() == null) m.setMatchCount(0);
             if (m.getStatus() == null) m.setStatus(0);
+            if (m.getRegisterType() == null) m.setRegisterType(4);
+            if (m.getPrivacyFlags() == null) m.setPrivacyFlags(PrivacyService.DEFAULT_FLAGS);
         } else {
             m.setPassword(null);
             m.setPoints(null);

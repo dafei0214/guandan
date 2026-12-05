@@ -3,14 +3,18 @@
     <NavBar :title="d?.self ? '我的主页' : '牌友主页'" />
     <template v-if="d">
       <div class="hero card">
-        <div class="av" :style="{ background: RANK_COLORS[d.member.rankLevel] }">
+        <div class="av" :style="{ background: RANK_COLORS[d.member.rankLevel] || '#8e8e93' }">
           <img v-if="d.member.avatar" :src="d.member.avatar" /><span v-else>{{ d.member.nickname?.slice(0, 1) }}</span>
         </div>
         <div class="nm">{{ d.member.nickname }}</div>
-        <div class="caption">{{ RANKS[d.member.rankLevel] }} · {{ d.member.points }} 积分 · {{ d.member.city || '—' }}</div>
+        <div class="caption">
+          <template v-if="!d.recordsHidden">{{ RANKS[d.member.rankLevel] }} · {{ d.member.points }} 积分</template>
+          <template v-else>段位积分已隐藏</template>
+          · {{ d.basicHidden ? '城市已隐藏' : (d.member.city || '—') }}
+        </div>
         <div class="fl">
           <span><b>{{ d.following }}</b> 关注</span><span><b>{{ d.followers }}</b> 粉丝</span>
-          <span><b :class="{ low: d.member.creditScore < 80 }">{{ d.member.creditScore }}</b> 信用分</span>
+          <span v-if="!d.recordsHidden"><b :class="{ low: d.member.creditScore < 80 }">{{ d.member.creditScore }}</b> 信用分</span>
         </div>
         <div v-if="!d.self" class="ops">
           <van-button round size="small" :type="d.isFollowing ? 'default' : 'primary'" :plain="d.isFollowing" :icon="d.isFollowing ? 'success' : 'plus'" @click="toggle">
@@ -22,7 +26,10 @@
       </div>
 
       <div class="section-title">约局战绩</div>
-      <div class="card stats">
+      <div v-if="d.recordsHidden || !d.record" class="card card-pad caption" style="text-align:center;padding:22px 16px">
+        <van-icon name="eye-o" /> 对方已设置隐藏段位与战绩
+      </div>
+      <div v-else class="card stats">
         <div><b>{{ d.record.games }}</b><span>参与局数</span></div>
         <div><b>{{ d.record.wins }}<small>胜</small>{{ d.record.loses }}<small>负</small>{{ d.record.draws }}<small>平</small></b><span>登记战绩</span></div>
         <div><b>{{ d.record.winRate == null ? '—' : d.record.winRate + '%' }}</b><span>胜率</span></div>

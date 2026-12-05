@@ -33,6 +33,7 @@ public class GdTask {
     private final com.guandan.biz.mapper.GdGoodsOrderMapper goodsOrderMapper;
     private final com.guandan.biz.service.CoachService coachService;
     private final com.guandan.biz.service.ShopService shopService;
+    private final com.guandan.biz.service.PromoBizService promoBizService;
 
     /** 约局/赛事/课程状态刷新 */
     public String refreshStatus() {
@@ -69,6 +70,12 @@ public class GdTask {
         int k = coachService.expire();
         int s = shopService.expire();
         return String.format("过期会员卡 %d 张，过期优惠券 %d 张，关闭超时订单 %d 笔，过期未到店预约 %d 个，未成团退款 %d 个团，过期集赞 %d 个，关闭超时充值/商品订单 %d 笔，超时赛事支付单 %d 笔，陪打预约自动处理 %d 笔，商城订单自动处理 %d 笔", a, b, c, d, g, l, r + o, p, k, s);
+    }
+
+    /** 推广奖励入账：将满锁定期且未退款的待入账掼豆自动发放到会员账户 */
+    public String settlePromo() {
+        int n = promoBizService.settleDueRewards();
+        return "推广掼豆入账 " + n + " 笔";
     }
 
     /** 商家月度结算：按上月已核销的商品订单生成结算单 */

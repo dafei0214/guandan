@@ -32,6 +32,7 @@ public class BalanceService {
     private final CardBizService cardBizService;
     private final NotifyService notifyService;
     private final ConfigService configService;
+    private final PaymentCenterService paymentCenter;
 
     public boolean enabled() { return configService.getBool("gd.balance.enabled", true); }
 
@@ -104,6 +105,10 @@ public class BalanceService {
         BigDecimal after = change(o.getMemberId(), o.getPayAmount(), T_RECHARGE, orderNo, "充值【" + o.getPlanName() + "】");
         if (o.getGiftAmount() != null && o.getGiftAmount().signum() > 0)
             after = change(o.getMemberId(), o.getGiftAmount(), T_GIFT, orderNo, "充值赠送【" + o.getPlanName() + "】");
+        // 储值充值本身不发推广奖励（eligibleForPromo=false），避免消费余额时重复计算
+        paymentCenter.recordPaid("P" + orderNo, PaymentCenterService.BIZ_RECHARGE, o.getId(),
+                "储值充值：" + o.getPlanName(), o.getMemberId(), o.getPayAmount(), BigDecimal.ZERO, o.getPayAmount(),
+                null, channel, transactionNo, channel == CH_OFFLINE, false);
         notifyService.send(o.getMemberId(), NotifyService.TYPE_SYSTEM, "充值成功", "充值 ¥" + money(o.getPayAmount())
                 + (o.getGiftAmount() != null && o.getGiftAmount().signum() > 0 ? "，赠送 ¥" + money(o.getGiftAmount()) : "") + "，当前余额 ¥" + money(after), o.getId(), true);
         return after;
@@ -121,6 +126,7 @@ public class BalanceService {
                 .set(GdRechargeOrder::getRefundTime, LocalDateTime.now()).set(GdRechargeOrder::getRefundReason, reason));
         if (n == 0) throw new BizException("订单已处理");
         change(o.getMemberId(), total.negate(), T_REFUND, o.getOrderNo(), "充值退款：退回本金 ¥" + money(o.getPayAmount()) + "，扣回赠送 ¥" + money(o.getGiftAmount()));
+        paymentCenter.recordRefund("P" + o.getOrderNo(), reason);
         notifyService.send(o.getMemberId(), NotifyService.TYPE_SYSTEM, "充值已退款", "充值订单 " + o.getOrderNo() + " 已退款，¥" + money(o.getPayAmount()) + " 原路退回" + (reason == null ? "" : "（" + reason + "）"), o.getId(), true);
     }
 

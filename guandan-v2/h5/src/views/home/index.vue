@@ -81,7 +81,8 @@ const quicks = [
   { t: '掼蛋学堂', i: 'notes-o', c: 'linear-gradient(135deg,#7ee08a,#28a745)', to: '/school' },
   { t: '拼团开卡', i: 'fire-o', c: 'linear-gradient(135deg,#ff6b8a,#ff2d55)', to: '/activity' },
   { t: '签到领豆', i: 'gold-coin-o', c: 'linear-gradient(135deg,#ffb340,#ff9500)', to: '/mine/tasks' },
-  { t: '记分本', i: 'records-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/score' }
+  { t: '记分本', i: 'records-o', c: 'linear-gradient(135deg,#d08cff,#af52de)', to: '/score' },
+  { t: '供应商城', i: 'bag-o', c: 'linear-gradient(135deg,#ff453a,#c8102e)', to: '/shop' }
 ]
 const v25Links = [
   { t: '附近发现', i: 'aim', c: '#ff3b30', to: '/nearby' },
